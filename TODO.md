@@ -29,7 +29,6 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Note: photos an older version moved into `_Rejected/` now show as awaiting review, since the scan walks subfolders.
   - Note: the `decision` and `reject_move` tables stay in shipped migrations 0004/0005/0011, unused.
   - Note: sidecars are still grouped with their photo and listed as files; `.xmp` and `.XMP` next to one photo are now one file on Windows (case-insensitive dedupe in `sidecars_next_to`).
-  - Note: `crates/app/src/ports/geocoder.rs` is an orphan file left by the geocoder removal (not in `ports/mod.rs`); delete it.
 - [x] Windows only: Makefile, CI (one Windows job plus docs) and release (NSIS and MSI); Linux/macOS bundles, the Xvfb smoke test, screenshot generator and upstream website removed
 - [x] Docs for the removals: ADR-0018 (review folder only), deleted pages for removed features, README rewritten
   - Note: the docs build (`make docs-check`) has not run; no Sphinx here. Links were checked with a script.
