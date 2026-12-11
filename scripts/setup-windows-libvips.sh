@@ -28,7 +28,12 @@ if [ ! -f "$root/lib/libvips.lib" ] || [ ! -f "$root/bin/libvips-42.dll" ]; then
   curl -fsSL -o "$work/$ZIP" \
     "https://github.com/libvips/build-win64-mxe/releases/download/v$VERSION/$ZIP"
   echo "$SHA256  $work/$ZIP" | sha256sum -c -
-  unzip -q -o "$work/$ZIP" -d "$work"
+  if command -v unzip >/dev/null; then
+    unzip -q -o "$work/$ZIP" -d "$work"
+  else
+    # Git Bash has no unzip; Windows' own tar (bsdtar) reads zip files.
+    "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$work/$ZIP")" -C "$(cygpath -w "$work")"
+  fi
 fi
 
 link="$work/link"

@@ -419,16 +419,16 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
             let local: Option<String> = row.get(1)?;
             let make: Option<String> = row.get(2)?;
             let model: Option<String> = row.get(3)?;
-            let flag: String = row.get(7)?;
-            let (w, h): (Option<u32>, Option<u32>) = (row.get(9)?, row.get(10)?);
-            let orientation = Orientation::from_exif(row.get(11)?);
+            let flag: String = row.get(5)?;
+            let (w, h): (Option<u32>, Option<u32>) = (row.get(7)?, row.get(8)?);
+            let orientation = Orientation::from_exif(row.get(9)?);
             let (width, height) = if orientation.swaps_dimensions() {
                 (h, w)
             } else {
                 (w, h)
             };
-            let path: String = row.get::<_, Option<String>>(13)?.unwrap_or_default();
-            let quality: Option<f64> = row.get(17)?;
+            let path: String = row.get::<_, Option<String>>(11)?.unwrap_or_default();
+            let quality: Option<f64> = row.get(15)?;
             let summary = PhotoSummary {
                 id: row.get(0)?,
                 day: local.as_ref().map(|l| l[..10.min(l.len())].to_owned()),
@@ -438,17 +438,17 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 }),
                 lens: row.get(4)?,
                 flag: Flag::from_name(&flag).unwrap_or_default(),
-                rating: row.get(8)?,
+                rating: row.get(6)?,
                 width,
                 height,
-                has_raw: row.get(12)?,
-                has_image: row.get(19)?,
+                has_raw: row.get(10)?,
+                has_image: row.get(17)?,
                 file_name: path.rsplit('/').next().unwrap_or_default().to_owned(),
-                series_id: row.get(14)?,
-                best_in_series: row.get::<_, Option<bool>>(15)?.unwrap_or(false),
-                series_size: row.get::<_, u32>(16)?,
+                series_id: row.get(12)?,
+                best_in_series: row.get::<_, Option<bool>>(13)?.unwrap_or(false),
+                series_size: row.get::<_, u32>(14)?,
                 quality: quality.map(|q| q as f32),
-                keeper: row.get(18)?,
+                keeper: row.get(16)?,
             };
             // The exact stored score, for the cursor.
             Ok((summary, quality))
