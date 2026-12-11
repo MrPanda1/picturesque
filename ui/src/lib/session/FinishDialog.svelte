@@ -7,11 +7,10 @@
     autoLabel: ColorLabel | null;
     onclose: () => void;
     /** Next steps after finishing. */
-    onexport?: () => void;
     onnextfolder?: () => void;
   }
 
-  let { autoLabel, onclose, onexport, onnextfolder }: Props = $props();
+  let { autoLabel, onclose, onnextfolder }: Props = $props();
 
   let status = $state<FinishStatus | null>(null);
   let result = $state<FinishResult | null>(null);
@@ -76,15 +75,6 @@
       </p>
       <p class="muted">What next?</p>
       <div class="next">
-        {#if onexport}
-          <button
-            onclick={() => {
-              onclose();
-              onexport?.();
-            }}
-            data-testid="finish-export">Export keepers…</button
-          >
-        {/if}
         {#if onnextfolder}
           <button
             onclick={() => {

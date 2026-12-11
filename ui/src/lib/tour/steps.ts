@@ -35,11 +35,6 @@ export const CULLING_TOUR: TourStep[] = [
     text: "Show only unflagged photos, picks, a rating, sharp photos or one camera, so you can cull in passes.",
   },
   {
-    target: "[data-testid=open-export]",
-    title: "Export your picks",
-    text: "Copy the picks to a folder, as originals or resized JPEGs, ready to share or edit.",
-  },
-  {
     target: "[data-testid=open-help]",
     title: "Need a hand?",
     text: "Press ? any time for every keyboard shortcut and the guides. You can replay this tour from Settings.",

@@ -15,7 +15,6 @@ use ts_rs::TS;
 
 use crate::analysis::technical::{QualityView, TechnicalAnalyzer};
 use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs, ReanalyzeArgs, ReanalyzeResult};
-use crate::export::{ExportArgs, ExportError, ExportService};
 use crate::hooks::EventHooks;
 use crate::info;
 use crate::library::{
@@ -136,7 +135,6 @@ pub struct Api {
     analysis: Arc<AnalysisService>,
     series: Arc<SeriesService>,
     rejects: RejectsService,
-    export: Arc<ExportService>,
     pipeline: Arc<ImportPipeline>,
     finish: crate::finish::FinishService,
     clear: crate::clear::ClearService,
@@ -153,7 +151,6 @@ impl Api {
     /// Builds the use cases; nothing runs until
     /// [`start_background_work`](Self::start_background_work).
     pub fn new(ctx: AppContext) -> Result<Self, ApiError> {
-        let decoder = Arc::clone(&ctx.decoder);
         let thumbnails = Arc::new(ThumbnailService::new(
             Arc::clone(&ctx.catalog),
             Arc::clone(&ctx.settings_store),
@@ -163,15 +160,6 @@ impl Api {
         ));
         let events = Arc::new(EventHooks::new(ctx.events));
         let analyzers = ctx.analyzers;
-        let export = Arc::new(ExportService::new(
-            Arc::clone(&ctx.catalog),
-            Arc::clone(&ctx.fs),
-            decoder,
-            Arc::clone(&ctx.pixels),
-            Arc::clone(&ctx.settings_store),
-            Arc::clone(&events) as Arc<dyn EventSink>,
-            Arc::clone(&ctx.sidecars),
-        ));
         let analysis = Arc::new(AnalysisService::new(
             Arc::clone(&ctx.catalog),
             Arc::clone(&thumbnails),
@@ -242,7 +230,6 @@ impl Api {
             ),
             finish: crate::finish::FinishService::new(Arc::clone(&catalog), Arc::clone(&sidecars)),
             pipeline,
-            export,
             rejects,
             settings: SettingsService::new(ctx.settings_store, ctx.fs, Arc::clone(&catalog)),
             thumbnails,
@@ -691,18 +678,6 @@ impl Api {
                     .map_err(pipeline_error)?;
                 respond(self.pipeline.status())
             }
-            "start_export" => {
-                let export: ExportArgs = parse_args(command, args)?;
-                respond(self.export.start(export).map_err(export_error)?)
-            }
-            "export_status" => {
-                no_args(command, &args)?;
-                respond(self.export.status())
-            }
-            "cancel_export" => {
-                no_args(command, &args)?;
-                respond(self.export.cancel())
-            }
             "plan_reject_move" => {
                 no_args(command, &args)?;
                 respond(self.rejects.plan().map_err(rejects_error)?)
@@ -802,15 +777,6 @@ fn pipeline_error(e: PipelineError) -> ApiError {
     match e {
         PipelineError::Invalid(_) => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
         PipelineError::Catalog(e) => catalog_error(e),
-    }
-}
-
-fn export_error(e: ExportError) -> ApiError {
-    match e {
-        ExportError::Invalid(_) | ExportError::Busy => {
-            ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
-        }
-        ExportError::Failed(_) => ApiError::internal(e.to_string()),
     }
 }
 

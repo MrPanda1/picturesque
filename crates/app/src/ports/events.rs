@@ -4,7 +4,6 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::analysis::AnalysisStatus;
-use crate::export::ExportStatus;
 use crate::originals::OriginalsStatus;
 use crate::pipeline::PipelineStatus;
 use crate::series::SeriesStatus;
@@ -18,7 +17,6 @@ use crate::sidecars::SidecarStatus;
 pub enum AppEvent {
     AnalysisProgress(AnalysisStatus),
     SeriesChanged(SeriesStatus),
-    ExportProgress(ExportStatus),
     OriginalsProgress(OriginalsStatus),
     PipelineProgress(PipelineStatus),
     SidecarProgress(SidecarStatus),

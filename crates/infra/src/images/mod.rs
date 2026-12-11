@@ -48,26 +48,6 @@ impl ImageDecoder for VipsDecoder {
             dest,
         )
     }
-
-    fn export_jpeg(
-        &self,
-        source: &Path,
-        format: MediaFormat,
-        orientation: Orientation,
-        max_edge: u32,
-        quality: u8,
-        dest: &Path,
-    ) -> Result<Rendered, String> {
-        save_jpeg(
-            source,
-            format,
-            orientation,
-            max_edge,
-            i32::from(quality.clamp(1, 100)),
-            true,
-            dest,
-        )
-    }
 }
 
 fn save_jpeg(

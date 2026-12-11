@@ -7,7 +7,6 @@
 use std::sync::Mutex;
 
 use crate::analysis::AnalysisStatus;
-use crate::export::{ExportState, ExportStatus};
 use crate::originals::{OriginalsState, OriginalsStatus};
 use crate::pipeline::PipelineStatus;
 use crate::ports::events::AppEvent;
@@ -16,7 +15,6 @@ use crate::ports::events::AppEvent;
 struct Latest {
     pipeline: Option<PipelineStatus>,
     analysis: Option<AnalysisStatus>,
-    export: Option<ExportStatus>,
     originals: Option<OriginalsStatus>,
 }
 
@@ -31,7 +29,6 @@ impl WorkTracker {
         match event {
             AppEvent::PipelineProgress(s) => latest.pipeline = Some(s.clone()),
             AppEvent::AnalysisProgress(s) => latest.analysis = Some(s.clone()),
-            AppEvent::ExportProgress(s) => latest.export = Some(s.clone()),
             AppEvent::OriginalsProgress(s) => latest.originals = Some(s.clone()),
             AppEvent::SeriesChanged(_) | AppEvent::SidecarProgress(_) => {}
         }
@@ -68,11 +65,6 @@ impl Latest {
             && o.state == OriginalsState::Running
         {
             return Some(format!("Deleting originals: {} of {}", o.done, o.total));
-        }
-        if let Some(e) = &self.export
-            && e.state == ExportState::Running
-        {
-            return Some(format!("Exporting {} of {}", e.done, e.total));
         }
         if let Some(a) = &self.analysis
             && a.running

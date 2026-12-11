@@ -5,7 +5,6 @@
   import { SidecarProgress } from "./sidecars.svelte";
   import { flagForKey } from "./keys";
   import Compare from "./Compare.svelte";
-  import ExportDialog from "./ExportDialog.svelte";
   import FinishDialog from "../session/FinishDialog.svelte";
   import DarktableNote from "../session/DarktableNote.svelte";
   import ClearDialog from "../session/ClearDialog.svelte";
@@ -244,7 +243,6 @@
   }
 
   let seriesError = $state<string | null>(null);
-  let exporting = $state(false);
 
   /** `s` / `j`: splits the series before the target photo, or joins it to
    * the photo taken before it; again removes the correction. */
@@ -353,8 +351,7 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view handles its own keys.
-    if (!section?.offsetParent || compare || exporting || finishing || clearing)
-      return;
+    if (!section?.offsetParent || compare || finishing || clearing) return;
     let used = cull(e);
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
     if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
@@ -509,17 +506,6 @@
           title="Compare the selected photos, or the selected photo's series (C)"
           data-testid="open-compare"><Icon name="squares-2x2" /> Compare</button
         >
-        <button
-          class="small"
-          class:primary={inFolder}
-          onclick={() => (exporting = true)}
-          title={inFolder
-            ? "Copy the keepers to another folder, verified, with their sidecars"
-            : "Copy picks, the photos in view or the selection to a folder"}
-          data-testid="open-export"
-          ><Icon name={inFolder ? "document-duplicate" : "arrow-up-tray"} />
-          {inFolder ? "Copy keepers…" : "Export…"}</button
-        >
         <Reanalyze
           reanalyze={api.reanalyzePhotos}
           photoIds={selectedIds}
@@ -632,7 +618,7 @@
         {/if}
       </div>
     </div>
-    {#if tour && store.total > 0 && loupe === null && !compare && !exporting}
+    {#if tour && store.total > 0 && loupe === null && !compare}
       <Tour steps={CULLING_TOUR} onend={() => ontourend?.()} />
     {/if}
     {#if clearing && folder}
@@ -646,22 +632,7 @@
       <FinishDialog
         {autoLabel}
         onclose={() => (finishing = false)}
-        onexport={() => (exporting = true)}
         {onnextfolder}
-      />
-    {/if}
-    {#if exporting}
-      <ExportDialog
-        view={filters.toQuery()}
-        viewCount={store.total}
-        selected={selectedIds}
-        picks={store.facets.flags.find((f) => f.flag === "pick")?.count ?? 0}
-        autoPicked={store.facets.auto_picked}
-        notRejected={store.facets.flags
-          .filter((f) => f.flag !== "reject")
-          .reduce((n, f) => n + f.count, 0)}
-        {inFolder}
-        onclose={() => (exporting = false)}
       />
     {/if}
     {#if compare}
