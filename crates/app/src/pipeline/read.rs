@@ -1,15 +1,28 @@
-//! Reading a source photo before it is copied: metadata (with the JPEG
-//! filling in for an unreadable RAW), place, file stamps and any decision
-//! in an existing sidecar.
+//! Reading a source photo before it is catalogued: metadata (with the
+//! JPEG filling in for an unreadable RAW), file sizes and any decision in
+//! an existing sidecar.
 
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use picturesque_core::decision::Decision;
+use picturesque_core::hash::ContentHash;
+use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::CaptureMetadata;
 
-use super::copy::PlannedFile;
 use crate::scan::SourcePhoto;
+
+/// One file of a photo.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct PlannedFile {
+    /// Absolute source path.
+    pub source: PathBuf,
+    pub format: MediaFormat,
+    pub size: u64,
+    /// Known when it was needed for duplicate detection.
+    pub hash: Option<ContentHash>,
+    /// Path relative to the folder.
+    pub target: PathBuf,
+}
 
 /// A source photo, read.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,7 +42,7 @@ pub(super) struct Readers<'a> {
     pub sidecars: &'a dyn crate::ports::sidecars::SidecarStore,
 }
 
-/// Reads a source photo's metadata, file stamps and existing sidecar
+/// Reads a source photo's metadata, file sizes and existing sidecar
 /// decision. A photo whose files cannot be read gets a `reason`.
 pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
     let primary = source.primary();
@@ -60,15 +73,10 @@ pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
         if let Err(e) = &stamp {
             reason.get_or_insert_with(|| format!("Cannot read {}: {e}", file_name(&file.path)));
         }
-        let stamp = stamp.ok();
         files.push(PlannedFile {
             source: file.path.clone(),
             format: file.format,
             size: stamp.map_or(file.size, |s| s.size),
-            modified_ns: stamp
-                .and_then(|s| s.modified)
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .and_then(|d| i64::try_from(d.as_nanos()).ok()),
             hash: None,
             target: PathBuf::new(),
         });

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { jpeg } from "./fixtures";
-import { LIBRARY, call, importFiles } from "./helpers";
+import { REVIEW, call, importFiles } from "./helpers";
 
 type Detail = { files: { path: string }[] };
 
@@ -41,8 +41,8 @@ test("moves rejected photos to _Rejected and undoes it", async ({
   );
   const after = await path();
   expect(after).toBe(`_Rejected/${before}`);
-  expect(existsSync(join(LIBRARY, after))).toBe(true);
-  expect(existsSync(join(LIBRARY, before))).toBe(false);
+  expect(existsSync(join(REVIEW, after))).toBe(true);
+  expect(existsSync(join(REVIEW, before))).toBe(false);
   // The photo still shows.
   await page.getByTestId("filter-from").fill(DAY);
   await page.getByTestId("filter-to").fill(DAY);
@@ -53,5 +53,5 @@ test("moves rejected photos to _Rejected and undoes it", async ({
   await page.getByTestId("rejects-undo").click();
   await expect(page.getByTestId("rejects-result")).toContainText("back");
   expect(await path()).toBe(before);
-  expect(existsSync(join(LIBRARY, before))).toBe(true);
+  expect(existsSync(join(REVIEW, before))).toBe(true);
 });

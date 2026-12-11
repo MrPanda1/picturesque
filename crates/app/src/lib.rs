@@ -7,11 +7,9 @@
 
 pub mod analysis;
 pub mod api;
-pub mod clear;
 pub mod hooks;
 pub mod info;
 pub mod library;
-pub mod originals;
 pub mod pipeline;
 pub mod ports;
 pub mod rejects;
@@ -20,7 +18,6 @@ pub mod series;
 pub mod sessions;
 pub mod settings;
 pub mod stats;
-pub mod templates;
 pub mod thumbnails;
 pub mod work;
 

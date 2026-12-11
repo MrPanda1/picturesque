@@ -1,8 +1,7 @@
-import { utimesSync } from "node:fs";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { folder } from "./fixtures";
 
 /**
  * The library folder all tests use. A catalog holds photos from one library
@@ -29,62 +28,55 @@ interface Job {
 }
 
 /**
- * Waits until the pipeline has scanned `folder` and finished every photo
- * found in it.
+ * The folder all photo tests cull in place. Each test writes its photos
+ * into its own subfolder, so the folder grows like a shared library.
  */
-export async function waitForFolder(
-  request: APIRequestContext,
-  folder: string,
-): Promise<Job[]> {
-  let jobs: Job[] = [];
-  await expect
-    .poll(
-      async () => {
-        const status = await call<{ scanning: boolean }>(
-          request,
-          "pipeline_status",
-          null,
-        );
-        jobs = (
-          await call<Job[]>(request, "pipeline_jobs", { limit: 500 })
-        ).filter((j) => j.source_path.startsWith(folder + "/"));
-        return (
-          !status.scanning &&
-          jobs.length > 0 &&
-          jobs.every((j) =>
-            ["imported", "duplicate", "failed"].includes(j.stage),
-          )
-        );
-      },
-      { timeout: 60_000 },
-    )
-    .toBe(true);
-  return jobs;
-}
+export const REVIEW = join(tmpdir(), "picturesque-e2e-review");
 
 /**
- * Imports `files` (name → bytes, optionally with a capture time used as the
- * file's modification time) through the API into the shared library.
+ * Writes `files` (name → bytes, optionally with a capture time used as the
+ * file's modification time) into the shared review folder, opens it in
+ * place and waits until they are catalogued.
  */
 export async function importFiles(
   request: APIRequestContext,
   files: Record<string, { bytes: Buffer; time?: Date }>,
 ): Promise<void> {
-  const src = folder(
-    Object.fromEntries(
-      Object.entries(files).map(([name, f]) => [name, f.bytes]),
-    ),
-  );
+  mkdirSync(REVIEW, { recursive: true });
   for (const [name, f] of Object.entries(files)) {
-    if (f.time) utimesSync(join(src, name), f.time, f.time);
+    const path = join(REVIEW, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, f.bytes);
+    if (f.time) utimesSync(path, f.time, f.time);
   }
   // The culling tour is tested on its own (tour.spec.ts).
-  await call(request, "update_settings", {
-    library_root: LIBRARY,
-    onboarding: { tour_done: true },
-  });
-  await call(request, "add_import_source", { path: src, watch: false });
-  await waitForFolder(request, src);
+  await call(request, "update_settings", { onboarding: { tour_done: true } });
+  const settings = await call<{ open_folder: string | null }>(
+    request,
+    "get_settings",
+    null,
+  );
+  if (settings.open_folder !== REVIEW)
+    await call(request, "open_folder", { path: REVIEW });
+  await call(request, "scan_import_sources", {});
+  const paths = Object.keys(files).map((name) => join(REVIEW, name));
+  await expect
+    .poll(
+      async () => {
+        const jobs = await call<Job[]>(request, "pipeline_jobs", {
+          limit: 500,
+        });
+        return paths.every((p) =>
+          jobs.some(
+            (j) =>
+              j.source_path === p &&
+              ["imported", "duplicate", "failed"].includes(j.stage),
+          ),
+        );
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
 }
 
 /** A detailed JPEG drawn in the browser, optionally blurred. */

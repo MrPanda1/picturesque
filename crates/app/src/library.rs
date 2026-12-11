@@ -477,12 +477,6 @@ mod tests {
                     focal_length_mm: Some(35.0),
                 },
                 gps: GeoPoint::new(38.72, -9.14),
-                place: Some(Place {
-                    city: "Lisbon".into(),
-                    region: Some("Lisbon".into()),
-                    country: "Portugal".into(),
-                    country_code: "PT".into(),
-                }),
                 orientation: Orientation::Rotate90,
                 dimensions: Some((6000, 4000)),
             },

@@ -43,9 +43,7 @@ impl EventSink for EventHooks {
                     series.notify();
                 }
             }
-            AppEvent::SeriesChanged(_)
-            | AppEvent::OriginalsProgress(_)
-            | AppEvent::PipelineProgress(_) => {}
+            AppEvent::SeriesChanged(_) | AppEvent::PipelineProgress(_) => {}
         }
     }
 }

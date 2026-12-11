@@ -12,7 +12,7 @@ export const CULLING_TOUR: TourStep[] = [
   {
     target: "[data-testid=timeline]",
     title: "Your photos",
-    text: "Every photo, newest day first. Photos taken in a burst are framed together as a series. These are the copies in your library folder; the originals are never touched.",
+    text: "Every photo, newest day first. Photos taken in a burst are framed together as a series. Your photo files are never changed.",
   },
   {
     target: "button.tile",

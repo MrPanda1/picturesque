@@ -20,11 +20,9 @@ use crate::info;
 use crate::library::{
     DecisionView, FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery, SetDecisionsArgs,
 };
-use crate::originals::OriginalsChoice;
 use crate::pipeline::{
-    AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, OriginalsArgs, OriginalsPlanArgs,
-    PipelineDeps, PipelineError, RetryArgs, ScanArgs, SourceArgs, SourceOriginalsArgs,
-    SourceWatchArgs,
+    AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, PipelineDeps, PipelineError, RetryArgs,
+    ScanArgs, SourceArgs, SourceWatchArgs,
 };
 use crate::ports::catalog::{AnalyzerId, PhotoCatalog};
 use crate::ports::events::EventSink;
@@ -38,8 +36,7 @@ use crate::ports::settings::SettingsStore;
 use crate::ports::sidecars::SidecarStore;
 use crate::rejects::{RejectsError, RejectsService, UndoRejectMoveArgs};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
-use crate::settings::{DeleteAfterImport, SettingsError, SettingsService, SettingsUpdate};
-use crate::templates::{self, PreviewTemplateArgs};
+use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
 use crate::thumbnails::{ImageSize, ThumbnailError, ThumbnailService};
 use picturesque_core::photo::{PairView, PhotoId};
 use picturesque_core::ranking::Candidate;
@@ -132,8 +129,6 @@ pub struct Api {
     series: Arc<SeriesService>,
     rejects: RejectsService,
     pipeline: Arc<ImportPipeline>,
-    clear: crate::clear::ClearService,
-    originals: Arc<crate::originals::OriginalsService>,
 }
 
 impl fmt::Debug for Api {
@@ -192,17 +187,6 @@ impl Api {
                 series.notify();
             });
         }
-        let originals = Arc::new(crate::originals::OriginalsService::new(
-            Arc::clone(&ctx.pipeline_store),
-            Arc::clone(&ctx.catalog),
-            Arc::clone(&ctx.fs),
-            Arc::clone(&ctx.settings_store),
-            Arc::clone(&events) as Arc<dyn EventSink>,
-        ));
-        {
-            let originals = Arc::clone(&originals);
-            pipeline.after_import(move |job_id| originals.after_import(job_id));
-        }
         let catalog = Arc::clone(&ctx.catalog);
         let rejects = RejectsService::new(
             Arc::clone(&catalog),
@@ -210,12 +194,6 @@ impl Api {
             Arc::clone(&ctx.settings_store),
         );
         Ok(Self {
-            originals,
-            clear: crate::clear::ClearService::new(
-                Arc::clone(&catalog),
-                Arc::clone(&ctx.fs),
-                Arc::clone(&ctx.settings_store),
-            ),
             pipeline,
             rejects,
             settings: SettingsService::new(ctx.settings_store, ctx.fs, Arc::clone(&catalog)),
@@ -227,16 +205,6 @@ impl Api {
     }
 
     /// A photo's current analysis results, read for display.
-    /// Frees the originals of photos imported before a folder began to
-    /// delete right after each import. Runs on its own thread: it reads and
-    /// hashes files.
-    fn clear_leftover_originals(&self) {
-        let pipeline = Arc::clone(&self.pipeline);
-        std::thread::spawn(move || {
-            pipeline.delete_leftover_originals();
-        });
-    }
-
     fn analyzed(&self, id: PhotoId) -> Result<Analyzed, ApiError> {
         let results = self.catalog.analysis(id).map_err(catalog_error)?;
         let current = |analyzer: AnalyzerId| {
@@ -430,24 +398,11 @@ impl Api {
                 let series_changed = update.series.is_some()
                     || update.ranking.is_some()
                     || update.auto_pick.is_some();
-                let deletes_now =
-                    update.delete_after_import == Some(DeleteAfterImport::Immediately);
                 let settings = self.settings.update(update).map_err(settings_error)?;
-                if deletes_now {
-                    self.clear_leftover_originals();
-                }
                 if series_changed {
                     self.series.recompute().map_err(catalog_error)?;
                 }
                 respond(settings)
-            }
-            "template_presets" => {
-                no_args(command, &args)?;
-                respond(templates::presets())
-            }
-            "preview_template" => {
-                let args: PreviewTemplateArgs = parse_args(command, args)?;
-                respond(templates::preview(&args.template))
             }
             "query_photos" => {
                 let query: PhotoQuery = parse_args(
@@ -517,65 +472,17 @@ impl Api {
                 respond(self.pipeline.sources().map_err(pipeline_error)?)
             }
             "add_import_source" => {
-                let AddSourceArgs {
-                    path,
-                    watch,
-                    delete_originals,
-                } = parse_args(command, args)?;
-                let mut source = self
-                    .pipeline
-                    .add_source(&path, watch.unwrap_or(true))
-                    .map_err(pipeline_error)?;
-                if let Some(choice) = delete_originals {
-                    source = self
-                        .pipeline
-                        .set_delete_originals(source.id, choice)
-                        .map_err(pipeline_error)?;
-                }
-                respond(source)
+                let AddSourceArgs { path, watch } = parse_args(command, args)?;
+                respond(
+                    self.pipeline
+                        .add_source(&path, watch.unwrap_or(true))
+                        .map_err(pipeline_error)?,
+                )
             }
             "remove_import_source" => {
                 let SourceArgs { id } = parse_args(command, args)?;
                 self.pipeline.remove_source(id).map_err(pipeline_error)?;
                 respond(self.pipeline.sources().map_err(pipeline_error)?)
-            }
-            "set_import_source_delete_originals" => {
-                let SourceOriginalsArgs { id, choice } = parse_args(command, args)?;
-                let source = self
-                    .pipeline
-                    .set_delete_originals(id, choice)
-                    .map_err(pipeline_error)?;
-                if choice == OriginalsChoice::Immediately {
-                    self.clear_leftover_originals();
-                }
-                respond(source)
-            }
-            "delete_originals_offers" => {
-                no_args(command, &args)?;
-                respond(self.originals.offers().map_err(originals_error)?)
-            }
-            "delete_originals_plan" => {
-                let OriginalsPlanArgs { source_id } = parse_args(command, args)?;
-                respond(self.originals.plan(source_id).map_err(originals_error)?)
-            }
-            "delete_originals" => {
-                let OriginalsArgs {
-                    source_id,
-                    through_job_id,
-                } = parse_args(command, args)?;
-                respond(
-                    self.originals
-                        .start(source_id, through_job_id)
-                        .map_err(originals_error)?,
-                )
-            }
-            "delete_originals_status" => {
-                no_args(command, &args)?;
-                respond(self.originals.status())
-            }
-            "cancel_delete_originals" => {
-                no_args(command, &args)?;
-                respond(self.originals.cancel())
             }
             "set_import_source_watch" => {
                 let SourceWatchArgs { id, watch } = parse_args(command, args)?;
@@ -668,17 +575,6 @@ impl Api {
                 let UndoRejectMoveArgs { batch } = parse_args(command, args)?;
                 respond(self.rejects.undo(batch).map_err(rejects_error)?)
             }
-            "clear_plan" => {
-                no_args(command, &args)?;
-                respond(self.clear.plan().map_err(clear_error)?)
-            }
-            "clear_folder" => {
-                no_args(command, &args)?;
-                let result = self.clear.clear().map_err(clear_error)?;
-                // Deleted photos leave their series.
-                self.series.notify();
-                respond(result)
-            }
             "analysis_status" => {
                 no_args(command, &args)?;
                 respond(self.analysis.status())
@@ -746,16 +642,6 @@ fn pipeline_error(e: PipelineError) -> ApiError {
     }
 }
 
-fn originals_error(e: crate::originals::OriginalsError) -> ApiError {
-    use crate::originals::OriginalsError;
-    match e {
-        OriginalsError::Invalid(_) | OriginalsError::Busy => {
-            ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
-        }
-        OriginalsError::Failed(_) => ApiError::internal(e.to_string()),
-    }
-}
-
 fn rejects_error(e: RejectsError) -> ApiError {
     match e {
         RejectsError::Invalid(_) => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
@@ -765,15 +651,6 @@ fn rejects_error(e: RejectsError) -> ApiError {
 
 fn catalog_error(e: crate::ports::catalog::CatalogError) -> ApiError {
     ApiError::internal(e.to_string())
-}
-
-fn clear_error(e: crate::clear::ClearError) -> ApiError {
-    match e {
-        crate::clear::ClearError::Invalid(msg) => {
-            ApiError::new(ApiErrorCode::InvalidArguments, msg)
-        }
-        crate::clear::ClearError::Failed(msg) => ApiError::internal(msg),
-    }
 }
 
 fn settings_error(e: SettingsError) -> ApiError {
@@ -873,7 +750,6 @@ mod tests {
             result,
             json!({
                 "library_root": null,
-                "path_template": crate::settings::DEFAULT_PATH_TEMPLATE,
                 "series": { "max_gap_seconds": 10, "max_distance": 16 },
                 "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 },
                 "import": { "rescan_minutes": 5 },
@@ -881,8 +757,6 @@ mod tests {
                 "onboarding": { "tour_done": false },
                 "open_folder": null,
                 "recent_folders": [],
-                "delete_after_copy": "verified",
-                "delete_after_import": "never",
                 "pair_view": "image"
             })
         );
@@ -893,13 +767,10 @@ mod tests {
         let api = api();
 
         let result = api
-            .call(
-                "update_settings",
-                json!({ "path_template": "{year}/{name}.{ext}" }),
-            )
+            .call("update_settings", json!({ "pair_view": "raw" }))
             .unwrap();
 
-        assert_eq!(result["path_template"], "{year}/{name}.{ext}");
+        assert_eq!(result["pair_view"], "raw");
         assert_eq!(api.call("get_settings", Value::Null).unwrap(), result);
     }
 

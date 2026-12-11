@@ -3,13 +3,12 @@
 //! Folders are added once as *sources*. Scanning a source records every
 //! photo it holds as a *job*; a worker takes the jobs one at a time:
 //!
-//! 1. **read**: metadata, place, an existing sidecar decision;
+//! 1. **read**: metadata and an existing sidecar decision;
 //! 2. **duplicate check**: a photo whose RAW or image is already in the
-//!    library is not copied;
-//! 3. **copy**: every file is copied through a temporary file, verified by
-//!    hash and renamed into place, all or nothing per photo (ADR-0008);
-//! 4. **catalogued**: the photo appears in the library right away;
-//!    thumbnails, analysis and series follow in the background.
+//!    catalog is skipped;
+//! 3. **catalogued**: the photo is catalogued where it is, in the folder
+//!    culled in place (ADR-0013); thumbnails, analysis and series follow
+//!    in the background.
 //!
 //! Jobs live in the catalog, so after a restart the queue continues where
 //! it stopped. Unchanged photos are not imported again when a source is
@@ -26,11 +25,9 @@ use picturesque_core::grouping::base_name;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::{AssetRole, MediaFormat};
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
-use picturesque_core::template::{PathTemplate, TemplateValues, unique_stem};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::originals::AfterImport;
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::fs::FileSystem;
@@ -43,26 +40,18 @@ use crate::ports::sidecars::SidecarStore;
 use crate::ports::watcher::FolderWatcher;
 use crate::scan::{SourcePhoto, scan_sources};
 
-mod copy;
 mod read;
 mod reconcile;
 mod schedule;
 
-use copy::{PlannedFile, copy_file};
-use read::{Readers, read_one};
+use read::{PlannedFile, Readers, read_one};
 use schedule::Schedule;
 
 /// Log entries kept.
-type AfterImportHook = Arc<dyn Fn(i64) -> AfterImport + Send + Sync>;
-
 const LOG_KEEP: usize = 20_000;
-/// While paused (no usable library folder, a disk full), how often to
+/// While paused (no open folder, the catalog disk full), how often to
 /// look again.
 const PAUSE_RETRY: Duration = Duration::from_secs(10);
-/// Space left free on the library disk beyond a photo's own files, so the
-/// system, the catalog and thumbnails keep working.
-const SPACE_RESERVE: u64 = 256 * 1024 * 1024;
-const LIBRARY_FULL: &str = "the library disk is full; importing continues when space is freed";
 const CATALOG_FULL: &str =
     "the disk holding the catalog is full; importing continues when space is freed";
 /// How often progress is sent while photos are being imported.
@@ -173,10 +162,6 @@ pub struct AddSourceArgs {
     /// Default true.
     #[ts(optional)]
     pub watch: Option<bool>,
-    /// Whether to offer deleting the originals once imported; follows the
-    /// setting by default (ADR-0017).
-    #[ts(optional)]
-    pub delete_originals: Option<crate::originals::OriginalsChoice>,
 }
 
 /// Arguments of commands acting on one source.
@@ -186,37 +171,6 @@ pub struct AddSourceArgs {
 pub struct SourceArgs {
     #[ts(type = "number")]
     pub id: i64,
-}
-
-/// Arguments of `set_import_source_delete_originals`.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct SourceOriginalsArgs {
-    #[ts(type = "number")]
-    pub id: i64,
-    pub choice: crate::originals::OriginalsChoice,
-}
-
-/// Arguments of `delete_originals_plan`.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct OriginalsPlanArgs {
-    #[ts(type = "number")]
-    pub source_id: i64,
-}
-
-/// Arguments of `delete_originals`.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct OriginalsArgs {
-    #[ts(type = "number")]
-    pub source_id: i64,
-    /// From the plan the user confirmed.
-    #[ts(type = "number")]
-    pub through_job_id: i64,
 }
 
 /// Arguments of `set_import_source_watch`.
@@ -330,12 +284,6 @@ pub struct ImportPipeline {
     media_sizes: Mutex<Option<HashSet<u64>>>,
     /// Called after a photo was catalogued (thumbnails, analysis, series).
     on_imported: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
-    /// Called with a job once it ended as imported or duplicate: deletes
-    /// the original where its folder does that (ADR-0017).
-    after_import: Mutex<Option<AfterImportHook>>,
-    /// Folders whose kept originals were reported in the log already, so
-    /// a locked card does not fill it with one line per photo.
-    reported_kept: Mutex<HashSet<i64>>,
     /// Set once started, for the watcher's callback.
     me: OnceLock<Weak<Self>>,
 }
@@ -360,15 +308,6 @@ fn modified_ns(fs: &dyn FileSystem, path: &Path) -> Option<i64> {
         .and_then(|d| i64::try_from(d.as_nanos()).ok())
 }
 
-/// Free space a photo needs on the library disk before it is copied.
-fn space_needed(job: &Job) -> u64 {
-    job.files.iter().map(|f| f.size).sum::<u64>() + SPACE_RESERVE
-}
-
-fn megabytes(bytes: u64) -> String {
-    format!("{} MB", bytes / 1_000_000)
-}
-
 /// RAW if present, else the image, else the first file (none for a job
 /// whose files are gone).
 fn primary(files: &[JobFile]) -> Option<&JobFile> {
@@ -384,12 +323,6 @@ fn job_path(files: &[JobFile]) -> &Path {
     primary(files).map_or(Path::new(""), |f| f.path.as_path())
 }
 
-fn stem_key(name: &str) -> String {
-    base_name(name)
-        .unwrap_or_else(|| name.rsplit_once('.').map_or(name, |(s, _)| s))
-        .to_lowercase()
-}
-
 impl ImportPipeline {
     pub fn new(deps: PipelineDeps) -> Self {
         Self {
@@ -403,8 +336,6 @@ impl ImportPipeline {
             last_progress: Mutex::new(None),
             media_sizes: Mutex::new(None),
             on_imported: Mutex::new(None),
-            after_import: Mutex::new(None),
-            reported_kept: Mutex::new(HashSet::new()),
             me: OnceLock::new(),
         }
     }
@@ -412,11 +343,6 @@ impl ImportPipeline {
     /// Sets what runs after each catalogued photo.
     pub fn on_imported(&self, f: impl Fn() + Send + Sync + 'static) {
         *self.on_imported.lock().expect("hook lock") = Some(Box::new(f));
-    }
-
-    /// Sets what deletes the original of a photo that was just imported.
-    pub fn after_import(&self, f: impl Fn(i64) -> AfterImport + Send + Sync + 'static) {
-        *self.after_import.lock().expect("hook lock") = Some(Arc::new(f));
     }
 
     fn log(&self, level: LogLevel, job_id: Option<i64>, photo_id: Option<PhotoId>, message: &str) {
@@ -429,7 +355,8 @@ impl ImportPipeline {
     // ---- sources ----
 
     /// The folder being culled in place, if any (ADR-0013): photos are
-    /// catalogued where they are instead of being copied into a library.
+    /// catalogued where they are. Outside a folder session nothing is
+    /// imported.
     fn in_place(&self) -> Option<PathBuf> {
         self.deps
             .settings
@@ -453,17 +380,9 @@ impl ImportPipeline {
         self.deps.fs.list_dir(path).map_err(|reason| {
             PipelineError::Invalid(format!("Cannot read `{}`: {reason}.", path.display()))
         })?;
-        if let Some(folder) = self.in_place() {
-            if path != folder {
-                return Err(PipelineError::Invalid(
-                    "Only the open folder is culled; open another folder instead.".into(),
-                ));
-            }
-        } else if let Ok(Some(root)) = self.deps.settings.load_settings().map(|s| s.library_root)
-            && (root.starts_with(path) || path.starts_with(&root))
-        {
+        if self.in_place().as_deref() != Some(path) {
             return Err(PipelineError::Invalid(
-                "Import from a folder outside the library folder.".into(),
+                "Only the open folder is culled; open another folder instead.".into(),
             ));
         }
         let source = self.deps.store.add_source(path, watch)?;
@@ -490,19 +409,6 @@ impl ImportPipeline {
         );
         self.emit_progress(true);
         Ok(())
-    }
-
-    /// Sets the folder's own choice about deleting originals.
-    pub fn set_delete_originals(
-        &self,
-        id: i64,
-        choice: crate::originals::OriginalsChoice,
-    ) -> Result<ImportSource, PipelineError> {
-        self.source(id)?;
-        self.deps
-            .store
-            .set_source_delete_originals(id, choice.to_option())?;
-        self.source(id)
     }
 
     pub fn set_watch(&self, id: i64, watch: bool) -> Result<ImportSource, PipelineError> {
@@ -800,6 +706,9 @@ impl ImportPipeline {
 
     /// Scans the requested sources (`None` = all) on the calling thread.
     pub fn scan_now(&self, requests: &HashSet<Option<i64>>) {
+        if self.in_place().is_none() {
+            return;
+        }
         let sources: Vec<ImportSource> = self
             .deps
             .store
@@ -833,26 +742,9 @@ impl ImportPipeline {
             let _ = self.deps.store.record_scan(source.id, Some(&message));
             return;
         }
-        let in_place = self.in_place().is_some();
-        // In place, the folder is the library; sidecars are found when a
-        // photo is read, so writing one does not import the photo again.
-        let skip: Vec<PathBuf> = if in_place {
-            Vec::new()
-        } else {
-            self.deps
-                .settings
-                .load_settings()
-                .ok()
-                .and_then(|s| s.library_root)
-                .into_iter()
-                .collect()
-        };
-        let report = scan_sources(fs, std::slice::from_ref(&source.path), &skip);
-        if in_place {
-            let unreadable: Vec<PathBuf> =
-                report.unreadable.iter().map(|(p, _)| p.clone()).collect();
-            self.drop_missing(&source.path, &unreadable);
-        }
+        let report = scan_sources(fs, std::slice::from_ref(&source.path), &[]);
+        let unreadable: Vec<PathBuf> = report.unreadable.iter().map(|(p, _)| p.clone()).collect();
+        self.drop_missing(&source.path, &unreadable);
         for (path, reason) in &report.unreadable {
             self.log(
                 LogLevel::Warn,
@@ -865,7 +757,9 @@ impl ImportPipeline {
         for photo in &report.photos {
             let files: Vec<JobFile> = photo
                 .files()
-                .filter(|f| !(in_place && f.format.role() == AssetRole::Sidecar))
+                // Sidecars are found when a photo is read, so writing one
+                // does not import the photo again.
+                .filter(|f| f.format.role() != AssetRole::Sidecar)
                 .map(|f| JobFile {
                     path: f.path.clone(),
                     format: f.format,
@@ -974,26 +868,9 @@ impl ImportPipeline {
                 return false;
             }
         };
-        let needed = space_needed(&job);
-        if self.in_place().is_none()
-            && let Ok(free) = self.deps.fs.available_space(&root)
-            && free < needed
-        {
-            self.pause(
-                LIBRARY_FULL,
-                Some(format!(
-                    "{} free in {}, {} needs {}",
-                    megabytes(free),
-                    root.display(),
-                    file_name(job_path(&job.files)),
-                    megabytes(needed)
-                )),
-            );
-            return false;
-        }
         let was_paused = self.shared.lock().expect("pipeline lock").paused.take();
         if was_paused.is_some() {
-            // Photos left in progress when a disk filled up.
+            // Photos left in progress when the catalog disk filled up.
             let _ = self.deps.store.requeue_unfinished();
             self.log(LogLevel::Info, None, None, "Importing resumed");
             self.emit_progress(true);
@@ -1004,69 +881,7 @@ impl ImportPipeline {
             self.pause(reason, None);
             return false;
         }
-        self.delete_original(&job);
         true
-    }
-
-    /// Deletes the originals of photos imported before their folder was
-    /// switched to deleting right after each import. Returns how many
-    /// photos were looked at; folders that do not delete right away skip
-    /// each one without touching the disk.
-    pub fn delete_leftover_originals(&self) -> usize {
-        let Ok(sources) = self.deps.store.sources() else {
-            return 0;
-        };
-        let mut seen = 0;
-        for source in sources {
-            let Ok(jobs) = self.deps.store.cleanup_candidates(source.id, None) else {
-                continue;
-            };
-            for job in jobs {
-                seen += 1;
-                self.delete_original(&job);
-            }
-        }
-        seen
-    }
-
-    /// Frees the space of an original whose copy was just verified, in
-    /// folders that delete right after each import.
-    fn delete_original(&self, job: &Job) {
-        // Cloned out: the hook reads files and must not hold the lock.
-        let hook = self.after_import.lock().expect("hook lock").clone();
-        let Some(hook) = hook else { return };
-        let outcome = hook(job.id);
-        let Some(source_id) = job.source_id else {
-            return;
-        };
-        let reason = match outcome {
-            AfterImport::Kept(reason) => reason,
-            AfterImport::Deleted => {
-                // Working again: a new problem is worth a new line.
-                self.reported_kept
-                    .lock()
-                    .expect("kept lock")
-                    .remove(&source_id);
-                return;
-            }
-            AfterImport::Skipped => return,
-        };
-        if self
-            .reported_kept
-            .lock()
-            .expect("kept lock")
-            .insert(source_id)
-        {
-            self.log(
-                LogLevel::Warn,
-                Some(job.id),
-                None,
-                &format!(
-                    "{}: original kept, {reason}. Later originals that cannot be deleted are not listed.",
-                    file_name(job_path(&job.files))
-                ),
-            );
-        }
     }
 
     /// Stops taking photos until the cause is gone; logs a new cause once.
@@ -1085,27 +900,11 @@ impl ImportPipeline {
         self.emit_progress(true);
     }
 
+    /// The open folder, if it can be read; nothing is written there.
     fn usable_library(&self) -> Result<PathBuf, String> {
-        let settings = self
-            .deps
-            .settings
-            .load_settings()
-            .map_err(|e| e.to_string())?;
-        let root = settings
-            .library_root
-            .ok_or("choose a library folder in Settings")?;
-        if settings.open_folder.is_some() {
-            // Nothing is written there by importing.
-            self.deps.fs.list_dir(&root).map_err(|reason| {
-                format!("the folder {} is not available ({reason})", root.display())
-            })?;
-            return Ok(root);
-        }
-        self.deps.fs.probe_writable_dir(&root).map_err(|reason| {
-            format!(
-                "the library folder {} is not available ({reason})",
-                root.display()
-            )
+        let root = self.in_place().ok_or("open a folder to review")?;
+        self.deps.fs.list_dir(&root).map_err(|reason| {
+            format!("the folder {} is not available ({reason})", root.display())
         })?;
         Ok(root)
     }
@@ -1122,8 +921,8 @@ impl ImportPipeline {
         self.emit_progress(stage.is_final() && stage != JobStage::Imported);
     }
 
-    /// Imports one photo. Returns why importing must pause (a disk is
-    /// full) instead of failing the photo.
+    /// Catalogues one photo where it is. Returns why importing must pause
+    /// (the catalog disk is full) instead of failing the photo.
     fn process(&self, root: &Path, job: &Job) -> Option<&'static str> {
         let name = file_name(job_path(&job.files));
         let fail = |message: String| {
@@ -1165,15 +964,7 @@ impl ImportPipeline {
                 .iter()
                 .find(|f| f.format != MediaFormat::Raw && f.format.role() != AssetRole::Sidecar)
                 .map(to_source),
-            sidecars: if self.in_place().is_some() {
-                sidecars_next_to(fs, &job.files)
-            } else {
-                job.files
-                    .iter()
-                    .filter(|f| f.format.role() == AssetRole::Sidecar)
-                    .map(to_source)
-                    .collect()
-            },
+            sidecars: sidecars_next_to(fs, &job.files),
         };
         if source.raw.is_none() && source.image.is_none() {
             return fail("no RAW or image file".into());
@@ -1231,79 +1022,34 @@ impl ImportPipeline {
             }
         }
 
-        // 3. Copy and verify, or in place, take the files as they are.
-        if self.in_place().is_some() {
-            let mut found = Vec::new();
-            for file in &photo.files {
-                let Ok(target) = file.source.strip_prefix(root) else {
-                    return fail(format!("{} is outside the folder", file_name(&file.source)));
-                };
-                let hash = match file.hash {
-                    Some(hash) => hash,
-                    None => match self.deps.fs.hash_file(&file.source) {
-                        Ok((hash, _)) => hash,
-                        Err(e) => {
-                            return fail(format!("cannot read {}: {e}", file_name(&file.source)));
-                        }
-                    },
-                };
-                let mut file = file.clone();
-                file.target = target.to_path_buf();
-                found.push((file, hash));
-            }
-            return self.catalogue(job, &name, &photo, found);
-        }
-        self.set_stage(job, JobStage::Copying, None, None);
-        let template = match self
-            .deps
-            .settings
-            .load_settings()
-            .map_err(|e| e.to_string())
-            .and_then(|s| PathTemplate::parse(&s.path_template).map_err(|e| e.to_string()))
-        {
-            Ok(t) => t,
-            Err(e) => return fail(format!("invalid folder structure: {e}")),
-        };
-        assign_target(
-            self.deps.fs.as_ref(),
-            root,
-            &template,
-            &mut photo.files,
-            &photo.metadata,
-            job.id,
-        );
-        let mut copied: Vec<(PlannedFile, ContentHash)> = Vec::new();
+        // 3. Take the files as they are.
+        let mut found = Vec::new();
         for file in &photo.files {
-            match copy_file(self.deps.fs.as_ref(), root, file) {
-                Ok(hash) => copied.push((file.clone(), hash)),
-                Err(reason) => {
-                    // All or nothing: no RAW without its JPEG.
-                    for (done, _) in &copied {
-                        let _ = self.deps.fs.remove_file(&root.join(&done.target));
+            let Ok(target) = file.source.strip_prefix(root) else {
+                return fail(format!("{} is outside the folder", file_name(&file.source)));
+            };
+            let hash = match file.hash {
+                Some(hash) => hash,
+                None => match self.deps.fs.hash_file(&file.source) {
+                    Ok((hash, _)) => hash,
+                    Err(e) => {
+                        return fail(format!("cannot read {}: {e}", file_name(&file.source)));
                     }
-                    if self
-                        .deps
-                        .fs
-                        .available_space(root)
-                        .is_ok_and(|free| free < space_needed(job))
-                    {
-                        return Some(LIBRARY_FULL);
-                    }
-                    return fail(format!("{}: {reason}", file_name(&file.source)));
-                }
-            }
+                },
+            };
+            let mut file = file.clone();
+            file.target = target.to_path_buf();
+            found.push((file, hash));
         }
-
-        self.catalogue(job, &name, &photo, copied)
+        self.catalogue(job, &name, &photo, found)
     }
-
-    /// Step 4: adds the photo with its files (copied, or found in place).
+    /// Adds the photo with the files found in place.
     fn catalogue(
         &self,
         job: &Job,
         name: &str,
         photo: &read::ReadPhoto,
-        copied: Vec<(PlannedFile, ContentHash)>,
+        files: Vec<(PlannedFile, ContentHash)>,
     ) -> Option<&'static str> {
         let fail = |message: String| {
             self.set_stage(job, JobStage::Failed, None, Some(&message));
@@ -1315,7 +1061,7 @@ impl ImportPipeline {
             );
             None
         };
-        let assets = copied
+        let assets = files
             .iter()
             .map(|(file, hash)| Asset {
                 format: file.format,
@@ -1345,7 +1091,6 @@ impl ImportPipeline {
                     _ => return fail("the photo is in the catalog but cannot be found".into()),
                 }
             }
-            // The copies stay and are reused when it is tried again.
             Err(CatalogError::Full) => return Some(CATALOG_FULL),
             Err(e) => return fail(e.to_string()),
         };
@@ -1353,24 +1098,15 @@ impl ImportPipeline {
             let _ = self.deps.catalog.set_decision(photo_id, decision);
         }
         if let Some(sizes) = self.media_sizes.lock().expect("sizes lock").as_mut() {
-            sizes.extend(copied.iter().map(|(f, _)| f.size));
+            sizes.extend(files.iter().map(|(f, _)| f.size));
         }
         self.set_stage(job, JobStage::Imported, Some(photo_id), None);
-        // Library paths read the same on every platform, as in the UI.
-        let target = new
-            .assets
-            .primary()
-            .path
-            .iter()
-            .map(|c| c.to_string_lossy())
-            .collect::<Vec<_>>()
-            .join("/");
-        let message = if self.in_place().is_some() {
-            format!("{name}: catalogued in place")
-        } else {
-            format!("{name}: imported to {target}")
-        };
-        self.log(LogLevel::Info, Some(job.id), Some(photo_id), &message);
+        self.log(
+            LogLevel::Info,
+            Some(job.id),
+            Some(photo_id),
+            &format!("{name}: catalogued in place"),
+        );
         if let Some(hook) = self.on_imported.lock().expect("hook lock").as_ref() {
             hook();
         }
@@ -1415,76 +1151,6 @@ fn to_source(f: &JobFile) -> crate::scan::SourceFile {
         path: f.path.clone(),
         format: f.format,
         size: f.size,
-    }
-}
-
-/// Renders the photo's place in the library and picks a file name that
-/// is free on disk for all its files.
-fn assign_target(
-    fs: &dyn FileSystem,
-    root: &Path,
-    template: &PathTemplate,
-    files: &mut [PlannedFile],
-    metadata: &picturesque_core::metadata::CaptureMetadata,
-    seq: i64,
-) {
-    let primary = files
-        .iter()
-        .find(|f| f.format == MediaFormat::Raw)
-        .or_else(|| files.iter().find(|f| f.format.role() != AssetRole::Sidecar))
-        .unwrap_or(&files[0]);
-    let primary_name = file_name(&primary.source);
-    let original_stem = base_name(&primary_name).unwrap_or(&primary_name).to_owned();
-    let rendered = template.render(&TemplateValues {
-        captured_at: metadata.captured_at.map(|t| t.local),
-        place: metadata.place.as_ref(),
-        camera: metadata.camera.as_ref(),
-        lens: metadata.lens.as_deref(),
-        original_name: &original_stem,
-        seq: u32::try_from(seq).ok(),
-    });
-    let suffixes: Vec<String> = files
-        .iter()
-        .map(|file| {
-            let name = file_name(&file.source);
-            match file.format.role() {
-                // `IMG_1.CR3.xmp` keeps `.CR3.xmp`; `IMG_1.xmp` keeps `.xmp`.
-                AssetRole::Sidecar => name.get(original_stem.len()..).unwrap_or(".xmp").to_owned(),
-                _ => format!(".{}", name.rsplit_once('.').map_or("", |(_, e)| e)),
-            }
-        })
-        .collect();
-    let dir = root.join(&rendered.dir);
-    let mut on_disk: HashMap<String, Vec<String>> = HashMap::new();
-    for entry in fs.list_dir(&dir).unwrap_or_default() {
-        on_disk
-            .entry(stem_key(&entry.name))
-            .or_default()
-            .push(entry.name);
-    }
-    // A name is free if nothing uses it, or if what uses it is this
-    // photo's own copy left by an interrupted attempt (same content).
-    let leftover = |candidate: &str, existing: &[String]| {
-        existing.iter().all(|name| {
-            files.iter().zip(&suffixes).any(|(file, suffix)| {
-                if *name != format!("{candidate}{suffix}") {
-                    return false;
-                }
-                let theirs = fs.hash_file(&dir.join(name)).ok().map(|(h, _)| h);
-                let ours = file
-                    .hash
-                    .or_else(|| fs.hash_file(&file.source).ok().map(|(h, _)| h));
-                theirs.is_some() && theirs == ours
-            })
-        })
-    };
-    let stem = unique_stem(&rendered.stem, |candidate| {
-        on_disk
-            .get(&candidate.to_lowercase())
-            .is_some_and(|existing| !leftover(candidate, existing))
-    });
-    for (file, suffix) in files.iter_mut().zip(&suffixes) {
-        file.target = rendered.dir.join(format!("{stem}{suffix}"));
     }
 }
 

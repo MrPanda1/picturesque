@@ -78,17 +78,6 @@ impl GeoPoint {
     }
 }
 
-/// A named place resolved from GPS coordinates (ADR-0007).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Place {
-    pub city: String,
-    /// First-level administrative region (state, province), when known.
-    pub region: Option<String>,
-    pub country: String,
-    /// ISO 3166-1 alpha-2 code, for example `PT`.
-    pub country_code: String,
-}
-
 /// The camera body, as recorded in EXIF `Make` and `Model`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Camera {
@@ -240,7 +229,6 @@ pub struct CaptureMetadata {
     pub lens: Option<String>,
     pub exposure: Exposure,
     pub gps: Option<GeoPoint>,
-    pub place: Option<Place>,
     pub orientation: Orientation,
     /// Stored pixel dimensions, before orientation is applied.
     pub dimensions: Option<(u32, u32)>,
@@ -270,7 +258,6 @@ impl CaptureMetadata {
             &other.exposure.focal_length_mm,
         );
         fill(&mut self.gps, &other.gps);
-        fill(&mut self.place, &other.place);
         fill(&mut self.dimensions, &other.dimensions);
     }
 

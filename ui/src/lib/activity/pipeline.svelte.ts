@@ -6,7 +6,6 @@ import {
   type JobView,
   type LogEntry,
   type LogLevel,
-  type OriginalsChoice,
   type PipelineStatus,
 } from "../api";
 
@@ -14,15 +13,6 @@ import {
 export interface PipelineApi {
   pipelineStatus(): Promise<PipelineStatus>;
   listImportSources(): Promise<ImportSource[]>;
-  addImportSource(
-    path: string,
-    watch?: boolean,
-    deleteOriginals?: OriginalsChoice,
-  ): Promise<ImportSource>;
-  setImportSourceDeleteOriginals(
-    id: number,
-    choice: OriginalsChoice,
-  ): Promise<ImportSource>;
   removeImportSource(id: number): Promise<ImportSource[]>;
   setImportSourceWatch(id: number, watch: boolean): Promise<ImportSource>;
   scanImportSources(id?: number): Promise<PipelineStatus>;
@@ -61,8 +51,6 @@ export interface Step {
 export const STEP_LABELS = [
   "Found",
   "Read",
-  "Copied",
-  "Verified",
   "Catalogued",
   "Thumbnail",
   "Analyzed",
@@ -73,8 +61,9 @@ export function steps(job: JobView): Step[] {
   const reached: Record<JobView["stage"], number> = {
     queued: 1,
     reading: 1,
-    copying: 2,
-    imported: 5,
+    // Left by an older version that copied photos; resumed as reading.
+    copying: 1,
+    imported: 3,
     duplicate: 2,
     failed: 0,
   };
@@ -88,28 +77,23 @@ export function steps(job: JobView): Step[] {
   };
   switch (job.stage) {
     case "reading":
-      set(1, "active");
-      break;
     case "copying":
-      set(2, "active");
-      set(3, "active");
+      set(1, "active");
       break;
     case "duplicate":
       for (let i = 2; i < result.length; i++) set(i, "skipped");
       break;
-    case "failed": {
-      // Reading covers Read; copying covers Copied and Verified.
-      const at = job.failed_stage === "copying" ? 2 : 1;
+    case "failed":
+      // Photos fail while they are read, before they are catalogued.
       for (let i = 0; i < result.length; i++)
-        set(i, i < at ? "done" : i === at ? "failed" : "skipped");
+        set(i, i < 1 ? "done" : i === 1 ? "failed" : "skipped");
       break;
-    }
     case "imported": {
-      set(5, job.thumbnail ? "done" : "active");
+      set(3, job.thumbnail ? "done" : "active");
       const [analyzed, total] = job.analysis ?? [0, 0];
-      if (total === 0) set(6, "skipped", "no analyzers");
-      else if (analyzed >= total) set(6, "done");
-      else set(6, "active", `${analyzed}/${total}`);
+      if (total === 0) set(4, "skipped", "no analyzers");
+      else if (analyzed >= total) set(4, "done");
+      else set(4, "active", `${analyzed}/${total}`);
       break;
     }
     case "queued":
@@ -245,22 +229,6 @@ export class Pipeline {
     } finally {
       await this.refresh();
     }
-  }
-
-  addSource(
-    path: string,
-    watch = true,
-    deleteOriginals: OriginalsChoice = "default",
-  ): Promise<boolean> {
-    const trimmed = path.trim();
-    if (!trimmed) return Promise.resolve(false);
-    return this.act(() =>
-      this.api.addImportSource(trimmed, watch, deleteOriginals),
-    );
-  }
-
-  setDeleteOriginals(id: number, choice: OriginalsChoice): Promise<boolean> {
-    return this.act(() => this.api.setImportSourceDeleteOriginals(id, choice));
   }
 
   removeSource(id: number): Promise<boolean> {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, type JobView, type PipelineStatus } from "../api";
+import { type JobView, type PipelineStatus } from "../api";
 import {
   isBusy,
   PAGE,
@@ -41,18 +41,6 @@ function api() {
   return {
     pipelineStatus: vi.fn<PipelineApi["pipelineStatus"]>(async () => idle),
     listImportSources: vi.fn<PipelineApi["listImportSources"]>(async () => []),
-    addImportSource: vi.fn<PipelineApi["addImportSource"]>(
-      async (path, watch) => ({
-        id: 1,
-        path,
-        watch: watch ?? true,
-        scanned_at: null,
-        scan_error: null,
-        delete_originals: null,
-      }),
-    ),
-    setImportSourceDeleteOriginals:
-      vi.fn<PipelineApi["setImportSourceDeleteOriginals"]>(),
     removeImportSource: vi.fn<PipelineApi["removeImportSource"]>(
       async () => [],
     ),
@@ -76,18 +64,14 @@ describe("steps", () => {
       "pending",
       "pending",
       "pending",
-      "pending",
-      "pending",
     ]);
     expect(states(job({ stage: "reading" })).slice(0, 3)).toEqual([
       "done",
       "active",
       "pending",
     ]);
-    expect(states(job({ stage: "copying" })).slice(0, 5)).toEqual([
+    expect(states(job({ stage: "copying" })).slice(0, 3)).toEqual([
       "done",
-      "done",
-      "active",
       "active",
       "pending",
     ]);
@@ -98,15 +82,13 @@ describe("steps", () => {
       "done",
       "done",
       "done",
-      "done",
-      "done",
       "active",
       "active",
     ]);
-    expect(imported[6]?.detail).toBe("1/3");
+    expect(imported[4]?.detail).toBe("1/3");
     expect(
       states(job({ stage: "imported", thumbnail: true, analysis: [3, 3] })),
-    ).toEqual(Array(7).fill("done"));
+    ).toEqual(Array(5).fill("done"));
   });
 
   it("shows where a photo failed and what was skipped", () => {
@@ -116,12 +98,7 @@ describe("steps", () => {
       "skipped",
       "skipped",
       "skipped",
-      "skipped",
-      "skipped",
     ]);
-    expect(
-      states(job({ stage: "failed", failed_stage: "copying" })).slice(0, 4),
-    ).toEqual(["done", "done", "failed", "skipped"]);
     expect(states(job({ stage: "duplicate" })).slice(0, 3)).toEqual([
       "done",
       "done",
@@ -152,46 +129,6 @@ describe("Pipeline", () => {
     ).toBe(false);
   });
 
-  it("sets a folder's own choice about deleting originals", async () => {
-    const backend = api();
-    const pipeline = new Pipeline(backend);
-
-    expect(await pipeline.setDeleteOriginals(4, "never")).toBe(true);
-
-    expect(backend.setImportSourceDeleteOriginals).toHaveBeenCalledWith(
-      4,
-      "never",
-    );
-  });
-
-  it("adds folders and explains errors", async () => {
-    const backend = api();
-    const pipeline = new Pipeline(backend);
-    expect(await pipeline.addSource("  ")).toBe(false);
-    expect(backend.addImportSource).not.toHaveBeenCalled();
-
-    expect(await pipeline.addSource(" /card ")).toBe(true);
-    expect(backend.addImportSource).toHaveBeenCalledWith(
-      "/card",
-      true,
-      "default",
-    );
-    expect(backend.listImportSources).toHaveBeenCalled();
-
-    expect(await pipeline.addSource("/other", false, "ask")).toBe(true);
-    expect(backend.addImportSource).toHaveBeenLastCalledWith(
-      "/other",
-      false,
-      "ask",
-    );
-
-    backend.addImportSource.mockRejectedValueOnce(
-      new ApiError("invalid_arguments", "Cannot read `/x`: missing."),
-    );
-    expect(await pipeline.addSource("/x")).toBe(false);
-    expect(pipeline.error).toBe("Cannot read `/x`: missing.");
-  });
-
   it("keeps the same source objects while a refresh brings nothing new", async () => {
     const backend = api();
     const card = (scanned_at: string | null) => ({
@@ -200,7 +137,6 @@ describe("Pipeline", () => {
       watch: true,
       scanned_at,
       scan_error: null,
-      delete_originals: null,
     });
     backend.listImportSources.mockImplementation(async () => [card(null)]);
     const pipeline = new Pipeline(backend);

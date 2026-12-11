@@ -4,7 +4,6 @@
   import { AnalysisProgress } from "./analysis.svelte";
   import { flagForKey } from "./keys";
   import Compare from "./Compare.svelte";
-  import ClearDialog from "../session/ClearDialog.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import Tour from "../tour/Tour.svelte";
   import { CULLING_TOUR } from "../tour/steps";
@@ -39,9 +38,6 @@
     inFolder?: boolean;
     /** The library (or open) folder photo paths are relative to. */
     libraryRoot?: string | null;
-    /** The open folder, and whether clearing it is allowed (ADR-0014). */
-    folder?: string | null;
-    canClear?: boolean;
   }
 
   let {
@@ -56,11 +52,7 @@
     analysis = new AnalysisProgress(api),
     inFolder = false,
     libraryRoot = null,
-    folder = null,
-    canClear = false,
   }: Props = $props();
-
-  let clearing = $state(false);
 
   const filters = new Filters();
   let showFilters = $state(true);
@@ -343,7 +335,7 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view handles its own keys.
-    if (!section?.offsetParent || compare || clearing) return;
+    if (!section?.offsetParent || compare) return;
     let used = cull(e);
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
     if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
@@ -408,8 +400,8 @@
       {:else if !hasLibrary}
         <h2>Choose an output folder first</h2>
         <p class="muted">
-          Picturesque copies your photos into a library folder and never changes
-          the originals. Choose that folder, then the folders to import from.
+          Picturesque keeps its catalog in a library folder and never changes
+          your photo files. Choose that folder to get started.
         </p>
         <button class="primary" onclick={() => onsetup?.()}
           >Set up Picturesque</button
@@ -503,14 +495,6 @@
           disabled={selectedIds.length === 0}
           title="Analyze the selected photos again (quality, series, faces and AI scores)"
         />
-        {#if inFolder && canClear && folder}
-          <button
-            class="small danger"
-            onclick={() => (clearing = true)}
-            title="Delete the originals you copied (each copy is checked again first)"
-            data-testid="open-clear"><Icon name="trash" /> Clear folder…</button
-          >
-        {/if}
         <RejectsMove
           rejected={store.facets.flags.find((f) => f.flag === "reject")
             ?.count ?? 0}
@@ -583,13 +567,6 @@
     </div>
     {#if tour && store.total > 0 && loupe === null && !compare}
       <Tour steps={CULLING_TOUR} onend={() => ontourend?.()} />
-    {/if}
-    {#if clearing && folder}
-      <ClearDialog
-        {folder}
-        onclose={() => (clearing = false)}
-        oncleared={() => void store.refresh()}
-      />
     {/if}
     {#if compare}
       <Compare
@@ -676,16 +653,6 @@
     height: 2rem;
     padding: 0.2rem 0.7rem;
     font-size: 0.85rem;
-  }
-
-  /* Clear folder deletes originals (after asking). */
-  .danger {
-    color: var(--danger);
-  }
-
-  .danger:hover:not(:disabled) {
-    border-color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
   }
 
   .body {

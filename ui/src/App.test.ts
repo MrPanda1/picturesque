@@ -19,7 +19,6 @@ vi.mock("./lib/api", async (importOriginal) => {
     getSettings: () =>
       Promise.resolve({
         library_root: null,
-        path_template: "{name}.{ext}",
         series: { max_gap_seconds: 10, max_distance: 16 },
         ranking: { sharpness: 0.6, exposure: 0.3, noise: 0.1 },
         import: { rescan_minutes: 5 },
@@ -27,12 +26,8 @@ vi.mock("./lib/api", async (importOriginal) => {
         onboarding: { tour_done: false },
         open_folder: null,
         recent_folders: [],
-        delete_after_copy: "verified",
-        delete_after_import: "never",
         pair_view: "image",
       }),
-    templatePresets: () => Promise.resolve([]),
-    previewTemplate: () => Promise.resolve({ error: null, examples: [] }),
     onAppEvent: () => () => {},
     photoFacets: () =>
       Promise.resolve({

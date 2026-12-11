@@ -8,7 +8,7 @@ use picturesque_app::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog, St
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{
-    Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation, Place,
+    Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation,
 };
 use picturesque_core::photo::{Asset, NewPhoto, Photo, PhotoAssets, PhotoId};
 use picturesque_core::series::SeriesEdit;
@@ -27,12 +27,14 @@ impl PhotoCatalog for SqliteCatalog {
             "INSERT INTO photo (
                 captured_local, captured_offset_s, camera_make, camera_model, lens,
                 iso, f_number, exposure_num, exposure_den, focal_length_mm,
-                gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
-                orientation, width, height
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
+                gps_lat, gps_lon, orientation, width, height
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
-                m.captured_at.map(|t| t.local.format(TIME_FORMAT).to_string()),
-                m.captured_at.and_then(|t| t.offset).map(|o| o.local_minus_utc()),
+                m.captured_at
+                    .map(|t| t.local.format(TIME_FORMAT).to_string()),
+                m.captured_at
+                    .and_then(|t| t.offset)
+                    .map(|o| o.local_minus_utc()),
                 m.camera.as_ref().map(|c| &c.make),
                 m.camera.as_ref().map(|c| &c.model),
                 m.lens,
@@ -43,10 +45,6 @@ impl PhotoCatalog for SqliteCatalog {
                 m.exposure.focal_length_mm,
                 m.gps.map(|g| g.latitude()),
                 m.gps.map(|g| g.longitude()),
-                m.place.as_ref().map(|p| &p.city),
-                m.place.as_ref().and_then(|p| p.region.as_ref()),
-                m.place.as_ref().map(|p| &p.country),
-                m.place.as_ref().map(|p| &p.country_code),
                 m.orientation.to_exif(),
                 m.dimensions.map(|d| d.0),
                 m.dimensions.map(|d| d.1),
@@ -85,8 +83,7 @@ impl PhotoCatalog for SqliteCatalog {
             .query_row(
                 "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
                         iso, f_number, exposure_num, exposure_den, focal_length_mm,
-                        gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
-                        orientation, width, height
+                        gps_lat, gps_lon, orientation, width, height
                  FROM photo WHERE id = ?1",
                 [id.0],
                 metadata_from_row,
@@ -161,14 +158,13 @@ impl PhotoCatalog for SqliteCatalog {
             .prepare(
                 "SELECT captured_local, captured_offset_s, camera_make, camera_model, lens,
                         iso, f_number, exposure_num, exposure_den, focal_length_mm,
-                        gps_lat, gps_lon, place_city, place_region, place_country, place_country_code,
-                        orientation, width, height, id
+                        gps_lat, gps_lon, orientation, width, height, id
                  FROM photo ORDER BY captured_local IS NULL, captured_local, id",
             )
             .map_err(storage)?;
         let rows = stmt
             .query_map([], |row| {
-                Ok((row.get::<_, i64>(19)?, metadata_from_row(row)?))
+                Ok((row.get::<_, i64>(15)?, metadata_from_row(row)?))
             })
             .map_err(storage)?;
         let mut photos = Vec::new();
@@ -220,68 +216,6 @@ impl PhotoCatalog for SqliteCatalog {
             .execute("DELETE FROM photo WHERE id = ?1", [id.0])
             .map_err(storage)?;
         Ok(())
-    }
-
-    fn record_copies(
-        &self,
-        copies: &[picturesque_app::ports::catalog::CopyRecord],
-    ) -> Result<(), CatalogError> {
-        let mut conn = self.conn();
-        let tx = conn.transaction().map_err(storage)?;
-        for copy in copies {
-            tx.execute(
-                "INSERT INTO copy_record (photo_id, source, destination, hash, size)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (photo_id, source) DO UPDATE SET destination = excluded.destination,
-                     hash = excluded.hash, size = excluded.size, copied_at = excluded.copied_at",
-                params![
-                    copy.photo_id.0,
-                    to_library_path(&copy.source)?,
-                    copy.destination
-                        .to_str()
-                        .ok_or_else(|| storage("copy path is not UTF-8"))?,
-                    copy.hash.as_bytes().as_slice(),
-                    i64::try_from(copy.size).map_err(storage)?
-                ],
-            )
-            .map_err(storage)?;
-        }
-        tx.commit().map_err(storage)
-    }
-
-    fn copies(&self) -> Result<Vec<picturesque_app::ports::catalog::CopyRecord>, CatalogError> {
-        let conn = self.conn();
-        let mut stmt = conn
-            .prepare(
-                "SELECT photo_id, source, destination, hash, size FROM copy_record
-                 ORDER BY photo_id, source",
-            )
-            .map_err(storage)?;
-        stmt.query_map([], |r| {
-            let hash: Vec<u8> = r.get(3)?;
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                hash,
-                r.get::<_, i64>(4)?,
-            ))
-        })
-        .map_err(storage)?
-        .map(|row| {
-            let (id, source, destination, hash, size) = row.map_err(storage)?;
-            let hash: [u8; 32] = hash
-                .try_into()
-                .map_err(|_| storage("a copy's hash is not 32 bytes"))?;
-            Ok(picturesque_app::ports::catalog::CopyRecord {
-                photo_id: PhotoId(id),
-                source: from_library_path(&source),
-                destination: PathBuf::from(destination),
-                hash: ContentHash::from_bytes(hash),
-                size: u64::try_from(size).map_err(storage)?,
-            })
-        })
-        .collect()
     }
 
     fn set_dimensions(&self, id: PhotoId, width: u32, height: u32) -> Result<(), CatalogError> {
@@ -459,21 +393,9 @@ fn metadata_from_row(row: &Row<'_>) -> rusqlite::Result<CaptureMetadata> {
         (Some(lat), Some(lon)) => GeoPoint::new(lat, lon),
         _ => None,
     };
-    let place = match (
-        row.get::<_, Option<String>>(12)?,
-        row.get::<_, Option<String>>(14)?,
-    ) {
-        (Some(city), Some(country)) => Some(Place {
-            city,
-            region: row.get(13)?,
-            country,
-            country_code: row.get::<_, Option<String>>(15)?.unwrap_or_default(),
-        }),
-        _ => None,
-    };
     let dimensions = match (
-        row.get::<_, Option<u32>>(17)?,
-        row.get::<_, Option<u32>>(18)?,
+        row.get::<_, Option<u32>>(13)?,
+        row.get::<_, Option<u32>>(14)?,
     ) {
         (Some(w), Some(h)) => Some((w, h)),
         _ => None,
@@ -489,8 +411,7 @@ fn metadata_from_row(row: &Row<'_>) -> rusqlite::Result<CaptureMetadata> {
             focal_length_mm: row.get(9)?,
         },
         gps,
-        place,
-        orientation: Orientation::from_exif(row.get(16)?),
+        orientation: Orientation::from_exif(row.get(12)?),
         dimensions,
     })
 }

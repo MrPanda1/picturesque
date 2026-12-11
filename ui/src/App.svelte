@@ -200,8 +200,6 @@
             {analysis}
             {inFolder}
             libraryRoot={settings?.library_root ?? null}
-            folder={settings?.open_folder ?? null}
-            canClear={settings?.delete_after_copy !== "never"}
             {tour}
             ontourend={() => void endTour()}
           />

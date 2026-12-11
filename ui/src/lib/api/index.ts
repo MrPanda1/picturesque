@@ -1,15 +1,9 @@
 import type { AnalysisStatus } from "./generated/AnalysisStatus";
-import type { ClearPlan } from "./generated/ClearPlan";
-import type { ClearResult } from "./generated/ClearResult";
 import type { RejectMovePlan } from "./generated/RejectMovePlan";
 import type { RejectMoveResult } from "./generated/RejectMoveResult";
 import type { AppEvent } from "./generated/AppEvent";
 import type { AppInfo } from "./generated/AppInfo";
 import type { ImportSource } from "./generated/ImportSource";
-import type { OriginalsChoice } from "./generated/OriginalsChoice";
-import type { OriginalsOffer } from "./generated/OriginalsOffer";
-import type { OriginalsPlan } from "./generated/OriginalsPlan";
-import type { OriginalsStatus } from "./generated/OriginalsStatus";
 import type { JobsArgs } from "./generated/JobsArgs";
 import type { JobView } from "./generated/JobView";
 import type { LogArgs } from "./generated/LogArgs";
@@ -27,8 +21,6 @@ import type { SeriesEditView } from "./generated/SeriesEditView";
 import type { SeriesView } from "./generated/SeriesView";
 import type { Settings } from "./generated/Settings";
 import type { SettingsUpdate } from "./generated/SettingsUpdate";
-import type { TemplatePresetView } from "./generated/TemplatePresetView";
-import type { TemplatePreview } from "./generated/TemplatePreview";
 import { selectTransport, type ImageSize, type PairView } from "./transport";
 
 export { ApiError } from "./error";
@@ -62,17 +54,7 @@ export type { SeriesEditView } from "./generated/SeriesEditView";
 export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";
-export type { ClearPlan } from "./generated/ClearPlan";
-export type { ClearResult } from "./generated/ClearResult";
-export type { DeleteAfterImport } from "./generated/DeleteAfterImport";
-export type { OriginalsChoice } from "./generated/OriginalsChoice";
-export type { OriginalsOffer } from "./generated/OriginalsOffer";
-export type { OriginalsPlan } from "./generated/OriginalsPlan";
-export type { OriginalsStatus } from "./generated/OriginalsStatus";
-export type { DeleteAfterCopy } from "./generated/DeleteAfterCopy";
 export type { SettingsUpdate } from "./generated/SettingsUpdate";
-export type { TemplatePresetView } from "./generated/TemplatePresetView";
-export type { TemplatePreview } from "./generated/TemplatePreview";
 export {
   canPickFolders,
   canReveal,
@@ -109,96 +91,14 @@ export function openFolder(path: string): Promise<Settings> {
   return transport.call<Settings>("open_folder", { path });
 }
 
-/** What clearing the folder after copying would delete (ADR-0014). */
-export function clearPlan(): Promise<ClearPlan> {
-  return transport.call<ClearPlan>("clear_plan");
-}
-
-/**
- * Deletes originals whose copy is verified again, and rejects when the
- * settings allow it. Permanent.
- */
-export function clearFolder(): Promise<ClearResult> {
-  return transport.call<ClearResult>("clear_folder");
-}
-
 /** Goes back to the library from a folder culled in place. */
 export function openLibrary(): Promise<Settings> {
   return transport.call<Settings>("open_library");
 }
 
-/** Built-in path templates. */
-export function templatePresets(): Promise<TemplatePresetView[]> {
-  return transport.call<TemplatePresetView[]>("template_presets");
-}
-
-/** Validates a path template and renders it for sample photos. */
-export function previewTemplate(template: string): Promise<TemplatePreview> {
-  return transport.call<TemplatePreview>("preview_template", { template });
-}
-
 /** The folders photos are imported from. */
 export function listImportSources(): Promise<ImportSource[]> {
   return transport.call<ImportSource[]>("list_import_sources");
-}
-
-/** Adds a folder to import from and starts importing it. */
-export function addImportSource(
-  path: string,
-  watch = true,
-  deleteOriginals: OriginalsChoice = "default",
-): Promise<ImportSource> {
-  return transport.call<ImportSource>("add_import_source", {
-    path,
-    watch,
-    delete_originals: deleteOriginals,
-  });
-}
-
-/** Sets a folder's own choice about deleting originals (ADR-0017). */
-export function setImportSourceDeleteOriginals(
-  id: number,
-  choice: OriginalsChoice,
-): Promise<ImportSource> {
-  return transport.call<ImportSource>("set_import_source_delete_originals", {
-    id,
-    choice,
-  });
-}
-
-/** Folders whose imported photos' originals can be deleted. */
-export function originalsOffers(): Promise<OriginalsOffer[]> {
-  return transport.call<OriginalsOffer[]>("delete_originals_offers");
-}
-
-/** What deleting a folder's originals would do. */
-export function originalsPlan(sourceId: number): Promise<OriginalsPlan> {
-  return transport.call<OriginalsPlan>("delete_originals_plan", {
-    source_id: sourceId,
-  });
-}
-
-/**
- * Starts deleting the originals the plan listed; permanent. The library
- * copy of each photo is checked again first.
- */
-export function deleteOriginals(
-  sourceId: number,
-  throughJobId: number,
-): Promise<OriginalsStatus> {
-  return transport.call<OriginalsStatus>("delete_originals", {
-    source_id: sourceId,
-    through_job_id: throughJobId,
-  });
-}
-
-export function originalsStatus(): Promise<OriginalsStatus> {
-  return transport.call<OriginalsStatus>("delete_originals_status");
-}
-
-/** Stops deleting after the photo being worked on. */
-export function cancelDeleteOriginals(): Promise<OriginalsStatus> {
-  return transport.call<OriginalsStatus>("cancel_delete_originals");
 }
 
 /** Forgets a folder (imported photos stay); returns the remaining folders. */

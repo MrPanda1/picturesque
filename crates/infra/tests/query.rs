@@ -7,7 +7,7 @@ use picturesque_app::ports::catalog::{PhotoCatalog, PhotoScore};
 use picturesque_core::decision::{Decision, Flag, Rating};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
-use picturesque_core::metadata::{Camera, CaptureMetadata, CaptureTime, Orientation, Place};
+use picturesque_core::metadata::{Camera, CaptureMetadata, CaptureTime, Orientation};
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
 use picturesque_infra::catalog::SqliteCatalog;
 
@@ -15,7 +15,6 @@ struct Spec {
     when: Option<&'static str>,
     camera: (&'static str, &'static str),
     lens: Option<&'static str>,
-    city: Option<(&'static str, &'static str, &'static str)>,
     files: &'static [&'static str],
 }
 
@@ -35,12 +34,6 @@ fn insert(catalog: &SqliteCatalog, n: u64, spec: &Spec) -> PhotoId {
         }),
         camera: Some(Camera::new(spec.camera.0, spec.camera.1)),
         lens: spec.lens.map(str::to_owned),
-        place: spec.city.map(|(city, country, cc)| Place {
-            city: city.into(),
-            region: None,
-            country: country.into(),
-            country_code: cc.into(),
-        }),
         ..Default::default()
     };
     let assets = spec
@@ -64,8 +57,6 @@ fn insert(catalog: &SqliteCatalog, n: u64, spec: &Spec) -> PhotoId {
 
 const R5: (&str, &str) = ("Canon", "Canon EOS R5");
 const PHONE: (&str, &str) = ("Apple", "iPhone 15 Pro");
-const LISBON: Option<(&str, &str, &str)> = Some(("Lisbon", "Portugal", "PT"));
-const PORTO: Option<(&str, &str, &str)> = Some(("Porto", "Portugal", "PT"));
 
 /// Six photos: ids 1–6.
 fn sample() -> SqliteCatalog {
@@ -75,42 +66,36 @@ fn sample() -> SqliteCatalog {
             when: Some("2026-10-12 14:30:00"),
             camera: R5,
             lens: Some("RF50"),
-            city: LISBON,
             files: &["a.CR3", "a.JPG"],
         },
         Spec {
             when: Some("2026-10-12 09:00:00"),
             camera: R5,
             lens: Some("RF24-70"),
-            city: LISBON,
             files: &["b.CR3"],
         },
         Spec {
             when: Some("2026-10-11 18:00:00"),
             camera: PHONE,
             lens: None,
-            city: PORTO,
             files: &["c.HEIC"],
         },
         Spec {
             when: None,
             camera: PHONE,
             lens: None,
-            city: None,
             files: &["d.JPG"],
         },
         Spec {
             when: Some("2025-01-01 00:00:00"),
             camera: R5,
             lens: Some("RF50"),
-            city: None,
             files: &["e.CR3"],
         },
         Spec {
             when: None,
             camera: R5,
             lens: None,
-            city: None,
             files: &["f.JPG"],
         },
     ];
@@ -344,33 +329,6 @@ fn decisions_update_in_place_and_need_an_existing_photo() {
 }
 
 #[test]
-fn copies_are_recorded_and_go_with_their_photo() {
-    use picturesque_app::ports::catalog::CopyRecord;
-    use picturesque_core::hash::ContentHash;
-    let c = sample();
-    let copy = |id: i64, source: &str, n: u8| CopyRecord {
-        photo_id: PhotoId(id),
-        source: source.into(),
-        destination: std::env::temp_dir().join("out").join(source),
-        hash: ContentHash::from_bytes([n; 32]),
-        size: u64::from(n),
-    };
-
-    c.record_copies(&[copy(1, "2026/a.CR3", 1), copy(2, "2026/b.JPG", 2)])
-        .unwrap();
-    // A second copy of the same file replaces the first record.
-    c.record_copies(&[copy(1, "2026/a.CR3", 3)]).unwrap();
-
-    assert_eq!(
-        c.copies().unwrap(),
-        [copy(1, "2026/a.CR3", 3), copy(2, "2026/b.JPG", 2)]
-    );
-    c.remove_photo(PhotoId(1)).unwrap();
-    assert!(c.photo(PhotoId(1)).unwrap().is_none());
-    assert_eq!(c.copies().unwrap(), [copy(2, "2026/b.JPG", 2)]);
-}
-
-#[test]
 fn summaries_carry_what_the_grid_needs() {
     let c = sample();
     c.set_dimensions(PhotoId(2), 6000, 4000).unwrap();
@@ -482,7 +440,6 @@ fn filtered_facets_count_matching_days_but_keep_every_option() {
 #[test]
 fn queries_over_ten_thousand_photos_are_fast() {
     let c = SqliteCatalog::open_in_memory().unwrap();
-    let cities = [LISBON, PORTO, None];
     for n in 0..10_000u64 {
         let day = 1 + (n % 28);
         let month = 1 + (n / 28) % 12;
@@ -495,7 +452,6 @@ fn queries_over_ten_thousand_photos_are_fast() {
                 when: if n % 50 == 0 { None } else { Some(when) },
                 camera: if n % 3 == 0 { PHONE } else { R5 },
                 lens: if n % 2 == 0 { Some("RF50") } else { None },
-                city: cities[(n % 3) as usize],
                 files: if n % 4 == 0 {
                     &["x.CR3", "x.JPG"]
                 } else {
@@ -1037,7 +993,6 @@ fn one_camera_spelled_two_ways_is_one_filter_option() {
                 when: Some("2026-10-12 10:00:00"),
                 camera: ("Canon", model),
                 lens: None,
-                city: None,
                 files: &["x.JPG"],
             },
         );
@@ -1049,7 +1004,6 @@ fn one_camera_spelled_two_ways_is_one_filter_option() {
             when: Some("2026-10-12 11:00:00"),
             camera: PHONE,
             lens: None,
-            city: None,
             files: &["y.JPG"],
         },
     );

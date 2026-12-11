@@ -1,4 +1,4 @@
-//! Library settings: where the Clean library lives and how it is organized.
+//! User settings: series, ranking, auto-pick and how photos are shown.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -7,7 +7,6 @@ use std::sync::Arc;
 use picturesque_core::photo::PairView;
 use picturesque_core::ranking::RankWeights;
 use picturesque_core::series::SeriesThresholds;
-use picturesque_core::template::PathTemplate;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -15,21 +14,15 @@ use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::fs::FileSystem;
 use crate::ports::settings::SettingsStore;
 
-/// Folder structure used until the user picks another template (the first
-/// preset): `2026/2026-10-12/IMG_0042.CR3`.
-pub const DEFAULT_PATH_TEMPLATE: &str = picturesque_core::template::PRESETS[0].template;
-
 /// User settings. Missing fields in stored settings take their defaults,
 /// so new settings can be added without a migration.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
 pub struct Settings {
     /// Root folder of the Clean library; unset until the user chooses one.
     #[ts(type = "string | null")]
     pub library_root: Option<PathBuf>,
-    /// Template for paths inside the library.
-    pub path_template: String,
     /// When photos form a series.
     pub series: SeriesSettings,
     /// How the best photo of a series is chosen.
@@ -47,63 +40,9 @@ pub struct Settings {
     pub open_folder: Option<PathBuf>,
     /// Folders culled in place, most recently opened first.
     pub recent_folders: Vec<RecentFolder>,
-    /// What clearing a folder after copying may delete (ADR-0014).
-    pub delete_after_copy: DeleteAfterCopy,
-    /// Whether to offer deleting originals once imported (ADR-0017).
-    pub delete_after_import: DeleteAfterImport,
     /// Which file of a RAW+JPEG pair the grid and loupe show.
     #[ts(type = "\"image\" | \"raw\"")]
     pub pair_view: PairView,
-}
-
-/// What **Clear folder…** may delete after keepers were copied out of a
-/// folder culled in place (ADR-0014).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum DeleteAfterCopy {
-    /// Nothing: clearing is not offered.
-    Never,
-    /// Photos whose copy was verified (and is verified again first).
-    #[default]
-    Verified,
-    /// Those, and photos you rejected.
-    VerifiedAndRejects,
-}
-
-/// Whether to offer deleting the original files of imported photos
-/// (ADR-0017); each import folder can override it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum DeleteAfterImport {
-    /// Originals are never touched.
-    #[default]
-    Never,
-    /// When a folder is imported, offer to delete the originals whose copy
-    /// was verified; nothing is deleted without confirmation.
-    Ask,
-    /// Delete each original as soon as its copy is imported and verified,
-    /// so a library larger than the free space can still be imported.
-    /// Permanent, and confirmed once when it is turned on.
-    Immediately,
-}
-
-impl DeleteAfterImport {
-    /// The name stored in the catalog for a folder's own choice.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Never => "never",
-            Self::Ask => "ask",
-            Self::Immediately => "immediately",
-        }
-    }
-
-    pub fn parse(name: &str) -> Option<Self> {
-        [Self::Never, Self::Ask, Self::Immediately]
-            .into_iter()
-            .find(|m| m.as_str() == name)
-    }
 }
 
 /// A folder culled in place, for the list of recent folders.
@@ -226,25 +165,6 @@ impl SeriesSettings {
     }
 }
 
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            library_root: None,
-            path_template: DEFAULT_PATH_TEMPLATE.to_owned(),
-            series: SeriesSettings::default(),
-            ranking: RankingSettings::default(),
-            import: ImportSettings::default(),
-            auto_pick: AutoPickSettings::default(),
-            onboarding: OnboardingSettings::default(),
-            open_folder: None,
-            recent_folders: Vec::new(),
-            delete_after_copy: DeleteAfterCopy::default(),
-            delete_after_import: DeleteAfterImport::default(),
-            pair_view: PairView::default(),
-        }
-    }
-}
-
 /// A change to some settings; absent fields are left as they are.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
@@ -253,22 +173,15 @@ pub struct SettingsUpdate {
     #[ts(type = "string | null", optional)]
     pub library_root: Option<PathBuf>,
     #[ts(optional)]
-    pub path_template: Option<String>,
-    #[ts(optional)]
     pub series: Option<SeriesSettings>,
     #[ts(optional)]
     pub ranking: Option<RankingSettings>,
-    #[ts(optional)]
     #[ts(optional)]
     pub import: Option<ImportSettings>,
     #[ts(optional)]
     pub auto_pick: Option<AutoPickSettings>,
     #[ts(optional)]
     pub onboarding: Option<OnboardingSettings>,
-    #[ts(optional)]
-    pub delete_after_copy: Option<DeleteAfterCopy>,
-    #[ts(optional)]
-    pub delete_after_import: Option<DeleteAfterImport>,
     #[ts(type = "\"image\" | \"raw\"", optional)]
     pub pair_view: Option<PairView>,
 }
@@ -356,11 +269,6 @@ impl SettingsService {
             })?;
             settings.library_root = Some(root);
         }
-        if let Some(template) = update.path_template {
-            let parsed = PathTemplate::parse(&template)
-                .map_err(|e| SettingsError::Invalid(e.to_string()))?;
-            settings.path_template = parsed.as_str().to_owned();
-        }
         if let Some(series) = update.series {
             if !(1..=3600).contains(&series.max_gap_seconds) {
                 return Err(SettingsError::Invalid(format!(
@@ -405,12 +313,6 @@ impl SettingsService {
         }
         if let Some(onboarding) = update.onboarding {
             settings.onboarding = onboarding;
-        }
-        if let Some(mode) = update.delete_after_import {
-            settings.delete_after_import = mode;
-        }
-        if let Some(mode) = update.delete_after_copy {
-            settings.delete_after_copy = mode;
         }
         if let Some(view) = update.pair_view {
             settings.pair_view = view;
@@ -470,7 +372,6 @@ pub(crate) mod tests {
         let (service, _) = service(&[]);
 
         assert_eq!(service.get().unwrap(), Settings::default());
-        assert_eq!(service.get().unwrap().path_template, DEFAULT_PATH_TEMPLATE);
     }
 
     #[test]
@@ -608,55 +509,15 @@ pub(crate) mod tests {
 
         let result = service.update(SettingsUpdate {
             library_root: Some(abs("photos")),
-            path_template: Some("   ".into()),
+            series: Some(SeriesSettings {
+                max_gap_seconds: 0,
+                max_distance: 0,
+            }),
             ..Default::default()
         });
 
         assert!(result.is_err());
         assert_eq!(store.load_settings().unwrap(), Settings::default());
-    }
-
-    #[test]
-    fn updates_only_the_given_fields() {
-        let (service, _) = service(&["photos"]);
-        service
-            .update(SettingsUpdate {
-                library_root: Some(abs("photos")),
-                ..Default::default()
-            })
-            .unwrap();
-
-        let settings = service
-            .update(SettingsUpdate {
-                path_template: Some(" {year}/{name}.{ext} ".into()),
-                ..Default::default()
-            })
-            .unwrap();
-
-        assert_eq!(settings.library_root, Some(abs("photos")));
-        assert_eq!(settings.path_template, "{year}/{name}.{ext}");
-    }
-
-    #[test]
-    fn rejects_an_invalid_template_with_the_parser_message() {
-        let (service, _) = service(&[]);
-
-        let err = service
-            .update(SettingsUpdate {
-                path_template: Some("{year}/{name}".into()),
-                ..Default::default()
-            })
-            .unwrap_err();
-
-        assert!(
-            matches!(&err, SettingsError::Invalid(m) if m.contains(".{ext}")),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn default_template_is_valid() {
-        assert!(PathTemplate::parse(DEFAULT_PATH_TEMPLATE).is_ok());
     }
 
     #[test]

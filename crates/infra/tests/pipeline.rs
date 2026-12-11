@@ -1,5 +1,5 @@
-//! Importing with every real adapter: std file system, SQLite catalog,
-//! EXIF reader, XMP sidecars and file watching.
+//! Cataloguing a folder in place with every real adapter: std file
+//! system, SQLite catalog, EXIF reader, XMP sidecars and file watching.
 
 mod support;
 
@@ -49,6 +49,17 @@ fn call(api: &Api, command: &str, args: Value) -> Value {
         .unwrap_or_else(|e| panic!("{command}: {e:?}"))
 }
 
+/// Opens `folder` for culling in place, as a folder session does.
+fn open(catalog: &SqliteCatalog, folder: &Path) {
+    catalog
+        .save_settings(&Settings {
+            library_root: Some(folder.to_path_buf()),
+            open_folder: Some(folder.to_path_buf()),
+            ..Default::default()
+        })
+        .unwrap();
+}
+
 fn photo(path: &Path, time: &'static str) {
     write_jpeg(
         path,
@@ -62,12 +73,10 @@ fn photo(path: &Path, time: &'static str) {
 }
 
 #[test]
-fn imports_photo_by_photo_and_survives_a_restart() {
+fn catalogues_photo_by_photo_and_survives_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let card = dir.path().join("card").join("DCIM");
-    let lib = dir.path().join("Clean");
     std::fs::create_dir_all(&card).unwrap();
-    std::fs::create_dir_all(&lib).unwrap();
     photo(&card.join("IMG_0001.JPG"), "2026:10:12 09:00:00");
     photo(&card.join("IMG_0002.JPG"), "2026:10:12 09:05:00");
     let db = dir.path().join("catalog.sqlite");
@@ -75,12 +84,7 @@ fn imports_photo_by_photo_and_survives_a_restart() {
 
     {
         let catalog = Arc::new(SqliteCatalog::open(&db).unwrap());
-        catalog
-            .save_settings(&Settings {
-                library_root: Some(lib.clone()),
-                ..Default::default()
-            })
-            .unwrap();
+        open(&catalog, card.parent().unwrap());
         let api = api(&catalog, &cache);
         let source = call(
             &api,
@@ -90,7 +94,6 @@ fn imports_photo_by_photo_and_survives_a_restart() {
         assert_eq!(source["watch"], true);
         assert_eq!(api.run_imports(), 2);
         assert_eq!(catalog.photo_count().unwrap(), 2);
-        assert!(lib.join("2026/2026-10-12/IMG_0001.JPG").exists());
 
         let jobs = call(&api, "pipeline_jobs", json!({ "filter": "imported" }));
         assert_eq!(jobs.as_array().unwrap().len(), 2);
@@ -111,13 +114,11 @@ fn imports_photo_by_photo_and_survives_a_restart() {
             .map(|e| e["message"].as_str().unwrap())
             .collect();
         assert!(
-            messages
-                .iter()
-                .any(|m| m.contains("imported to 2026/2026-10-12/IMG_0002.JPG")),
+            messages.contains(&"IMG_0002.JPG: catalogued in place"),
             "{messages:?}"
         );
 
-        // A new photo arrives, and the app stops while copying it.
+        // A new photo arrives, and the app stops while reading it.
         photo(&card.join("IMG_0003.JPG"), "2026:10:13 10:00:00");
         let job = catalog
             .offer_job(
@@ -128,11 +129,11 @@ fn imports_photo_by_photo_and_survives_a_restart() {
             .unwrap()
             .unwrap();
         catalog
-            .set_job_stage(job, JobStage::Copying, None, None)
+            .set_job_stage(job, JobStage::Reading, None, None)
             .unwrap();
     }
 
-    // Restart: sources, library and queue are all still there.
+    // Restart: sources, catalog and queue are all still there.
     let catalog = Arc::new(SqliteCatalog::open(&db).unwrap());
     let sources = PipelineStore::sources(catalog.as_ref()).unwrap();
     assert_eq!(sources.len(), 1);
@@ -146,13 +147,12 @@ fn imports_photo_by_photo_and_survives_a_restart() {
     // The photo left in progress by the stop is resumed.
     assert_eq!(api.run_imports(), 1);
     assert_eq!(catalog.photo_count().unwrap(), 3);
-    assert!(lib.join("2026/2026-10-13/IMG_0003.JPG").exists());
     let log = call(&api, "pipeline_log", Value::Null);
     assert!(log.to_string().contains("Resuming 1 photos"), "{log}");
 
-    // Errors are invalid arguments.
+    // Errors are invalid arguments: only the open folder is a source.
     let err = api
-        .call("add_import_source", json!({ "path": lib }))
+        .call("add_import_source", json!({ "path": dir.path() }))
         .unwrap_err();
     assert_eq!(
         err.code,
@@ -169,19 +169,13 @@ fn eventually(what: &str, check: impl Fn() -> bool) {
 }
 
 #[test]
-fn a_photo_dropped_into_a_watched_folder_is_imported() {
+fn a_photo_dropped_into_a_watched_folder_is_catalogued() {
     let dir = tempfile::tempdir().unwrap();
-    let (card, lib) = (dir.path().join("Inbox"), dir.path().join("Clean"));
+    let card = dir.path().join("Inbox");
     std::fs::create_dir_all(&card).unwrap();
-    std::fs::create_dir_all(&lib).unwrap();
     photo(&card.join("IMG_0001.JPG"), "2026:10:12 09:00:00");
     let catalog = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
-    catalog
-        .save_settings(&Settings {
-            library_root: Some(lib.clone()),
-            ..Default::default()
-        })
-        .unwrap();
+    open(&catalog, &card);
     let api = api_with(
         &catalog,
         &dir.path().join("cache"),
@@ -202,13 +196,9 @@ fn a_photo_dropped_into_a_watched_folder_is_imported() {
     std::fs::write(&target, &bytes[..bytes.len() / 2]).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));
     std::fs::write(&target, &bytes).unwrap();
-    eventually("the new photo is imported", || {
+    eventually("the new photo is catalogued", || {
         catalog.photo_count().unwrap() == 2
     });
-    assert_eq!(
-        std::fs::read(lib.join("2026/2026-10-13/IMG_0002.JPG")).unwrap(),
-        bytes
-    );
     api.wait_for_thumbnails();
 }
 
@@ -264,42 +254,31 @@ fn lisbon_photo(path: &Path, time: &'static str) {
 }
 
 #[test]
-fn imports_real_files_into_a_real_library() {
+fn catalogues_real_files_in_place() {
     let dir = tempfile::tempdir().unwrap();
-    let (src, lib) = (dir.path().join("card"), dir.path().join("Clean"));
-    std::fs::create_dir_all(&lib).unwrap();
+    let src = dir.path().join("card");
     std::fs::create_dir_all(&src).unwrap();
     lisbon_photo(&src.join("IMG_1.JPG"), "2026:10:12 14:30:05");
     lisbon_photo(&src.join("IMG_2.JPG"), "2026:10:12 14:31:00");
     std::fs::write(src.join("IMG_2.xmp"), "<x:xmpmeta/>").unwrap();
+    let before: Vec<_> = std::fs::read_dir(&src)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
     let catalog = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
-    catalog
-        .save_settings(&Settings {
-            library_root: Some(lib.clone()),
-            path_template: "{year}/{date}/{name}.{ext}".into(),
-            ..Default::default()
-        })
-        .unwrap();
+    open(&catalog, &src);
     let api = api(&catalog, &dir.path().join("cache"));
     call(&api, "add_import_source", json!({ "path": src }));
     assert_eq!(api.run_imports(), 2);
-
-    let folder = lib.join("2026").join("2026-10-12");
-    assert_eq!(
-        std::fs::read(folder.join("IMG_1.JPG")).unwrap(),
-        std::fs::read(src.join("IMG_1.JPG")).unwrap()
-    );
-    assert!(folder.join("IMG_2.xmp").exists());
-    // No temporary files are left behind.
-    let leftovers: Vec<_> = std::fs::read_dir(&folder)
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_name().to_string_lossy().starts_with('.'))
-        .collect();
-    assert!(leftovers.is_empty());
     assert_eq!(catalog.photo_count().unwrap(), 2);
+    // Nothing was written to the folder.
+    let after: Vec<_> = std::fs::read_dir(&src)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(after, before);
 
-    // Thumbnails are rendered from the library copy and cached.
+    // Thumbnails are rendered from the files in place and cached.
     let thumb = api
         .image_path(1, picturesque_app::thumbnails::ImageSize::Grid, None)
         .unwrap();
@@ -313,13 +292,12 @@ fn imports_real_files_into_a_real_library() {
         "{jobs}"
     );
 
-    // The same card in another folder finds only duplicates.
-    let copy = dir.path().join("backup");
+    // Copies of the same photos in a subfolder are only duplicates.
+    let copy = src.join("backup");
     std::fs::create_dir_all(&copy).unwrap();
     for name in ["IMG_1.JPG", "IMG_2.JPG"] {
         std::fs::copy(src.join(name), copy.join(name)).unwrap();
     }
-    call(&api, "add_import_source", json!({ "path": copy }));
     assert_eq!(api.run_imports(), 2);
     let status = call(&api, "pipeline_status", Value::Null);
     assert_eq!(
@@ -331,8 +309,7 @@ fn imports_real_files_into_a_real_library() {
 #[test]
 fn decisions_in_sidecars_are_read_on_import() {
     let dir = tempfile::tempdir().unwrap();
-    let (src, lib) = (dir.path().join("src"), dir.path().join("lib"));
-    std::fs::create_dir_all(&lib).unwrap();
+    let src = dir.path().join("src");
     std::fs::create_dir_all(&src).unwrap();
     lisbon_photo(&src.join("IMG_7.JPG"), "2026:05:05 10:00:00");
     std::fs::write(
@@ -344,13 +321,7 @@ fn decisions_in_sidecars_are_read_on_import() {
     .unwrap();
     lisbon_photo(&src.join("IMG_8.JPG"), "2026:05:05 10:00:01");
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
-    catalog
-        .save_settings(&Settings {
-            library_root: Some(lib.clone()),
-            path_template: "{name}.{ext}".into(),
-            ..Default::default()
-        })
-        .unwrap();
+    open(&catalog, &src);
     let api = api(&catalog, &dir.path().join("cache"));
     call(&api, "add_import_source", json!({ "path": src }));
     assert_eq!(api.run_imports(), 2);
@@ -359,91 +330,4 @@ fn decisions_in_sidecars_are_read_on_import() {
     let page = call(&api, "query_photos", json!({ "sort": "captured_asc" }));
     assert_eq!(page["photos"][0]["rating"], 2);
     assert_eq!(page["photos"][1]["rating"], 0);
-}
-
-#[test]
-fn originals_are_deleted_after_a_verified_import_and_offered_again_when_replaced() {
-    let dir = tempfile::tempdir().unwrap();
-    let card = dir.path().join("card");
-    let lib = dir.path().join("Clean");
-    std::fs::create_dir_all(&card).unwrap();
-    std::fs::create_dir_all(&lib).unwrap();
-    photo(&card.join("IMG_0001.JPG"), "2026:10:12 09:00:00");
-    photo(&card.join("IMG_0002.JPG"), "2026:10:12 09:05:00");
-    let catalog = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
-    catalog
-        .save_settings(&Settings {
-            library_root: Some(lib.clone()),
-            ..Default::default()
-        })
-        .unwrap();
-    let api = api(&catalog, &dir.path().join("cache"));
-    // The setting is off, so the folder asks for itself.
-    let source = call(
-        &api,
-        "add_import_source",
-        json!({ "path": card, "delete_originals": "ask" }),
-    );
-    assert_eq!(source["delete_originals"], "ask");
-    assert_eq!(api.run_imports(), 2);
-
-    let offers = call(&api, "delete_originals_offers", Value::Null);
-    assert_eq!(offers[0]["photos"], 2);
-    let id = source["id"].clone();
-    let plan = call(&api, "delete_originals_plan", json!({ "source_id": id }));
-    assert_eq!(
-        (plan["photos"].clone(), plan["changed"].clone()),
-        (json!(2), json!(0))
-    );
-    call(
-        &api,
-        "delete_originals",
-        json!({ "source_id": id, "through_job_id": plan["through_job_id"] }),
-    );
-    eventually("the originals are deleted", || {
-        call(&api, "delete_originals_status", Value::Null)["state"] == "completed"
-    });
-
-    let status = call(&api, "delete_originals_status", Value::Null);
-    assert_eq!(
-        (status["deleted"].clone(), status["kept"].clone()),
-        (json!(2), json!([]))
-    );
-    assert!(!card.join("IMG_0001.JPG").exists() && !card.join("IMG_0002.JPG").exists());
-    assert!(lib.join("2026/2026-10-12/IMG_0001.JPG").exists());
-    assert_eq!(catalog.photo_count().unwrap(), 2);
-    assert_eq!(
-        call(&api, "delete_originals_offers", Value::Null),
-        json!([])
-    );
-
-    // A different photo with the same name is imported and offered again.
-    photo(&card.join("IMG_0001.JPG"), "2026:10:14 12:00:00");
-    call(&api, "scan_import_sources", json!({}));
-    assert_eq!(api.run_imports(), 1);
-    let offers = call(&api, "delete_originals_offers", Value::Null);
-    assert_eq!(offers[0]["photos"], 1);
-
-    // The library copy is damaged, so the original stays.
-    let copy = lib.join("2026/2026-10-14/IMG_0001.JPG");
-    std::fs::write(&copy, b"damaged").unwrap();
-    let plan = call(&api, "delete_originals_plan", json!({ "source_id": id }));
-    call(
-        &api,
-        "delete_originals",
-        json!({ "source_id": id, "through_job_id": plan["through_job_id"] }),
-    );
-    eventually("the run ends", || {
-        call(&api, "delete_originals_status", Value::Null)["state"] == "completed"
-    });
-    let status = call(&api, "delete_originals_status", Value::Null);
-    assert_eq!(status["deleted"], 0);
-    assert!(
-        status["kept"][0]["reason"]
-            .as_str()
-            .unwrap()
-            .contains("library copy of IMG_0001.JPG changed"),
-        "{status}"
-    );
-    assert!(card.join("IMG_0001.JPG").exists());
 }

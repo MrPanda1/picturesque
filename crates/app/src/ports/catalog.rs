@@ -65,20 +65,6 @@ pub struct StoredSeries {
     pub best_chosen: bool,
 }
 
-/// A verified copy of one of a photo's files, made out of a folder
-/// session (ADR-0014).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CopyRecord {
-    pub photo_id: PhotoId,
-    /// The original, relative to the folder.
-    pub source: PathBuf,
-    /// Where the copy is (absolute).
-    pub destination: PathBuf,
-    /// The copy's content when it was verified.
-    pub hash: ContentHash,
-    pub size: u64,
-}
-
 /// Stores and retrieves photos.
 pub trait PhotoCatalog: Send + Sync {
     /// Stores a new photo with its assets in one transaction.
@@ -118,12 +104,6 @@ pub trait PhotoCatalog: Send + Sync {
     /// Removes a photo and everything known about it (its files are
     /// already gone).
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError>;
-
-    /// Records verified copies, replacing earlier ones of the same files.
-    fn record_copies(&self, copies: &[CopyRecord]) -> Result<(), CatalogError>;
-
-    /// Every recorded copy.
-    fn copies(&self) -> Result<Vec<CopyRecord>, CatalogError>;
 
     /// Photos lacking a result from at least one of `analyzers` (at its
     /// current version), oldest capture first, at most `limit`.

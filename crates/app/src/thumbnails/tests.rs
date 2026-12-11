@@ -330,12 +330,13 @@ fn prefill_generates_only_missing_grid_images() {
 
 #[test]
 fn an_imported_photo_starts_a_prefill() {
-    let fs = MemFs::new().file("/src/a.jpg", b"a").dir("/lib");
+    let fs = MemFs::new().file("/src/a.jpg", b"a");
     let world = TestWorld::new(fs, FakeMetadata::default());
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/lib".into()),
+            library_root: Some("/src".into()),
+            open_folder: Some("/src".into()),
             ..Default::default()
         })
         .unwrap();

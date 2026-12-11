@@ -116,7 +116,6 @@ impl ExifFields {
                 focal_length_mm: self.focal_length.and_then(ratio_f32),
             },
             gps,
-            place: None,
             orientation: self
                 .orientation
                 .map(Orientation::from_exif)

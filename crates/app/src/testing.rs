@@ -34,21 +34,9 @@ struct State {
     symlinked_dirs: BTreeSet<PathBuf>,
     unreadable: BTreeSet<PathBuf>,
     read_only: BTreeSet<PathBuf>,
-    /// The next N copies write damaged bytes.
-    corrupt_next_copies: usize,
-    /// Copies of these sources fail.
-    failing_sources: BTreeSet<PathBuf>,
-    /// Sources whose contents change right after the next copy of them.
-    change_after_copy: BTreeSet<PathBuf>,
     /// Free space; `None` is unlimited. Copies use it up.
     space: Option<u64>,
-    /// The next copy fills the disk (someone else wrote a big file).
-    fill_during_next_copy: bool,
     clock: u64,
-    /// Files made durable by `sync_durable`, in order.
-    synced: Vec<PathBuf>,
-    /// `sync_durable` fails.
-    sync_fails: bool,
 }
 
 /// In-memory file system with failure injection. Paths are absolute.
@@ -109,15 +97,6 @@ impl MemFs {
             .insert(PathBuf::from(path));
     }
 
-    /// Makes a folder read-only from now on (a locked card).
-    pub fn lock_folder(&self, path: &str) {
-        self.state
-            .lock()
-            .unwrap()
-            .read_only
-            .insert(PathBuf::from(path));
-    }
-
     pub fn read_only(self, path: &str) -> Self {
         self.state
             .lock()
@@ -168,53 +147,9 @@ impl MemFs {
             .collect()
     }
 
-    pub fn corrupt_next_copies(&self, n: usize) {
-        self.state.lock().unwrap().corrupt_next_copies = n;
-    }
-
-    pub fn fail_copies_of(&self, path: &str) {
-        self.state
-            .lock()
-            .unwrap()
-            .failing_sources
-            .insert(PathBuf::from(path));
-    }
-
-    /// Undoes `fail_copies_of`.
-    pub fn allow_copies_of(&self, path: &str) {
-        self.state
-            .lock()
-            .unwrap()
-            .failing_sources
-            .remove(Path::new(path));
-    }
-
     /// Limits free space (`None`: unlimited); copies that do not fit fail.
     pub fn set_space(&self, bytes: Option<u64>) {
         self.state.lock().unwrap().space = bytes;
-    }
-
-    /// The next copy fails because the disk filled up meanwhile.
-    pub fn fill_during_next_copy(&self) {
-        self.state.lock().unwrap().fill_during_next_copy = true;
-    }
-
-    /// Files `sync_durable` was called for.
-    pub fn synced(&self) -> Vec<PathBuf> {
-        self.state.lock().unwrap().synced.clone()
-    }
-
-    /// Making a file durable fails from now on.
-    pub fn fail_sync(&self) {
-        self.state.lock().unwrap().sync_fails = true;
-    }
-
-    pub fn change_after_copy(&self, path: &str) {
-        self.state
-            .lock()
-            .unwrap()
-            .change_after_copy
-            .insert(PathBuf::from(path));
     }
 }
 
@@ -300,41 +235,22 @@ impl FileSystem for MemFs {
     }
 
     fn copy_hashing(&self, src: &Path, dst: &Path) -> Result<(ContentHash, u64), String> {
-        let (bytes, corrupt, change) = {
+        let bytes = {
             let mut s = self.state.lock().unwrap();
-            if s.failing_sources.contains(src) {
-                return Err("input/output error".into());
-            }
             let bytes = s
                 .files
                 .get(src)
                 .map(|(b, _)| b.clone())
                 .ok_or("it does not exist")?;
-            if std::mem::take(&mut s.fill_during_next_copy) {
-                s.space = Some(0);
-            }
             if let Some(space) = s.space.as_mut() {
                 if (bytes.len() as u64) > *space {
                     return Err("No space left on device (os error 28)".into());
                 }
                 *space -= bytes.len() as u64;
             }
-            let corrupt = s.corrupt_next_copies > 0;
-            if corrupt {
-                s.corrupt_next_copies -= 1;
-            }
-            (bytes, corrupt, s.change_after_copy.remove(src))
+            bytes
         };
-        let mut written = bytes.clone();
-        if corrupt {
-            written.push(0xFF);
-        }
-        self.write(dst, &written);
-        if change {
-            let mut changed = bytes.clone();
-            changed.extend_from_slice(b"edited");
-            self.write(src, &changed);
-        }
+        self.write(dst, &bytes);
         Ok((fake_hash(&bytes), bytes.len() as u64))
     }
 
@@ -362,15 +278,6 @@ impl FileSystem for MemFs {
         {
             *space += bytes.len() as u64;
         }
-        Ok(())
-    }
-
-    fn sync_durable(&self, path: &Path, _up_to: &Path) -> Result<(), String> {
-        let mut s = self.state.lock().unwrap();
-        if s.sync_fails {
-            return Err("input/output error".into());
-        }
-        s.synced.push(path.to_path_buf());
         Ok(())
     }
 
@@ -413,8 +320,6 @@ use crate::settings::tests::MemorySettings;
 pub struct MemoryCatalog {
     pub photos: Mutex<Vec<Photo>>,
     pub decisions: Mutex<HashMap<PhotoId, picturesque_core::decision::Decision>>,
-    /// Verified copies out of a folder session.
-    pub copies: Mutex<Vec<crate::ports::catalog::CopyRecord>>,
     /// (photo, analyzer) → (version, result).
     pub analysis: Mutex<HashMap<(PhotoId, String), (u32, serde_json::Value)>>,
     /// Results marked for analysis again.
@@ -650,24 +555,7 @@ impl PhotoCatalog for MemoryCatalog {
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.photos.lock().unwrap().retain(|p| p.id != id);
         self.decisions.lock().unwrap().remove(&id);
-        self.copies.lock().unwrap().retain(|c| c.photo_id != id);
         Ok(())
-    }
-
-    fn record_copies(
-        &self,
-        copies: &[crate::ports::catalog::CopyRecord],
-    ) -> Result<(), CatalogError> {
-        let mut stored = self.copies.lock().unwrap();
-        for copy in copies {
-            stored.retain(|c| !(c.photo_id == copy.photo_id && c.source == copy.source));
-            stored.push(copy.clone());
-        }
-        Ok(())
-    }
-
-    fn copies(&self) -> Result<Vec<crate::ports::catalog::CopyRecord>, CatalogError> {
-        Ok(self.copies.lock().unwrap().clone())
     }
 
     fn pending_analysis(
@@ -1152,8 +1040,6 @@ struct PipelineState {
     sources: Vec<crate::ports::pipeline::ImportSource>,
     jobs: Vec<(String, crate::ports::pipeline::Job)>,
     log: Vec<crate::ports::pipeline::LogEntry>,
-    /// Jobs whose source files were deleted.
-    removed: std::collections::HashSet<i64>,
     next_id: i64,
 }
 
@@ -1194,7 +1080,6 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
             watch,
             scanned_at: None,
             scan_error: None,
-            delete_originals: None,
         };
         s.sources.push(source.clone());
         Ok(source)
@@ -1208,18 +1093,6 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
         let mut s = self.state.lock().unwrap();
         if let Some(source) = s.sources.iter_mut().find(|x| x.id == id) {
             source.watch = watch;
-        }
-        Ok(())
-    }
-
-    fn set_source_delete_originals(
-        &self,
-        id: i64,
-        choice: Option<crate::settings::DeleteAfterImport>,
-    ) -> Result<(), CatalogError> {
-        let mut s = self.state.lock().unwrap();
-        if let Some(source) = s.sources.iter_mut().find(|x| x.id == id) {
-            source.delete_originals = choice;
         }
         Ok(())
     }
@@ -1267,9 +1140,7 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
             job.stage = JobStage::Queued;
             job.error = None;
             job.source_id = Some(source_id);
-            let id = job.id;
-            s.removed.remove(&id);
-            return Ok(Some(id));
+            return Ok(Some(job.id));
         }
         let id = s.id();
         s.jobs.push((
@@ -1343,50 +1214,9 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
         Ok(n)
     }
 
-    fn cleanup_candidates(
-        &self,
-        source_id: i64,
-        through_job_id: Option<i64>,
-    ) -> Result<Vec<crate::ports::pipeline::Job>, CatalogError> {
-        use crate::ports::pipeline::JobStage;
-        let s = self.state.lock().unwrap();
-        let mut jobs: Vec<_> = s
-            .jobs
-            .iter()
-            .map(|(_, j)| j)
-            .filter(|j| j.source_id == Some(source_id))
-            .filter(|j| matches!(j.stage, JobStage::Imported | JobStage::Duplicate))
-            .filter(|j| j.photo_id.is_some() && !s.removed.contains(&j.id))
-            .filter(|j| through_job_id.is_none_or(|t| j.id <= t))
-            .cloned()
-            .collect();
-        jobs.sort_by_key(|j| j.id);
-        Ok(jobs)
-    }
-
-    fn unfinished_jobs(&self, source_id: i64) -> Result<usize, CatalogError> {
-        use crate::ports::pipeline::JobStage;
-        let s = self.state.lock().unwrap();
-        Ok(s.jobs
-            .iter()
-            .filter(|(_, j)| j.source_id == Some(source_id))
-            .filter(|(_, j)| {
-                matches!(
-                    j.stage,
-                    JobStage::Queued | JobStage::Reading | JobStage::Copying
-                )
-            })
-            .count())
-    }
-
     fn forget_job(&self, key: &Path) -> Result<(), CatalogError> {
         let key = key.display().to_string();
         self.state.lock().unwrap().jobs.retain(|(k, _)| *k != key);
-        Ok(())
-    }
-
-    fn mark_source_removed(&self, job_id: i64) -> Result<(), CatalogError> {
-        self.state.lock().unwrap().removed.insert(job_id);
         Ok(())
     }
 

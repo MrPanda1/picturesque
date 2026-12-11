@@ -2,19 +2,14 @@
   import {
     ApiError,
     getSettings,
-    previewTemplate,
     reanalyzePhotos,
-    templatePresets,
     updateSettings,
     type Settings,
     type SettingsUpdate,
-    type TemplatePresetView,
-    type TemplatePreview,
   } from "../api";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import PathInput from "../components/PathInput.svelte";
-  import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
-  import type { DeleteAfterCopy, DeleteAfterImport, PairView } from "../api";
+  import type { PairView } from "../api";
 
   interface Props {
     /** Called whenever settings are loaded or saved. */
@@ -30,13 +25,7 @@
   let { onchange, onsetup, ontour, inFolder = false }: Props = $props();
 
   let saved = $state<Settings | null>(null);
-  let presets = $state<TemplatePresetView[]>([]);
   let libraryRoot = $state("");
-  let template = $state("");
-  let deleteAfterCopy = $state<DeleteAfterCopy>("verified");
-  let deleteAfterImport = $state<DeleteAfterImport>("never");
-  /** Choosing deleting right after importing waits for a confirmation. */
-  let confirmingImmediate = $state(false);
   let pairView = $state<PairView>("image");
   let maxGap = $state(10);
   let maxDistance = $state(16);
@@ -54,14 +43,10 @@
     exposure: "Exposure",
     noise: "Low noise",
   } as const;
-  let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
   let saving = $state(false);
 
-  const presetId = $derived(
-    presets.find((p) => p.template === template.trim())?.id ?? "custom",
-  );
   const seriesChanged = $derived(
     saved !== null &&
       (maxGap !== saved.series.max_gap_seconds ||
@@ -81,9 +66,6 @@
   const dirty = $derived(
     saved !== null &&
       (libraryRoot.trim() !== (saved.library_root ?? "") ||
-        template.trim() !== saved.path_template ||
-        deleteAfterCopy !== saved.delete_after_copy ||
-        deleteAfterImport !== saved.delete_after_import ||
         pairView !== saved.pair_view ||
         seriesChanged ||
         rankingChanged ||
@@ -92,33 +74,14 @@
   );
 
   $effect(() => {
-    Promise.all([getSettings(), templatePresets()])
-      .then(([settings, list]) => {
-        presets = list;
-        apply(settings);
-      })
+    getSettings()
+      .then(apply)
       .catch((e: unknown) => (error = ApiError.from(e).message));
-  });
-
-  // Live preview, debounced while typing.
-  $effect(() => {
-    const current = template;
-    const timer = setTimeout(() => {
-      previewTemplate(current)
-        .then((p) => {
-          if (current === template) preview = p;
-        })
-        .catch(() => {});
-    }, 200);
-    return () => clearTimeout(timer);
   });
 
   function apply(settings: Settings) {
     saved = settings;
     libraryRoot = settings.library_root ?? "";
-    template = settings.path_template;
-    deleteAfterCopy = settings.delete_after_copy;
-    deleteAfterImport = settings.delete_after_import;
     pairView = settings.pair_view;
     maxGap = settings.series.max_gap_seconds;
     maxDistance = settings.series.max_distance;
@@ -127,11 +90,6 @@
     autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
     weights = { ...settings.ranking };
     onchange?.(settings);
-  }
-
-  function choosePreset(id: string) {
-    const preset = presets.find((p) => p.id === id);
-    if (preset) template = preset.template;
   }
 
   async function save() {
@@ -151,15 +109,9 @@
         };
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
-      if (deleteAfterCopy !== saved.delete_after_copy)
-        update.delete_after_copy = deleteAfterCopy;
-      if (deleteAfterImport !== saved.delete_after_import)
-        update.delete_after_import = deleteAfterImport;
       if (pairView !== saved.pair_view) update.pair_view = pairView;
       if (libraryRoot.trim() !== (saved.library_root ?? ""))
         update.library_root = libraryRoot.trim();
-      if (template.trim() !== saved.path_template)
-        update.path_template = template.trim();
       apply(await updateSettings(update));
       notice = "Saved.";
     } catch (e) {
@@ -190,8 +142,7 @@
   {#if inFolder}
     <p class="notice" data-testid="settings-in-folder">
       You are culling <code>{saved?.open_folder}</code> in place. The library folder
-      and its folder structure apply when you go back to the library; every other
-      setting applies everywhere.
+      applies when you go back to the library; every other setting applies everywhere.
     </p>
   {:else}
     <div class="field">
@@ -202,47 +153,9 @@
         testid="library-root"
       />
       <p class="hint muted">
-        Imported photos are <strong>copied</strong> here. Your originals are only
-        read: never moved, renamed, edited or deleted.
+        Picturesque keeps its catalog here. Your photo files are only read:
+        never moved, renamed, edited or deleted.
       </p>
-    </div>
-
-    <div class="field">
-      <label class="label" for="preset">Folder structure</label>
-      <select
-        id="preset"
-        value={presetId}
-        onchange={(e) => choosePreset(e.currentTarget.value)}
-      >
-        {#each presets as preset (preset.id)}
-          <option value={preset.id}>{preset.label}</option>
-        {/each}
-        <option value="custom" disabled={presetId !== "custom"}>Custom</option>
-      </select>
-      <input
-        type="text"
-        aria-label="Path template"
-        bind:value={template}
-        spellcheck="false"
-        data-testid="path-template"
-      />
-
-      {#if preview?.error}
-        <p class="error-text" role="alert" data-testid="template-error">
-          {preview.error}
-        </p>
-      {:else if preview}
-        <ul class="examples" data-testid="template-preview">
-          {#each preview.examples as example (example.description)}
-            <li>
-              <span class="muted">{example.description}</span>
-              {#each example.paths as path (path)}
-                <code>{path}</code>
-              {/each}
-            </li>
-          {/each}
-        </ul>
-      {/if}
     </div>
   {/if}
 
@@ -273,62 +186,6 @@
     <p class="hint muted">
       When a camera saves a RAW and a JPEG of each photo, the grid, loupe and
       compare show this one. In the loupe, <kbd>R</kbd> switches to the other file.
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="delete-after-import">After importing</label>
-    <select
-      id="delete-after-import"
-      value={confirmingImmediate ? "immediately" : deleteAfterImport}
-      onchange={(e) => {
-        const choice = e.currentTarget.value as DeleteAfterImport;
-        // Permanent: confirmed before it can be saved.
-        if (choice === "immediately") confirmingImmediate = true;
-        else deleteAfterImport = choice;
-      }}
-      data-testid="delete-after-import"
-    >
-      <option value="never">Keep my originals</option>
-      <option value="ask"
-        >Offer to delete originals that are safely copied</option
-      >
-      <option value="immediately"
-        >Delete each original right after it is safely copied</option
-      >
-    </select>
-    <p class="hint muted">
-      With the offer, <strong>Activity</strong> shows
-      <strong>Delete originals…</strong> once a folder has been imported. Each
-      original is deleted only if it matches the verified copy in your library,
-      and only after you confirm. Deleting is permanent. Each import folder can
-      override this in Activity.
-      <strong>Delete each original right after…</strong> does the same checks for
-      every photo as it is imported, without asking, so a library larger than the
-      free disk space can be imported.
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="delete-after-copy">After copying keepers</label>
-    <select
-      id="delete-after-copy"
-      bind:value={deleteAfterCopy}
-      data-testid="delete-after-copy"
-    >
-      <option value="verified">Clear folder deletes verified copies only</option
-      >
-      <option value="verified_and_rejects"
-        >Clear folder deletes verified copies and rejects</option
-      >
-      <option value="never">Never delete originals</option>
-    </select>
-    <p class="hint muted">
-      In a folder culled in place (a memory card), <strong>Clear folder…</strong
-      >
-      deletes the originals you copied, after checking each copy again. With rejects,
-      rejected photos are deleted too, without a copy. Deleting is permanent and only
-      happens when you click it.
     </p>
   </div>
 
@@ -422,7 +279,7 @@
     <button
       class="primary"
       onclick={save}
-      disabled={!dirty || saving || !!preview?.error || !!preview?.error}
+      disabled={!dirty || saving}
       data-testid="save-settings"
     >
       Save
@@ -436,16 +293,6 @@
     {/if}
   </div>
 </section>
-
-{#if confirmingImmediate}
-  <ImmediateDeleteConfirm
-    onconfirm={() => {
-      deleteAfterImport = "immediately";
-      confirmingImmediate = false;
-    }}
-    oncancel={() => (confirmingImmediate = false)}
-  />
-{/if}
 
 <style>
   .title {
@@ -485,25 +332,6 @@
   .hint {
     margin: 0;
     font-size: 0.85rem;
-  }
-
-  .examples {
-    list-style: none;
-    margin: 0;
-    padding: 0.6rem 0.7rem;
-    background: var(--surface-2);
-    border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-  }
-
-  .examples li {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    overflow-wrap: anywhere;
   }
 
   .series {

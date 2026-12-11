@@ -5,7 +5,7 @@ use picturesque_app::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{
-    Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation, Place,
+    Camera, CaptureMetadata, CaptureTime, Exposure, ExposureTime, GeoPoint, Orientation,
 };
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
 use picturesque_infra::catalog::{SCHEMA_VERSION, SqliteCatalog};
@@ -45,12 +45,6 @@ fn full_metadata() -> CaptureMetadata {
             focal_length_mm: Some(35.0),
         },
         gps: GeoPoint::new(38.7223, -9.1393),
-        place: Some(Place {
-            city: "Lisbon".into(),
-            region: Some("Lisbon".into()),
-            country: "Portugal".into(),
-            country_code: "PT".into(),
-        }),
         orientation: Orientation::Rotate90,
         dimensions: Some((8192, 5464)),
     }
@@ -274,7 +268,7 @@ mod settings {
         let path = dir.path().join("catalog.sqlite");
         let settings = Settings {
             library_root: Some(PathBuf::from("/photos/Clean")),
-            path_template: "{year}/{name}.{ext}".into(),
+            pair_view: picturesque_core::photo::PairView::Raw,
             ..Settings::default()
         };
         SqliteCatalog::open(&path)
@@ -292,7 +286,7 @@ mod settings {
         let catalog = SqliteCatalog::open_in_memory().unwrap();
         catalog.save_settings(&Settings::default()).unwrap();
         let changed = Settings {
-            path_template: "{name}.{ext}".into(),
+            pair_view: picturesque_core::photo::PairView::Raw,
             ..Settings::default()
         };
 

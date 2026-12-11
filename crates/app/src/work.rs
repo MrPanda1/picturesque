@@ -7,7 +7,6 @@
 use std::sync::Mutex;
 
 use crate::analysis::AnalysisStatus;
-use crate::originals::{OriginalsState, OriginalsStatus};
 use crate::pipeline::PipelineStatus;
 use crate::ports::events::AppEvent;
 
@@ -15,7 +14,6 @@ use crate::ports::events::AppEvent;
 struct Latest {
     pipeline: Option<PipelineStatus>,
     analysis: Option<AnalysisStatus>,
-    originals: Option<OriginalsStatus>,
 }
 
 /// Tracks the latest progress of every kind of long job.
@@ -29,7 +27,6 @@ impl WorkTracker {
         match event {
             AppEvent::PipelineProgress(s) => latest.pipeline = Some(s.clone()),
             AppEvent::AnalysisProgress(s) => latest.analysis = Some(s.clone()),
-            AppEvent::OriginalsProgress(s) => latest.originals = Some(s.clone()),
             AppEvent::SeriesChanged(_) => {}
         }
     }
@@ -60,11 +57,6 @@ impl Latest {
             && p.scanning
         {
             return Some("Scanning import folders".into());
-        }
-        if let Some(o) = &self.originals
-            && o.state == OriginalsState::Running
-        {
-            return Some(format!("Deleting originals: {} of {}", o.done, o.total));
         }
         if let Some(a) = &self.analysis
             && a.running
