@@ -30,8 +30,6 @@ nitpicky = True
 
 html_theme = "furo"
 html_title = "Picturesque"
-# Published under /docs/ of the website (docs/development/website.rst).
-html_baseurl = "https://denyszorinets.github.io/picturesque/docs/"
 html_theme_options = {
     "source_repository": REPO_URL,
     "source_branch": "develop",

@@ -10,8 +10,6 @@ uploads.
 **[Download](https://github.com/denyszorinets/picturesque/releases/latest)** ·
 **[Documentation](https://denyszorinets.github.io/picturesque/docs/)**
 
-![The Picturesque library: bursts framed as series, the best frame of each marked, picks and rejects](site/assets/library-light.webp)
-
 ## Features
 
 - **Import:** copies photos from watched folders into a clean library built
