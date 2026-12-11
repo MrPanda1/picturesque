@@ -19,7 +19,6 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - [x] AI docs pages and ADR notes (ADR-0006, 0015, 0016 superseded)
   - [x] Keep non-AI perceptual hashing for series (`core/hash.rs`)
   - Note: the AI columns of `photo_score` (`aesthetic`, `eyes_closed`, `faces`, `critique`) stay in shipped migrations and are no longer written.
-  - Note: infra and devserver tests compile but were not run (WSL lacks libvips/LibRaw to link); run them on Windows.
 - [x] Decide what else from upstream goes: library mode, import copy, path templates, originals clean-up, Clean folder, export and the reverse geocoder are removed; Statistics stays
   - Note: the app reviews only the open folder; with none open it is idle on an empty in-memory catalog. Old settings files still load.
   - Note: `drop_missing` also forgets duplicate jobs of a removed photo, so a duplicate is catalogued once its original leaves.
@@ -28,7 +27,8 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Windows only: Makefile, CI (one Windows job plus docs) and release (NSIS and MSI); Linux/macOS bundles, the Xvfb smoke test, screenshot generator and upstream website removed
 - [x] Docs for the removals: ADR-0018 (review folder only), deleted pages for removed features, README rewritten
   - Note: the docs build (`make docs-check`) has not run; no Sphinx here. Links were checked with a script.
-- [ ] Run the infra and devserver tests and the e2e suite on Windows (not linkable in WSL)
+- [x] Run the infra and devserver tests on Windows (all pass; they caught a column-index bug left by the geocoder removal)
+- [ ] Run the e2e suite and `npx tauri dev` on Windows
 - [ ] Split `crates/app/src/pipeline.rs` (~1100 lines) and `pipeline/tests.rs` (~535) under the ~400-line guideline
 
 ## Phase 2 — Review interface
