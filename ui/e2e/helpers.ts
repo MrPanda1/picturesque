@@ -3,13 +3,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
-/**
- * The library folder all tests use. A catalog holds photos from one library
- * folder, so tests must not switch folders (the backend refuses once the
- * library has photos).
- */
-export const LIBRARY = join(tmpdir(), "picturesque-e2e-library");
-
 export async function call<T>(
   request: APIRequestContext,
   command: string,

@@ -21,13 +21,12 @@ pub fn session_file(folder: &Path) -> String {
     format!("{}.sqlite", &hash.to_hex()[..16])
 }
 
-/// Builds the library's and folder sessions' contexts with the standard
-/// adapters. Services that are global (geocoding) are shared by all
-/// sessions.
+/// Builds folder sessions' contexts (and the idle one, with no folder open)
+/// with the standard adapters.
 pub struct StandardSessions {
     data_dir: PathBuf,
     cache_dir: PathBuf,
-    library: Arc<SqliteCatalog>,
+    home: Arc<SqliteCatalog>,
     events: Arc<dyn EventSink>,
 }
 
@@ -40,17 +39,17 @@ impl std::fmt::Debug for StandardSessions {
 }
 
 impl StandardSessions {
-    /// `library` is the catalog in `data_dir` that also stores settings.
+    /// `home` is the catalog in `data_dir` that stores settings.
     pub fn new(
         data_dir: PathBuf,
         cache_dir: PathBuf,
-        library: Arc<SqliteCatalog>,
+        home: Arc<SqliteCatalog>,
         events: Arc<dyn EventSink>,
     ) -> Self {
         Self {
             data_dir,
             cache_dir,
-            library,
+            home,
             events,
         }
     }
@@ -63,7 +62,9 @@ impl StandardSessions {
 impl ContextFactory for StandardSessions {
     fn context(&self, folder: Option<&Path>) -> Result<AppContext, String> {
         let catalog = match folder {
-            None => Arc::clone(&self.library),
+            // No folder open: an empty catalog, so photos a library of an
+            // older version left in the home catalog never show.
+            None => Arc::new(SqliteCatalog::open_in_memory().map_err(|e| e.to_string())?),
             Some(folder) => {
                 let dir = self.sessions_dir();
                 std::fs::create_dir_all(&dir)
@@ -76,7 +77,7 @@ impl ContextFactory for StandardSessions {
         };
         Ok(AppContext {
             pipeline_store: catalog.clone(),
-            settings_store: self.library.clone(),
+            settings_store: self.home.clone(),
             catalog,
             watcher: Arc::new(crate::watcher::NotifyWatcher::new()),
             fs: Arc::new(crate::fs::StdFileSystem),
@@ -124,11 +125,11 @@ mod tests {
     #[test]
     fn prune_deletes_only_forgotten_sessions() {
         let dir = tempfile::tempdir().unwrap();
-        let library = Arc::new(SqliteCatalog::open_in_memory().unwrap());
+        let home = Arc::new(SqliteCatalog::open_in_memory().unwrap());
         let sessions = StandardSessions::new(
             dir.path().into(),
             dir.path().join("cache"),
-            library,
+            home,
             Arc::new(picturesque_app::ports::events::NoEvents),
         );
         let kept = Path::new("/photos/kept");

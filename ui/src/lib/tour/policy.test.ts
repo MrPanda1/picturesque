@@ -4,21 +4,19 @@ import { tourWanted } from "./policy";
 const base = {
   tourDone: false,
   replay: false,
-  hasLibrary: true,
-  setupOpen: false,
+  folderOpen: true,
   helpOpen: false,
   onLibraryTab: true,
 };
 
 describe("tourWanted", () => {
-  it("shows the tour once a library is set up, until it was seen", () => {
+  it("shows the tour once a folder is open, until it was seen", () => {
     expect(tourWanted(base)).toBe(true);
     expect(tourWanted({ ...base, tourDone: true })).toBe(false);
-    expect(tourWanted({ ...base, hasLibrary: false })).toBe(false);
+    expect(tourWanted({ ...base, folderOpen: false })).toBe(false);
   });
 
   it("waits while another dialog or tab is shown", () => {
-    expect(tourWanted({ ...base, setupOpen: true })).toBe(false);
     expect(tourWanted({ ...base, helpOpen: true })).toBe(false);
     expect(tourWanted({ ...base, onLibraryTab: false })).toBe(false);
   });
@@ -26,7 +24,7 @@ describe("tourWanted", () => {
   it("replays on request even when seen", () => {
     expect(tourWanted({ ...base, tourDone: true, replay: true })).toBe(true);
     expect(
-      tourWanted({ ...base, tourDone: true, replay: true, setupOpen: true }),
+      tourWanted({ ...base, tourDone: true, replay: true, helpOpen: true }),
     ).toBe(false);
   });
 

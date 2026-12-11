@@ -53,7 +53,6 @@ fn call(api: &Api, command: &str, args: Value) -> Value {
 fn open(catalog: &SqliteCatalog, folder: &Path) {
     catalog
         .save_settings(&Settings {
-            library_root: Some(folder.to_path_buf()),
             open_folder: Some(folder.to_path_buf()),
             ..Default::default()
         })
@@ -86,13 +85,9 @@ fn catalogues_photo_by_photo_and_survives_a_restart() {
         let catalog = Arc::new(SqliteCatalog::open(&db).unwrap());
         open(&catalog, card.parent().unwrap());
         let api = api(&catalog, &cache);
-        let source = call(
-            &api,
-            "add_import_source",
-            json!({ "path": card.parent().unwrap() }),
-        );
-        assert_eq!(source["watch"], true);
         assert_eq!(api.run_imports(), 2);
+        let source = &call(&api, "list_import_sources", Value::Null)[0];
+        assert_eq!(source["watch"], true);
         assert_eq!(catalog.photo_count().unwrap(), 2);
 
         let jobs = call(&api, "pipeline_jobs", json!({ "filter": "imported" }));
@@ -149,15 +144,6 @@ fn catalogues_photo_by_photo_and_survives_a_restart() {
     assert_eq!(catalog.photo_count().unwrap(), 3);
     let log = call(&api, "pipeline_log", Value::Null);
     assert!(log.to_string().contains("Resuming 1 photos"), "{log}");
-
-    // Errors are invalid arguments: only the open folder is a source.
-    let err = api
-        .call("add_import_source", json!({ "path": dir.path() }))
-        .unwrap_err();
-    assert_eq!(
-        err.code,
-        picturesque_app::api::ApiErrorCode::InvalidArguments
-    );
 }
 
 fn eventually(what: &str, check: impl Fn() -> bool) {
@@ -181,7 +167,6 @@ fn a_photo_dropped_into_a_watched_folder_is_catalogued() {
         &dir.path().join("cache"),
         Arc::new(NotifyWatcher::new()),
     );
-    call(&api, "add_import_source", json!({ "path": card }));
     api.start_background_work();
     eventually("the folder is imported", || {
         catalog.photo_count().unwrap() == 1
@@ -268,7 +253,6 @@ fn catalogues_real_files_in_place() {
     let catalog = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
     open(&catalog, &src);
     let api = api(&catalog, &dir.path().join("cache"));
-    call(&api, "add_import_source", json!({ "path": src }));
     assert_eq!(api.run_imports(), 2);
     assert_eq!(catalog.photo_count().unwrap(), 2);
     // Nothing was written to the folder.
@@ -323,7 +307,6 @@ fn decisions_in_sidecars_are_read_on_import() {
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
     open(&catalog, &src);
     let api = api(&catalog, &dir.path().join("cache"));
-    call(&api, "add_import_source", json!({ "path": src }));
     assert_eq!(api.run_imports(), 2);
 
     // The darktable rating came in with the photo.

@@ -14,6 +14,6 @@ queued: number, imported: number, duplicates: number, failed: number, active: Ac
  */
 scanning: boolean, 
 /**
- * Why importing is paused (for example no library folder).
+ * Why importing is paused (for example the folder is unavailable).
  */
 paused: string | null, };

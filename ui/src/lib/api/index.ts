@@ -84,26 +84,16 @@ export function updateSettings(update: SettingsUpdate): Promise<Settings> {
 }
 
 /**
- * Culls `path` in place instead of the library or the folder open now
- * (ADR-0013). Returns the settings as the folder sees them.
+ * Reviews `path` in place instead of the folder open now (ADR-0013).
+ * Returns the settings as the folder sees them.
  */
 export function openFolder(path: string): Promise<Settings> {
   return transport.call<Settings>("open_folder", { path });
 }
 
-/** Goes back to the library from a folder culled in place. */
-export function openLibrary(): Promise<Settings> {
-  return transport.call<Settings>("open_library");
-}
-
-/** The folders photos are imported from. */
+/** The open folder as an import source (none when no folder is open). */
 export function listImportSources(): Promise<ImportSource[]> {
   return transport.call<ImportSource[]>("list_import_sources");
-}
-
-/** Forgets a folder (imported photos stay); returns the remaining folders. */
-export function removeImportSource(id: number): Promise<ImportSource[]> {
-  return transport.call<ImportSource[]>("remove_import_source", { id });
 }
 
 /** Turns automatic import of new photos in a folder on or off. */

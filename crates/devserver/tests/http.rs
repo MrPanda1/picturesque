@@ -114,14 +114,14 @@ async fn settings_round_trip_over_http() {
     let (status, body) = send(post("/api/commands/get_settings", "")).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(json(&body)["library_root"], Value::Null);
+    assert_eq!(json(&body)["open_folder"], Value::Null);
 }
 
 #[tokio::test]
 async fn invalid_settings_return_400_with_reason() {
     let (status, body) = send(post(
         "/api/commands/update_settings",
-        r#"{"library_root":"/definitely/not/here"}"#,
+        r#"{"import":{"rescan_minutes":5000}}"#,
     ))
     .await;
 
@@ -130,7 +130,7 @@ async fn invalid_settings_return_400_with_reason() {
         json(&body)["message"]
             .as_str()
             .unwrap()
-            .contains("does not exist")
+            .contains("once a day")
     );
 }
 
@@ -192,7 +192,7 @@ mod images {
         let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
         catalog
             .save_settings(&Settings {
-                library_root: Some(lib.clone()),
+                open_folder: Some(lib.clone()),
                 ..Default::default()
             })
             .unwrap();

@@ -5,14 +5,13 @@ export interface TourState {
   tourDone: boolean | null;
   /** Asked for again from Settings. */
   replay: boolean;
-  hasLibrary: boolean;
-  setupOpen: boolean;
+  /** Whether a folder is open. */
+  folderOpen: boolean;
   helpOpen: boolean;
   onLibraryTab: boolean;
 }
 
 export function tourWanted(s: TourState): boolean {
-  if (s.tourDone === null || s.setupOpen || s.helpOpen || !s.onLibraryTab)
-    return false;
-  return s.replay || (!s.tourDone && s.hasLibrary);
+  if (s.tourDone === null || s.helpOpen || !s.onLibraryTab) return false;
+  return s.replay || (!s.tourDone && s.folderOpen);
 }

@@ -10,7 +10,6 @@
   import LibraryView from "./lib/library/LibraryView.svelte";
   import { pairSetting } from "./lib/library/pair-view.svelte";
   import SettingsPanel from "./lib/settings/SettingsPanel.svelte";
-  import SetupWizard from "./lib/setup/SetupWizard.svelte";
   import StatsView from "./lib/stats/StatsView.svelte";
   import HelpDialog from "./lib/help/HelpDialog.svelte";
   import Icon, { type IconName } from "./lib/components/Icon.svelte";
@@ -29,15 +28,12 @@
   let settings = $state<Settings | null>(null);
   let tab = $state<Tab>("library");
   let help = $state(false);
-  /** The setup wizard: opened on first launch, or from Settings. */
-  let setup = $state(false);
-  /** Bumped after the wizard so Settings shows what it saved. */
-  let settingsRevision = $state(0);
-  /** Bumped when another folder (or the library) is opened, so every
-   * view starts over with that session's photos. */
+  /** Bumped when another folder is opened, so every view starts over
+   * with that session's photos. */
   let sessionRevision = $state(0);
   /** The folder menu. */
   let switcherOpen = $state(false);
+  let switcher: ReturnType<typeof FolderSwitcher> | undefined = $state();
   const inFolder = $derived(!!settings?.open_folder);
   // The grid, loupe and compare show the file of a pair the settings choose.
   $effect(() => {
@@ -49,8 +45,7 @@
     tourWanted({
       tourDone: settings ? settings.onboarding.tour_done : null,
       replay: replayTour,
-      hasLibrary: !!settings?.library_root,
-      setupOpen: setup,
+      folderOpen: inFolder,
       helpOpen: help,
       onLibraryTab: tab === "library",
     }),
@@ -79,11 +74,7 @@
       .catch((e: unknown) => (error = String(e)));
     api
       .getSettings()
-      .then((s) => {
-        settings = s;
-        // First launch: nothing set up yet.
-        if (!s.library_root) setup = true;
-      })
+      .then((s) => (settings = s))
       .catch(() => {});
   });
 
@@ -93,7 +84,6 @@
     if (
       e.key !== "?" ||
       help ||
-      setup ||
       e.defaultPrevented ||
       target?.closest("input, select, textarea, [contenteditable]")
     )
@@ -102,26 +92,13 @@
     help = true;
   }
 
-  /** Another folder or the library was opened. */
+  /** Another folder was opened. */
   function switched(next: Settings) {
     settings = next;
-    setup = false;
     tab = "library";
     sessionRevision += 1;
     void pipeline.loadStatus();
     void analysis.load();
-  }
-
-  async function closeSetup() {
-    setup = false;
-    tab = "library";
-    settingsRevision += 1;
-    void pipeline.loadStatus();
-    try {
-      settings = await api.getSettings();
-    } catch {
-      // Settings reloads itself.
-    }
   }
 
   // The header ring follows importing and analysis everywhere.
@@ -150,7 +127,12 @@
   <header>
     <h1>Picturesque</h1>
     {#if info && settings}
-      <FolderSwitcher {settings} onswitch={switched} bind:open={switcherOpen} />
+      <FolderSwitcher
+        {settings}
+        onswitch={switched}
+        bind:open={switcherOpen}
+        bind:this={switcher}
+      />
     {/if}
     {#if info}
       <nav aria-label="Main">
@@ -193,57 +175,34 @@
         <!-- Views stay mounted so they keep their state while switching. -->
         <div class="view" hidden={tab !== "library"}>
           <LibraryView
-            onimport={() => (tab = "activity")}
-            onsetup={() => (setup = true)}
-            hasLibrary={settings === null || !!settings.library_root}
+            onactivity={() => (tab = "activity")}
+            onopenfolder={() => void switcher?.chooseFolder()}
             importing={pipeline.busy}
             {analysis}
-            {inFolder}
-            libraryRoot={settings?.library_root ?? null}
+            openFolder={settings === null ? undefined : settings.open_folder}
             {tour}
             ontourend={() => void endTour()}
           />
         </div>
         <div class="view page" hidden={tab !== "activity"}>
-          <ActivityView
-            {pipeline}
-            visible={tab === "activity"}
-            hasLibrary={settings === null || !!settings.library_root}
-            {inFolder}
-            onsettings={() => (tab = "settings")}
-            onsetup={() => (setup = true)}
-          />
+          <ActivityView {pipeline} visible={tab === "activity"} {inFolder} />
         </div>
         <div class="view page" hidden={tab !== "statistics"}>
-          <StatsView
-            load={api.libraryStats}
-            visible={tab === "statistics"}
-            onimport={() =>
-              settings && !settings.library_root
-                ? (setup = true)
-                : (tab = "activity")}
-          />
+          <StatsView load={api.libraryStats} visible={tab === "statistics"} />
         </div>
         <div class="view page settings" hidden={tab !== "settings"}>
-          {#key settingsRevision}
-            <SettingsPanel
-              {inFolder}
-              onchange={(s) => (settings = s)}
-              onsetup={() => (setup = true)}
-              ontour={() => {
-                replayTour = true;
-                tab = "library";
-              }}
-            />
-          {/key}
+          <SettingsPanel
+            onchange={(s) => (settings = s)}
+            ontour={() => {
+              replayTour = true;
+              tab = "library";
+            }}
+          />
         </div>
       {/key}
     </main>
     {#if help}
       <HelpDialog onclose={() => (help = false)} />
-    {/if}
-    {#if setup}
-      <SetupWizard onclose={() => void closeSetup()} onopened={switched} />
     {/if}
   {/if}
 </div>

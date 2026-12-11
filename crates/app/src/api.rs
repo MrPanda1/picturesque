@@ -21,8 +21,8 @@ use crate::library::{
     DecisionView, FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery, SetDecisionsArgs,
 };
 use crate::pipeline::{
-    AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, PipelineDeps, PipelineError, RetryArgs,
-    ScanArgs, SourceArgs, SourceWatchArgs,
+    ImportPipeline, JobsArgs, LogArgs, PipelineDeps, PipelineError, RetryArgs, ScanArgs,
+    SourceWatchArgs,
 };
 use crate::ports::catalog::{AnalyzerId, PhotoCatalog};
 use crate::ports::events::EventSink;
@@ -196,7 +196,7 @@ impl Api {
         Ok(Self {
             pipeline,
             rejects,
-            settings: SettingsService::new(ctx.settings_store, ctx.fs, Arc::clone(&catalog)),
+            settings: SettingsService::new(ctx.settings_store),
             thumbnails,
             catalog,
             analysis,
@@ -243,9 +243,11 @@ impl Api {
         self.thumbnails.stop();
     }
 
-    /// Scans every import source and imports what it finds, on the calling
-    /// thread (tests and tools). Returns the number of photos processed.
+    /// Registers the open folder, scans it and imports what it finds, on
+    /// the calling thread (tests and tools). Returns the number of photos
+    /// processed.
     pub fn run_imports(&self) -> usize {
+        let _ = self.pipeline.register_open_folder();
         self.pipeline.resume();
         self.pipeline
             .scan_now(&std::collections::HashSet::from([None]));
@@ -310,7 +312,7 @@ impl Api {
         view.and_then(|view| self.thumbnails.image(PhotoId(photo_id), size, view))
             .map_err(|e| match e {
                 ThumbnailError::NotFound(_) => ApiError::new(ApiErrorCode::NotFound, e.to_string()),
-                ThumbnailError::NoLibrary => {
+                ThumbnailError::NoFolder => {
                     ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
                 }
                 ThumbnailError::Decode(_) | ThumbnailError::Storage(_) => {
@@ -469,19 +471,6 @@ impl Api {
             }
             "list_import_sources" => {
                 no_args(command, &args)?;
-                respond(self.pipeline.sources().map_err(pipeline_error)?)
-            }
-            "add_import_source" => {
-                let AddSourceArgs { path, watch } = parse_args(command, args)?;
-                respond(
-                    self.pipeline
-                        .add_source(&path, watch.unwrap_or(true))
-                        .map_err(pipeline_error)?,
-                )
-            }
-            "remove_import_source" => {
-                let SourceArgs { id } = parse_args(command, args)?;
-                self.pipeline.remove_source(id).map_err(pipeline_error)?;
                 respond(self.pipeline.sources().map_err(pipeline_error)?)
             }
             "set_import_source_watch" => {
@@ -749,7 +738,6 @@ mod tests {
         assert_eq!(
             result,
             json!({
-                "library_root": null,
                 "series": { "max_gap_seconds": 10, "max_distance": 16 },
                 "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 },
                 "import": { "rescan_minutes": 5 },
@@ -779,12 +767,12 @@ mod tests {
         let err = api()
             .call(
                 "update_settings",
-                json!({ "library_root": "relative/path" }),
+                json!({ "import": { "rescan_minutes": 5000 } }),
             )
             .unwrap_err();
 
         assert_eq!(err.code, ApiErrorCode::InvalidArguments);
-        assert!(err.message.contains("absolute"));
+        assert!(err.message.contains("once a day"));
     }
 
     #[test]

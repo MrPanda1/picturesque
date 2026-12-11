@@ -66,10 +66,8 @@ pub struct ScanReport {
 }
 
 /// Recursively scans `roots` for photos, skipping hidden and system
-/// folders and anything under `exclude` (typically the Clean library, so
-/// it is never imported into itself). A root nested inside another root
-/// is scanned once.
-pub fn scan_sources(fs: &dyn FileSystem, roots: &[PathBuf], exclude: &[PathBuf]) -> ScanReport {
+/// folders. A root nested inside another root is scanned once.
+pub fn scan_sources(fs: &dyn FileSystem, roots: &[PathBuf]) -> ScanReport {
     let mut roots: Vec<&PathBuf> = roots.iter().collect();
     roots.sort();
     roots.dedup();
@@ -85,23 +83,16 @@ pub fn scan_sources(fs: &dyn FileSystem, roots: &[PathBuf], exclude: &[PathBuf])
 
     let mut report = ScanReport::default();
     for root in roots {
-        if is_excluded(root, exclude) {
-            continue;
-        }
-        scan_dir(fs, root, exclude, &mut report);
+        scan_dir(fs, root, &mut report);
     }
     report
-}
-
-fn is_excluded(path: &Path, exclude: &[PathBuf]) -> bool {
-    exclude.iter().any(|e| path.starts_with(e))
 }
 
 fn is_skipped_dir(name: &str) -> bool {
     name.starts_with('.') || SKIPPED_DIRS.contains(&name.to_lowercase().as_str())
 }
 
-fn scan_dir(fs: &dyn FileSystem, dir: &Path, exclude: &[PathBuf], report: &mut ScanReport) {
+fn scan_dir(fs: &dyn FileSystem, dir: &Path, report: &mut ScanReport) {
     let entries = match fs.list_dir(dir) {
         Ok(entries) => entries,
         Err(reason) => {
@@ -146,9 +137,7 @@ fn scan_dir(fs: &dyn FileSystem, dir: &Path, exclude: &[PathBuf], report: &mut S
 
     subdirs.sort();
     for sub in subdirs {
-        if !is_excluded(&sub, exclude) {
-            scan_dir(fs, &sub, exclude, report);
-        }
+        scan_dir(fs, &sub, report);
     }
 }
 
@@ -174,7 +163,7 @@ mod tests {
             .file("/src/a/IMG_1.JPG", &[0; 5])
             .file("/src/b/c/IMG_2.HEIC", &[0; 3]);
 
-        let report = scan_sources(&fs, &[p("/src")], &[]);
+        let report = scan_sources(&fs, &[p("/src")]);
 
         assert_eq!(report.photos.len(), 2);
         assert_eq!(
@@ -196,7 +185,7 @@ mod tests {
             .file("/src/$RECYCLE.BIN/old.jpg", &[0; 1])
             .file("/src/__MACOSX/x.jpg", &[0; 1]);
 
-        let report = scan_sources(&fs, &[p("/src")], &[]);
+        let report = scan_sources(&fs, &[p("/src")]);
 
         assert_eq!(report.photos.len(), 1);
         assert_eq!(names(&report.photos[0]), [p("/src/keep.jpg")]);
@@ -210,7 +199,7 @@ mod tests {
             .file("/src/lost.xmp", &[0; 1])
             .file("/src/a.jpg", &[0; 1]);
 
-        let report = scan_sources(&fs, &[p("/src")], &[]);
+        let report = scan_sources(&fs, &[p("/src")]);
 
         assert_eq!(report.unsupported_files, 2);
         assert_eq!(report.orphan_sidecars, [p("/src/lost.xmp")]);
@@ -223,7 +212,7 @@ mod tests {
             .file("/src/open/b.jpg", &[0; 1])
             .unreadable("/src/locked");
 
-        let report = scan_sources(&fs, &[p("/src"), p("/missing")], &[]);
+        let report = scan_sources(&fs, &[p("/src"), p("/missing")]);
 
         assert_eq!(report.photos.len(), 1);
         assert_eq!(
@@ -236,29 +225,12 @@ mod tests {
     }
 
     #[test]
-    fn never_scans_the_excluded_library() {
-        let fs = MemFs::new()
-            .file("/photos/old/a.jpg", &[0; 1])
-            .file("/photos/Clean/2026/b.jpg", &[0; 1]);
-
-        let report = scan_sources(&fs, &[p("/photos")], &[p("/photos/Clean")]);
-
-        assert_eq!(report.photos.len(), 1);
-        assert_eq!(names(&report.photos[0]), [p("/photos/old/a.jpg")]);
-        assert!(
-            scan_sources(&fs, &[p("/photos/Clean")], &[p("/photos/Clean")])
-                .photos
-                .is_empty()
-        );
-    }
-
-    #[test]
     fn nested_and_repeated_roots_are_scanned_once() {
         let fs = MemFs::new()
             .file("/src/a.jpg", &[0; 1])
             .file("/src/sub/b.jpg", &[0; 1]);
 
-        let report = scan_sources(&fs, &[p("/src/sub"), p("/src"), p("/src")], &[]);
+        let report = scan_sources(&fs, &[p("/src/sub"), p("/src"), p("/src")]);
 
         assert_eq!(report.photos.len(), 2);
     }
@@ -269,7 +241,7 @@ mod tests {
             .file("/src/a.jpg", &[0; 1])
             .symlinked_dir("/src/loop");
 
-        let report = scan_sources(&fs, &[p("/src")], &[]);
+        let report = scan_sources(&fs, &[p("/src")]);
 
         assert_eq!(report.photos.len(), 1);
         assert!(report.unreadable.is_empty());
@@ -279,6 +251,6 @@ mod tests {
     fn empty_folder_yields_empty_report() {
         let fs = MemFs::new().dir("/src");
 
-        assert_eq!(scan_sources(&fs, &[p("/src")], &[]), ScanReport::default());
+        assert_eq!(scan_sources(&fs, &[p("/src")]), ScanReport::default());
     }
 }

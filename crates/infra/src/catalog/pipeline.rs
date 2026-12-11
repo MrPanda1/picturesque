@@ -279,9 +279,9 @@ impl PipelineStore for SqliteCatalog {
             .map_err(storage)
     }
 
-    fn forget_job(&self, key: &Path) -> Result<(), CatalogError> {
+    fn forget_photo_jobs(&self, photo: PhotoId) -> Result<(), CatalogError> {
         self.conn()
-            .execute("DELETE FROM import_job WHERE key = ?1", [text(key)?])
+            .execute("DELETE FROM import_job WHERE photo_id = ?1", [photo.0])
             .map_err(storage)?;
         Ok(())
     }

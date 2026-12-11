@@ -42,12 +42,15 @@
     }
   }
 
-  async function chooseFolder() {
+  /** Asks for a folder and opens it; without a folder dialog (a
+   * browser), opens the menu with a path field. */
+  export async function chooseFolder() {
     const picked = await api.pickFolders({
       multiple: false,
-      title: "Folder to cull in place",
+      title: "Folder to review",
     });
     if (picked === null) {
+      open = true;
       typing = true;
       return;
     }
@@ -70,33 +73,18 @@
     onclick={() => (open = !open)}
     aria-expanded={open}
     aria-haspopup="menu"
-    aria-label={`Culling: ${sessionLabel(settings)}. Open another folder or the library`}
+    aria-label={`Reviewing: ${sessionLabel(settings)}. Open a folder`}
     title={settings.open_folder
-      ? `Culling ${settings.open_folder} in place`
-      : "Culling the library"}
+      ? `Reviewing ${settings.open_folder} in place`
+      : "No folder is open"}
     data-testid="session-switcher"
   >
-    <Icon name={settings.open_folder ? "folder-open" : "photo"} />
+    <Icon name="folder-open" />
     <span class="name">{sessionLabel(settings)}</span>
     <span class="caret"><Icon name="chevron-down" /></span>
   </button>
   {#if open}
     <div class="menu" role="menu" data-testid="session-menu">
-      <button
-        role="menuitemradio"
-        aria-checked={!settings.open_folder}
-        disabled={busy || !settings.open_folder}
-        onclick={() => void run(api.openLibrary)}
-        data-testid="open-library"
-      >
-        <span class="check"
-          >{#if !settings.open_folder}<Icon name="check" />{/if}</span
-        >
-        <span>
-          Library
-          <span class="muted small">Photos copied into your library</span>
-        </span>
-      </button>
       {#if settings.open_folder}
         <div
           class="item current-folder"
@@ -129,11 +117,11 @@
           </button>
         {/each}
       {/if}
-      <hr />
+      {#if settings.open_folder || recent.length > 0}<hr />{/if}
       {#if typing}
         <div class="typing">
           <PathInput
-            label="Folder to cull in place"
+            label="Folder to review"
             bind:value={draft}
             onsubmit={(path) =>
               path.trim() && void run(() => api.openFolder(path.trim()))}
@@ -157,7 +145,7 @@
           <span>
             Open folder…
             <span class="muted small"
-              >Cull photos where they are; decisions stay in Picturesque</span
+              >Review photos where they are; decisions stay in Picturesque</span
             >
           </span>
         </button>

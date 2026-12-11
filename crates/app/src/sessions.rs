@@ -1,6 +1,7 @@
-//! Folder sessions (ADR-0013): culling one folder in place, with its own
-//! catalog, or the library. [`Host`] owns the current session's [`Api`]
-//! and replaces it when another folder (or the library) is opened.
+//! Folder sessions (ADR-0013): reviewing one folder in place, with its own
+//! catalog. [`Host`] owns the current session's [`Api`] and replaces it
+//! when another folder is opened. With no folder open, the session is
+//! idle: it catalogues nothing and writes nothing next to photos.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,17 +25,18 @@ const RECENT_LIMIT: usize = 10;
 
 /// Builds what a session runs on (implemented by the entry points).
 pub trait ContextFactory: Send + Sync {
-    /// The context for the library (`None`) or for culling `folder` in
-    /// place, with that folder's own catalog. Its settings store is the
-    /// global one; [`Host`] adapts it for folders.
+    /// The context with no folder open (`None`, an idle session on the
+    /// home catalog) or for reviewing `folder` in place, with that
+    /// folder's own catalog. Its settings store is the global one;
+    /// [`Host`] adapts it for folders.
     fn context(&self, folder: Option<&Path>) -> Result<AppContext, String>;
 
     /// Deletes the catalogs of folder sessions other than `keep`.
     fn prune(&self, keep: &[PathBuf]);
 }
 
-/// Settings as a folder session sees them: the folder is the root. Saving
-/// keeps the library folder and the folder list as they are.
+/// Settings as a folder session sees them: the folder is open. Saving
+/// keeps the open folder and the folder list as they are.
 struct SessionSettings {
     home: Arc<dyn SettingsStore>,
     folder: PathBuf,
@@ -43,7 +45,6 @@ struct SessionSettings {
 impl SettingsStore for SessionSettings {
     fn load_settings(&self) -> Result<Settings, CatalogError> {
         let mut settings = self.home.load_settings()?;
-        settings.library_root = Some(self.folder.clone());
         settings.open_folder = Some(self.folder.clone());
         Ok(settings)
     }
@@ -51,7 +52,6 @@ impl SettingsStore for SessionSettings {
     fn save_settings(&self, settings: &Settings) -> Result<(), CatalogError> {
         let stored = self.home.load_settings()?;
         self.home.save_settings(&Settings {
-            library_root: stored.library_root,
             open_folder: stored.open_folder,
             recent_folders: stored.recent_folders,
             ..settings.clone()
@@ -84,7 +84,7 @@ struct OpenFolderArgs {
     path: PathBuf,
 }
 
-/// Runs the library or one folder session at a time.
+/// Runs one folder session (or the idle one) at a time.
 pub struct Host {
     factory: Arc<dyn ContextFactory>,
     home: Arc<dyn SettingsStore>,
@@ -116,8 +116,7 @@ fn unix_now() -> i64 {
 
 impl Host {
     /// Forgets folders not opened for a while, reopens the folder that was
-    /// open last (or the library, if it is gone) and starts its background
-    /// work.
+    /// open last (none, if it is gone) and starts its background work.
     pub fn start(
         factory: Arc<dyn ContextFactory>,
         home: Arc<dyn SettingsStore>,
@@ -145,7 +144,7 @@ impl Host {
         let session = match settings.open_folder.clone() {
             Some(folder) => match Self::build(&factory, &home, Some(&folder)) {
                 Ok(session) => session,
-                // The folder is gone (a card taken out): back to the library.
+                // The folder is gone (a card taken out): no folder open.
                 Err(_) => {
                     let mut settings = home.load_settings().map_err(storage)?;
                     settings.open_folder = None;
@@ -187,15 +186,6 @@ impl Host {
         });
         ctx.events = Arc::clone(&events) as Arc<dyn EventSink>;
         let api = Arc::new(Api::new(ctx)?);
-        if let Some(folder) = folder {
-            let sources = api.call("list_import_sources", Value::Null)?;
-            if sources.as_array().is_none_or(Vec::is_empty) {
-                api.call(
-                    "add_import_source",
-                    serde_json::json!({ "path": folder, "watch": true }),
-                )?;
-            }
-        }
         Ok(Session { api, events })
     }
 
@@ -204,20 +194,14 @@ impl Host {
         Arc::clone(&self.current.read().expect("session lock").api)
     }
 
-    /// Runs a command: opening a folder or the library here, everything
-    /// else in the current session.
+    /// Runs a command: opening a folder here, everything else in the
+    /// current session.
     pub fn call(&self, command: &str, args: Value) -> Result<Value, ApiError> {
         match command {
             "open_folder" => {
                 let OpenFolderArgs { path } = serde_json::from_value(args)
                     .map_err(|e| invalid(format!("invalid arguments for `open_folder`: {e}")))?;
-                self.open(Some(&path))
-            }
-            "open_library" => {
-                if !args.is_null() {
-                    return Err(invalid("`open_library` takes no arguments"));
-                }
-                self.open(None)
+                self.open(&path)
             }
             _ => self.api().call(command, args),
         }
@@ -233,40 +217,27 @@ impl Host {
         if folder.parent().is_none() {
             return Err(invalid("Choose a folder, not a whole disk."));
         }
-        let library = self.home.load_settings().map_err(storage)?.library_root;
-        if let Some(library) = library
-            && (folder.starts_with(&library) || library.starts_with(folder))
-        {
-            return Err(invalid(format!(
-                "`{}` holds or is inside your library; its photos are culled in the library.",
-                folder.display()
-            )));
-        }
         Ok(())
     }
 
-    /// Replaces the current session with `folder`'s (or the library's) and
-    /// returns its settings.
-    fn open(&self, folder: Option<&Path>) -> Result<Value, ApiError> {
+    /// Replaces the current session with `folder`'s and returns its
+    /// settings.
+    fn open(&self, folder: &Path) -> Result<Value, ApiError> {
         let _switching = self.switching.lock().expect("switch lock");
-        if let Some(folder) = folder {
-            self.check_folder(folder)?;
-        }
-        let session = Self::build(&self.factory, &self.home, folder)?;
+        self.check_folder(folder)?;
+        let session = Self::build(&self.factory, &self.home, Some(folder))?;
 
         let mut settings = self.home.load_settings().map_err(storage)?;
-        settings.open_folder = folder.map(Path::to_path_buf);
-        if let Some(folder) = folder {
-            settings.recent_folders.retain(|f| f.path != folder);
-            settings.recent_folders.insert(
-                0,
-                RecentFolder {
-                    path: folder.to_path_buf(),
-                    opened_at: (self.now)(),
-                },
-            );
-            settings.recent_folders.truncate(RECENT_LIMIT);
-        }
+        settings.open_folder = Some(folder.to_path_buf());
+        settings.recent_folders.retain(|f| f.path != folder);
+        settings.recent_folders.insert(
+            0,
+            RecentFolder {
+                path: folder.to_path_buf(),
+                opened_at: (self.now)(),
+            },
+        );
+        settings.recent_folders.truncate(RECENT_LIMIT);
         self.home.save_settings(&settings).map_err(storage)?;
 
         let old = std::mem::replace(&mut *self.current.write().expect("session lock"), session);

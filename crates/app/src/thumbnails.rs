@@ -64,7 +64,7 @@ impl ImageSize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ThumbnailError {
     NotFound(PhotoId),
-    NoLibrary,
+    NoFolder,
     /// The source could not be decoded; the message says why.
     Decode(String),
     Storage(CatalogError),
@@ -74,7 +74,7 @@ impl std::fmt::Display for ThumbnailError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotFound(id) => write!(f, "There is no photo {}.", id.0),
-            Self::NoLibrary => f.write_str("No library folder is set."),
+            Self::NoFolder => f.write_str("No folder is open."),
             Self::Decode(e) => write!(f, "Cannot decode the photo: {e}"),
             Self::Storage(e) => e.fmt(f),
         }
@@ -161,8 +161,8 @@ impl ThumbnailService {
         let root = self
             .settings
             .load_settings()?
-            .library_root
-            .ok_or(ThumbnailError::NoLibrary)?;
+            .open_folder
+            .ok_or(ThumbnailError::NoFolder)?;
         self.ensure(&root, &photo, size, view)
     }
 
@@ -285,7 +285,7 @@ impl ThumbnailService {
         let Ok(settings) = self.settings.load_settings() else {
             return 0;
         };
-        let (Some(root), view) = (settings.library_root, settings.pair_view) else {
+        let (Some(root), view) = (settings.open_folder, settings.pair_view) else {
             return 0;
         };
         let Ok(photos) = self.catalog.all_photos() else {

@@ -1,7 +1,7 @@
 //! Moving rejected photos out of the way (`docs/features/rejects.rst`).
 //!
 //! Rejected photos are moved, with all their files (RAW, image, sidecars),
-//! into the `_Rejected` folder of the library, keeping their paths inside
+//! into the `_Rejected` folder of the open folder, keeping their paths inside
 //! it: `2026/2026-10-12/IMG_1.CR3` becomes
 //! `_Rejected/2026/2026-10-12/IMG_1.CR3`. Files are only renamed, never
 //! copied or deleted, so nothing can be lost:
@@ -27,7 +27,7 @@ use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::fs::FileSystem;
 use crate::ports::settings::SettingsStore;
 
-/// Folder inside the library that rejected photos are moved to.
+/// Folder inside the open folder that rejected photos are moved to.
 pub const REJECTED_DIR: &str = "_Rejected";
 
 /// What `plan_reject_move` reports before moving.
@@ -78,7 +78,7 @@ pub struct UndoRejectMoveArgs {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectsError {
-    /// No library folder is set, or the batch is not the latest.
+    /// No folder is open, or the batch is not the latest.
     Invalid(String),
     Catalog(CatalogError),
 }
@@ -156,8 +156,8 @@ impl RejectsService {
     fn root(&self) -> Result<PathBuf, RejectsError> {
         self.settings
             .load_settings()?
-            .library_root
-            .ok_or_else(|| RejectsError::Invalid("Choose a library folder first.".into()))
+            .open_folder
+            .ok_or_else(|| RejectsError::Invalid("Open a folder first.".into()))
     }
 
     /// Rejected photos still outside `_Rejected`.

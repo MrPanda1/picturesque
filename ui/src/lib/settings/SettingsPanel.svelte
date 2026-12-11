@@ -8,24 +8,18 @@
     type SettingsUpdate,
   } from "../api";
   import Reanalyze from "../analysis/Reanalyze.svelte";
-  import PathInput from "../components/PathInput.svelte";
   import type { PairView } from "../api";
 
   interface Props {
     /** Called whenever settings are loaded or saved. */
     onchange?: (settings: Settings) => void;
-    /** Opens the setup wizard. */
-    onsetup?: () => void;
     /** Shows the culling tour again. */
     ontour?: () => void;
-    /** Whether a folder is culled in place (library settings do not apply). */
-    inFolder?: boolean;
   }
 
-  let { onchange, onsetup, ontour, inFolder = false }: Props = $props();
+  let { onchange, ontour }: Props = $props();
 
   let saved = $state<Settings | null>(null);
-  let libraryRoot = $state("");
   let pairView = $state<PairView>("image");
   let maxGap = $state(10);
   let maxDistance = $state(16);
@@ -65,8 +59,7 @@
   );
   const dirty = $derived(
     saved !== null &&
-      (libraryRoot.trim() !== (saved.library_root ?? "") ||
-        pairView !== saved.pair_view ||
+      (pairView !== saved.pair_view ||
         seriesChanged ||
         rankingChanged ||
         rescanMinutes !== saved.import.rescan_minutes ||
@@ -81,7 +74,6 @@
 
   function apply(settings: Settings) {
     saved = settings;
-    libraryRoot = settings.library_root ?? "";
     pairView = settings.pair_view;
     maxGap = settings.series.max_gap_seconds;
     maxDistance = settings.series.max_distance;
@@ -110,8 +102,6 @@
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
       if (pairView !== saved.pair_view) update.pair_view = pairView;
-      if (libraryRoot.trim() !== (saved.library_root ?? ""))
-        update.library_root = libraryRoot.trim();
       apply(await updateSettings(update));
       notice = "Saved.";
     } catch (e) {
@@ -131,33 +121,8 @@
           >Show the culling tour</button
         >
       {/if}
-      {#if onsetup}
-        <button class="small" onclick={onsetup} data-testid="open-setup"
-          >Run setup again</button
-        >
-      {/if}
     </span>
   </div>
-
-  {#if inFolder}
-    <p class="notice" data-testid="settings-in-folder">
-      You are culling <code>{saved?.open_folder}</code> in place. The library folder
-      applies when you go back to the library; every other setting applies everywhere.
-    </p>
-  {:else}
-    <div class="field">
-      <span class="label">Library folder (output)</span>
-      <PathInput
-        label="Library folder"
-        bind:value={libraryRoot}
-        testid="library-root"
-      />
-      <p class="hint muted">
-        Picturesque keeps its catalog here. Your photo files are only read:
-        never moved, renamed, edited or deleted.
-      </p>
-    </div>
-  {/if}
 
   <div class="field">
     <label class="inline">
@@ -361,11 +326,5 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
-  }
-
-  .notice {
-    padding: 0.7rem 0.9rem;
-    border-radius: var(--radius);
-    background: var(--surface-2);
   }
 </style>

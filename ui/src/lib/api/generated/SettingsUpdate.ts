@@ -8,4 +8,4 @@ import type { SeriesSettings } from "./SeriesSettings";
 /**
  * A change to some settings; absent fields are left as they are.
  */
-export type SettingsUpdate = { library_root?: string | null, series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, auto_pick?: AutoPickSettings, onboarding?: OnboardingSettings, pair_view?: "image" | "raw", };
+export type SettingsUpdate = { series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, auto_pick?: AutoPickSettings, onboarding?: OnboardingSettings, pair_view?: "image" | "raw", };

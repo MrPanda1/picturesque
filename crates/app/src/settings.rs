@@ -10,19 +10,16 @@ use picturesque_core::series::SeriesThresholds;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ports::catalog::{CatalogError, PhotoCatalog};
-use crate::ports::fs::FileSystem;
+use crate::ports::catalog::CatalogError;
 use crate::ports::settings::SettingsStore;
 
 /// User settings. Missing fields in stored settings take their defaults,
-/// so new settings can be added without a migration.
+/// and fields no longer known (settings of removed features) are ignored,
+/// so settings can change without a migration.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
 pub struct Settings {
-    /// Root folder of the Clean library; unset until the user chooses one.
-    #[ts(type = "string | null")]
-    pub library_root: Option<PathBuf>,
     /// When photos form a series.
     pub series: SeriesSettings,
     /// How the best photo of a series is chosen.
@@ -33,9 +30,8 @@ pub struct Settings {
     pub auto_pick: AutoPickSettings,
     /// First-run help already shown.
     pub onboarding: OnboardingSettings,
-    /// The folder being culled in place, reopened at startup; `None` while
-    /// working in the library (ADR-0013). In a folder session,
-    /// `library_root` is this folder.
+    /// The folder being reviewed in place, reopened at startup; `None`
+    /// while no folder is open (ADR-0013).
     #[ts(type = "string | null")]
     pub open_folder: Option<PathBuf>,
     /// Folders culled in place, most recently opened first.
@@ -170,8 +166,6 @@ impl SeriesSettings {
 #[serde(default, deny_unknown_fields)]
 #[ts(export)]
 pub struct SettingsUpdate {
-    #[ts(type = "string | null", optional)]
-    pub library_root: Option<PathBuf>,
     #[ts(optional)]
     pub series: Option<SeriesSettings>,
     #[ts(optional)]
@@ -214,8 +208,6 @@ impl From<CatalogError> for SettingsError {
 /// Reads and validates changes to [`Settings`].
 pub struct SettingsService {
     store: Arc<dyn SettingsStore>,
-    fs: Arc<dyn FileSystem>,
-    catalog: Arc<dyn PhotoCatalog>,
 }
 
 impl fmt::Debug for SettingsService {
@@ -225,12 +217,8 @@ impl fmt::Debug for SettingsService {
 }
 
 impl SettingsService {
-    pub fn new(
-        store: Arc<dyn SettingsStore>,
-        fs: Arc<dyn FileSystem>,
-        catalog: Arc<dyn PhotoCatalog>,
-    ) -> Self {
-        Self { store, fs, catalog }
+    pub fn new(store: Arc<dyn SettingsStore>) -> Self {
+        Self { store }
     }
 
     pub fn get(&self) -> Result<Settings, SettingsError> {
@@ -241,34 +229,6 @@ impl SettingsService {
     /// Nothing is saved if any field is invalid.
     pub fn update(&self, update: SettingsUpdate) -> Result<Settings, SettingsError> {
         let mut settings = self.store.load_settings()?;
-        if let Some(root) = update.library_root {
-            // Photo paths are relative to the library folder: pointing it
-            // elsewhere would break every photo already in the catalog.
-            if let Some(current) = &settings.library_root
-                && *current != root
-            {
-                let photos = self.catalog.photo_count()?;
-                if photos > 0 {
-                    return Err(SettingsError::Invalid(format!(
-                        "The library in `{}` already has {photos} photos; choosing a different library folder is not supported yet.",
-                        current.display()
-                    )));
-                }
-            }
-            if !crate::ports::fs::is_absolute(&root) {
-                return Err(SettingsError::Invalid(format!(
-                    "The library folder must be an absolute path, got `{}`.",
-                    root.display()
-                )));
-            }
-            self.fs.probe_writable_dir(&root).map_err(|reason| {
-                SettingsError::Invalid(format!(
-                    "Cannot use `{}` as the library folder: {reason}. Choose an existing folder you can write to.",
-                    root.display()
-                ))
-            })?;
-            settings.library_root = Some(root);
-        }
         if let Some(series) = update.series {
             if !(1..=3600).contains(&series.max_gap_seconds) {
                 return Err(SettingsError::Invalid(format!(
@@ -327,7 +287,6 @@ pub(crate) mod tests {
     use std::sync::Mutex;
 
     use super::*;
-    use crate::testing::{MemFs, MemoryCatalog};
 
     /// Settings kept in memory.
     #[derive(Default)]
@@ -344,171 +303,24 @@ pub(crate) mod tests {
         }
     }
 
-    fn abs(p: &str) -> PathBuf {
-        if cfg!(windows) {
-            PathBuf::from(format!("C:\\{p}"))
-        } else {
-            PathBuf::from(format!("/{p}"))
-        }
-    }
-
-    fn service(writable: &[&str]) -> (SettingsService, Arc<MemorySettings>) {
+    fn service() -> (SettingsService, Arc<MemorySettings>) {
         let store = Arc::new(MemorySettings::default());
-        let fs = writable
-            .iter()
-            .fold(MemFs::new(), |fs, p| fs.dir(abs(p).to_str().unwrap()));
-        (
-            SettingsService::new(
-                store.clone(),
-                Arc::new(fs),
-                Arc::new(MemoryCatalog::default()),
-            ),
-            store,
-        )
+        (SettingsService::new(store.clone()), store)
     }
 
     #[test]
     fn defaults_when_nothing_is_saved() {
-        let (service, _) = service(&[]);
+        let (service, _) = service();
 
         assert_eq!(service.get().unwrap(), Settings::default());
     }
 
     #[test]
-    fn saves_a_valid_library_root() {
-        let (service, store) = service(&["photos"]);
-
-        let settings = service
-            .update(SettingsUpdate {
-                library_root: Some(abs("photos")),
-                ..Default::default()
-            })
-            .unwrap();
-
-        assert_eq!(settings.library_root, Some(abs("photos")));
-        assert_eq!(store.load_settings().unwrap(), settings);
-    }
-
-    #[test]
-    fn rejects_a_relative_library_root() {
-        let (service, _) = service(&[]);
-
-        let err = service
-            .update(SettingsUpdate {
-                library_root: Some("photos".into()),
-                ..Default::default()
-            })
-            .unwrap_err();
-
-        assert!(
-            matches!(&err, SettingsError::Invalid(m) if m.contains("absolute")),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn rejects_an_unusable_library_root_with_the_reason() {
-        let (service, _) = service(&[]);
-
-        let err = service
-            .update(SettingsUpdate {
-                library_root: Some(abs("missing")),
-                ..Default::default()
-            })
-            .unwrap_err();
-
-        assert!(
-            matches!(&err, SettingsError::Invalid(m) if m.contains("does not exist")),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn rejects_a_read_only_library_root() {
-        let store = Arc::new(MemorySettings::default());
-        let fs = MemFs::new()
-            .dir(abs("ro").to_str().unwrap())
-            .read_only(abs("ro").to_str().unwrap());
-        let service = SettingsService::new(store, Arc::new(fs), Arc::new(MemoryCatalog::default()));
-
-        let err = service
-            .update(SettingsUpdate {
-                library_root: Some(abs("ro")),
-                ..Default::default()
-            })
-            .unwrap_err();
-
-        assert!(
-            matches!(&err, SettingsError::Invalid(m) if m.contains("not writable")),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn the_library_folder_cannot_change_once_it_has_photos() {
-        use picturesque_core::hash::ContentHash;
-        use picturesque_core::media::MediaFormat;
-        use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets};
-
-        let store = Arc::new(MemorySettings::default());
-        let fs = MemFs::new()
-            .dir(abs("a").to_str().unwrap())
-            .dir(abs("b").to_str().unwrap());
-        let catalog = Arc::new(MemoryCatalog::default());
-        let service = SettingsService::new(store, Arc::new(fs), catalog.clone());
-        service
-            .update(SettingsUpdate {
-                library_root: Some(abs("a")),
-                ..Default::default()
-            })
-            .unwrap();
-        // While empty, it can still change.
-        service
-            .update(SettingsUpdate {
-                library_root: Some(abs("b")),
-                ..Default::default()
-            })
-            .unwrap();
-        catalog
-            .insert_photo(&NewPhoto {
-                metadata: Default::default(),
-                assets: PhotoAssets::new(vec![Asset {
-                    format: MediaFormat::Jpeg,
-                    path: "x.jpg".into(),
-                    size: 1,
-                    hash: ContentHash::from_bytes([1; 32]),
-                }])
-                .unwrap(),
-            })
-            .unwrap();
-
-        let err = service
-            .update(SettingsUpdate {
-                library_root: Some(abs("a")),
-                ..Default::default()
-            })
-            .unwrap_err();
-        assert!(
-            matches!(&err, SettingsError::Invalid(m) if m.contains("1 photos")),
-            "{err}"
-        );
-        // Saving the same folder again is fine.
-        assert!(
-            service
-                .update(SettingsUpdate {
-                    library_root: Some(abs("b")),
-                    ..Default::default()
-                })
-                .is_ok()
-        );
-    }
-
-    #[test]
     fn invalid_update_saves_nothing() {
-        let (service, store) = service(&["photos"]);
+        let (service, store) = service();
 
         let result = service.update(SettingsUpdate {
-            library_root: Some(abs("photos")),
+            pair_view: Some(PairView::Raw),
             series: Some(SeriesSettings {
                 max_gap_seconds: 0,
                 max_distance: 0,
@@ -528,8 +340,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn stored_settings_with_removed_fields_still_load() {
+        let settings: Settings = serde_json::from_str(
+            r#"{"library_root": "/photos/Clean", "path_template": "{year}",
+                "delete_after_import": true, "open_folder": "/shoot",
+                "pair_view": "raw"}"#,
+        )
+        .unwrap();
+
+        assert_eq!(settings.open_folder, Some("/shoot".into()));
+        assert_eq!(settings.pair_view, PairView::Raw);
+    }
+
+    #[test]
     fn saves_valid_series_thresholds_and_rejects_others() {
-        let (service, store) = service(&[]);
+        let (service, store) = service();
         let series = SeriesSettings {
             max_gap_seconds: 90,
             max_distance: 12,
@@ -590,7 +415,7 @@ pub(crate) mod tests {
 
     #[test]
     fn rescan_interval_is_validated() {
-        let (service, _) = service(&[]);
+        let (service, _) = service();
         assert_eq!(service.get().unwrap().import.rescan_minutes, 5);
         for (minutes, ok) in [(0, true), (1440, true), (1441, false)] {
             let result = service.update(SettingsUpdate {
@@ -606,7 +431,7 @@ pub(crate) mod tests {
 
     #[test]
     fn remembers_that_the_culling_tour_was_seen() {
-        let (service, _) = service(&[]);
+        let (service, _) = service();
         assert!(!service.get().unwrap().onboarding.tour_done);
 
         let saved = service

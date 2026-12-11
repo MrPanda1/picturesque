@@ -61,7 +61,7 @@ fn world(photos: usize) -> (TestWorld, Vec<PhotoId>) {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/lib".into()),
+            open_folder: Some("/lib".into()),
             ..Default::default()
         })
         .unwrap();

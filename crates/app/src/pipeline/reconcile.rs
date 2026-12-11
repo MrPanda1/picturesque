@@ -8,8 +8,9 @@ use super::{ImportPipeline, LogLevel, file_name};
 
 impl ImportPipeline {
     /// Removes photos whose primary file is no longer in `root`, and forgets
-    /// their import job so the file is catalogued again if it comes back
-    /// unchanged. Returns how many photos were removed.
+    /// their import jobs (including duplicates of them) so those files are
+    /// catalogued again if they come back or are still there. Returns how
+    /// many photos were removed.
     ///
     /// Photos under a folder the scan could not read are kept: they may
     /// still be there.
@@ -23,6 +24,8 @@ impl ImportPipeline {
             if unreadable.iter().any(|dir| path.starts_with(dir)) || self.deps.fs.exists(&path) {
                 continue;
             }
+            // Before the photo goes: the catalog unlinks its jobs then.
+            let _ = self.deps.store.forget_photo_jobs(photo.id);
             if let Err(e) = self.deps.catalog.remove_photo(photo.id) {
                 self.log(
                     LogLevel::Error,
@@ -32,7 +35,6 @@ impl ImportPipeline {
                 );
                 continue;
             }
-            let _ = self.deps.store.forget_job(&path);
             removed += 1;
             self.log(
                 LogLevel::Info,

@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("shows keyboard shortcuts and opens the guides", async ({ page }) => {
   await page.goto("/");
-  // A first launch shows the setup wizard: close it.
-  const wizard = page.getByTestId("setup-wizard");
-  if (await wizard.isVisible()) await page.keyboard.press("Escape");
+  await expect(page.getByTestId("open-help")).toBeVisible();
 
   await page.keyboard.press("?");
   const help = page.getByTestId("help-dialog");

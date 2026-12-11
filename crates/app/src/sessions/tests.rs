@@ -49,18 +49,10 @@ const NOW: i64 = 1_800_000_000;
 
 fn factory() -> Arc<Factory> {
     let fs = MemFs::new()
-        .dir("/lib")
         .file("/shoot/IMG_1.JPG", b"one")
         .file("/shoot/IMG_2.JPG", b"two")
         .file("/other/IMG_3.JPG", b"three");
     let world = TestWorld::new(fs, FakeMetadata::default());
-    world
-        .settings
-        .save_settings(&Settings {
-            library_root: Some("/lib".into()),
-            ..Default::default()
-        })
-        .unwrap();
     Arc::new(Factory {
         world,
         catalogs: Mutex::default(),
@@ -93,8 +85,37 @@ fn photos(f: &Factory, host: &Host) -> u64 {
     f.catalogs.lock().unwrap()[&folder].0.photo_count().unwrap()
 }
 
+/// Paths of the current session's import sources.
+fn sources(host: &Host) -> Vec<String> {
+    let sources = host
+        .call("list_import_sources", serde_json::Value::Null)
+        .unwrap();
+    sources
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["path"].as_str().unwrap().to_owned())
+        .collect()
+}
+
 #[test]
-fn starts_in_the_library_and_opens_a_folder_in_place() {
+fn with_no_folder_open_nothing_is_imported_or_written() {
+    let f = factory();
+    let files = f.world.fs.files_under(Path::new("/"));
+
+    let host = host(&f);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+
+    let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
+    assert_eq!(settings["open_folder"], serde_json::Value::Null);
+    assert!(sources(&host).is_empty());
+    assert_eq!(photos(&f, &host), 0);
+    assert_eq!(f.world.fs.files_under(Path::new("/")), files);
+    host.shutdown();
+}
+
+#[test]
+fn opening_a_folder_reviews_it_in_place_as_the_only_source() {
     let f = factory();
     let host = host(&f);
 
@@ -103,22 +124,31 @@ fn starts_in_the_library_and_opens_a_folder_in_place() {
         .unwrap();
 
     assert_eq!(settings["open_folder"], "/shoot");
-    assert_eq!(settings["library_root"], "/shoot");
     assert_eq!(
         settings["recent_folders"],
         json!([{ "path": "/shoot", "opened_at": NOW }])
     );
-    // The library folder itself is unchanged.
     let home = f.world.settings.load_settings().unwrap();
-    assert_eq!(home.library_root, Some("/lib".into()));
     assert_eq!(home.open_folder, Some("/shoot".into()));
-    // The folder is its only import folder, culled in place.
-    let sources = host
-        .call("list_import_sources", serde_json::Value::Null)
-        .unwrap();
-    assert_eq!(sources[0]["path"], "/shoot");
+    assert_eq!(sources(&host), ["/shoot"]);
     wait_for_photos(&f, &host, 2);
     assert!(f.world.fs.exists(Path::new("/shoot/IMG_1.JPG")));
+}
+
+#[test]
+fn switching_folders_replaces_the_source() {
+    let f = factory();
+    let host = host(&f);
+    host.call("open_folder", json!({ "path": "/shoot" }))
+        .unwrap();
+
+    host.call("open_folder", json!({ "path": "/other" }))
+        .unwrap();
+    assert_eq!(sources(&host), ["/other"]);
+
+    host.call("open_folder", json!({ "path": "/shoot" }))
+        .unwrap();
+    assert_eq!(sources(&host), ["/shoot"]);
 }
 
 #[test]
@@ -132,11 +162,6 @@ fn photos_stay_with_their_folder() {
     host.call("open_folder", json!({ "path": "/other" }))
         .unwrap();
     wait_for_photos(&f, &host, 1);
-
-    let settings = host.call("open_library", serde_json::Value::Null).unwrap();
-    assert_eq!(settings["open_folder"], serde_json::Value::Null);
-    assert_eq!(settings["library_root"], "/lib");
-    assert_eq!(photos(&f, &host), 0);
 
     host.call("open_folder", json!({ "path": "/shoot" }))
         .unwrap();
@@ -156,11 +181,12 @@ fn settings_changed_in_a_folder_apply_everywhere() {
 
     host.call("update_settings", json!({ "pair_view": "raw" }))
         .unwrap();
-    host.call("open_library", serde_json::Value::Null).unwrap();
+    host.call("open_folder", json!({ "path": "/other" }))
+        .unwrap();
 
     let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
     assert_eq!(settings["pair_view"], "raw");
-    assert_eq!(settings["library_root"], "/lib");
+    assert_eq!(settings["open_folder"], "/other");
 }
 
 #[test]
@@ -177,7 +203,7 @@ fn reopens_the_last_folder_at_start() {
 }
 
 #[test]
-fn starts_in_the_library_when_the_last_folder_is_gone() {
+fn starts_with_no_folder_open_when_the_last_folder_is_gone() {
     let f = factory();
     host(&f)
         .call("open_folder", json!({ "path": "/shoot" }))
@@ -188,18 +214,16 @@ fn starts_in_the_library_when_the_last_folder_is_gone() {
 
     let settings = again.call("get_settings", serde_json::Value::Null).unwrap();
     assert_eq!(settings["open_folder"], serde_json::Value::Null);
-    assert_eq!(settings["library_root"], "/lib");
 }
 
 #[test]
-fn refuses_folders_that_cannot_be_culled_in_place() {
+fn refuses_folders_that_cannot_be_reviewed_in_place() {
     let f = factory();
     let host = host(&f);
 
     for (path, code) in [
         ("relative/path", ApiErrorCode::InvalidArguments),
         ("/missing", ApiErrorCode::InvalidArguments),
-        ("/lib", ApiErrorCode::InvalidArguments),
         ("/", ApiErrorCode::InvalidArguments),
     ] {
         let err = host
@@ -207,7 +231,7 @@ fn refuses_folders_that_cannot_be_culled_in_place() {
             .unwrap_err();
         assert_eq!(err.code, code, "{path}");
     }
-    // Still in the library.
+    // Still no folder open.
     let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
     assert_eq!(settings["open_folder"], serde_json::Value::Null);
 }
@@ -221,14 +245,14 @@ fn a_replaced_session_sends_no_more_events() {
         .unwrap();
     let before = f.world.events.0.lock().unwrap().len();
 
-    // Reports the library's series, unless silenced.
+    // Reports the idle session's series, unless silenced.
     old.recompute_series().unwrap();
 
     let events = f.world.events.0.lock().unwrap();
-    let from_library = events[before..]
+    let from_old = events[before..]
         .iter()
         .any(|e| matches!(e, AppEvent::SeriesChanged(_)));
-    assert!(!from_library, "{:?}", &events[before..]);
+    assert!(!from_old, "{:?}", &events[before..]);
 }
 
 #[test]
@@ -238,7 +262,6 @@ fn forgets_and_prunes_folders_not_opened_for_a_while() {
     f.world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/lib".into()),
             recent_folders: vec![
                 RecentFolder {
                     path: "/shoot".into(),

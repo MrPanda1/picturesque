@@ -11,8 +11,8 @@ describe("folderName", () => {
 });
 
 describe("sessionLabel", () => {
-  it("names the open folder, or the library", () => {
+  it("names the open folder, if any", () => {
     expect(sessionLabel({ open_folder: "/cards/DCIM" })).toBe("DCIM");
-    expect(sessionLabel({ open_folder: null })).toBe("Library");
+    expect(sessionLabel({ open_folder: null })).toBe("No folder");
   });
 });

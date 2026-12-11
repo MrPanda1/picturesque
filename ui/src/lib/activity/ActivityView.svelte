@@ -8,23 +8,11 @@
     pipeline: Pipeline;
     /** Whether the view is on screen; it reloads only then. */
     visible: boolean;
-    /** Whether a library folder is set; importing waits for one. */
-    hasLibrary: boolean;
-    /** Whether a folder is culled in place: it is the only folder. */
+    /** Whether a folder is open: it is the only source. */
     inFolder?: boolean;
-    onsettings?: () => void;
-    /** Opens the setup wizard. */
-    onsetup?: () => void;
   }
 
-  let {
-    pipeline,
-    visible,
-    hasLibrary,
-    inFolder = false,
-    onsettings,
-    onsetup,
-  }: Props = $props();
+  let { pipeline, visible, inFolder = false }: Props = $props();
   /** How often the view reloads while visible. */
   const REFRESH_MS = 1500;
 
@@ -74,9 +62,9 @@
       case "copying":
         return "Reading metadata";
       case "imported":
-        return "In the library";
+        return "Catalogued";
       case "duplicate":
-        return job.error ?? "Already in the library";
+        return job.error ?? "Already catalogued";
       case "failed":
         return job.error ?? "Failed";
     }
@@ -86,7 +74,7 @@
 <div class="activity">
   <section class="card sources" aria-labelledby="sources-title">
     <div class="heading">
-      <h2 id="sources-title">{inFolder ? "Folder" : "Import folders"}</h2>
+      <h2 id="sources-title">Folder</h2>
       {#if pipeline.sources.length > 0}
         <button
           class="small"
@@ -98,33 +86,18 @@
     </div>
     {#if inFolder}
       <p class="muted hint" data-testid="in-place-hint">
-        Photos in this folder and its subfolders are culled where they are:
+        Photos in this folder and its subfolders are reviewed where they are:
         nothing is copied or written next to them; decisions stay in the app.
-        New photos show up when the folder is watched. To cull another folder,
+        New photos show up when the folder is watched. To review another folder,
         use the folder menu at the top left.
       </p>
     {:else}
-      <p class="muted hint">
-        Photos in these folders and their subfolders are copied into the
-        library. Watched folders are imported automatically when new photos
-        arrive. The folders themselves are never changed.
+      <p class="muted hint" data-testid="no-folder-hint">
+        No folder is open. Open one from the folder menu at the top left.
       </p>
     {/if}
 
-    {#if !hasLibrary}
-      <div class="notice" data-testid="needs-library">
-        <p>
-          Choose an output folder first: importing waits until it is set. Your
-          photo files are never changed.
-        </p>
-        <button class="primary" onclick={() => onsetup?.()}
-          >Set up Picturesque</button
-        >
-        <button class="link" onclick={() => onsettings?.()}
-          >or choose it in Settings</button
-        >
-      </div>
-    {:else if status?.paused}
+    {#if status?.paused}
       <p class="notice" data-testid="paused">
         Importing paused: {status.paused}
       </p>
@@ -161,13 +134,6 @@
               onclick={() => pipeline.scan(source.id)}
               aria-label={`Check ${source.path} now`}>Check</button
             >
-            {#if !inFolder}<button
-                class="remove"
-                onclick={() => pipeline.removeSource(source.id)}
-                aria-label={`Remove ${source.path}`}
-                title="Stop importing from this folder (imported photos stay)"
-                ><Icon name="x-mark" /></button
-              >{/if}
           </li>
         {/each}
       </ul>
@@ -417,31 +383,11 @@
     font-size: 0.85rem;
   }
 
-  button.link {
-    border: none;
-    background: none;
-    padding: 0;
-    color: var(--accent);
-    text-decoration: underline;
-  }
-
   .notice {
     padding: 0.5rem 0.7rem;
     border-radius: 8px;
     background: color-mix(in srgb, var(--warn) 15%, transparent);
     font-size: 0.9rem;
-  }
-
-  div.notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.8rem;
-  }
-
-  div.notice p {
-    flex-basis: 100%;
-    margin: 0;
   }
 
   .source-list {
@@ -477,13 +423,6 @@
     gap: 0.3rem;
     font-size: 0.85rem;
     white-space: nowrap;
-  }
-
-  .remove {
-    border: none;
-    background: none;
-    padding: 0.1rem 0.4rem;
-    color: var(--muted);
   }
 
   .current {

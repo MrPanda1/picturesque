@@ -3,7 +3,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +17,6 @@ vi.mock("./lib/api", async (importOriginal) => {
     appInfo: () => appInfo(),
     getSettings: () =>
       Promise.resolve({
-        library_root: null,
         series: { max_gap_seconds: 10, max_distance: 16 },
         ranking: { sharpness: 0.6, exposure: 0.3, noise: 0.1 },
         import: { rescan_minutes: 5 },
@@ -85,29 +83,21 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
-  it("points an empty library without a folder to setup", async () => {
+  it("asks for a folder when none is open", async () => {
     appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
 
     render(App);
 
-    // Close the first-launch wizard: the library says what to do next.
-    await screen.findByTestId("setup-wizard");
-    await fireEvent.keyDown(window, { key: "Escape" });
     const empty = await screen.findByTestId("library-empty");
-    expect(empty).toHaveTextContent("Choose an output folder first");
+    expect(empty).toHaveTextContent("No folder open");
+    // Without a folder dialog (a browser), the folder menu asks for a path.
     await fireEvent.click(
-      within(empty).getByRole("button", { name: "Set up Picturesque" }),
+      within(empty).getByRole("button", { name: "Open folder…" }),
     );
-    expect(await screen.findByTestId("setup-wizard")).toBeInTheDocument();
+    expect(await screen.findByTestId("open-folder-path")).toBeInTheDocument();
 
-    // Activity says the same, and goes to the same place.
-    await fireEvent.keyDown(window, { key: "Escape" });
     await fireEvent.click(screen.getByRole("button", { name: "Activity" }));
-    const notice = await screen.findByTestId("needs-library");
-    await fireEvent.click(
-      within(notice).getByRole("button", { name: "Set up Picturesque" }),
-    );
-    expect(await screen.findByTestId("setup-wizard")).toBeInTheDocument();
+    expect(await screen.findByTestId("no-folder-hint")).toBeInTheDocument();
   });
 
   it("shows import progress in the header and opens the activity", async () => {
@@ -132,7 +122,7 @@ describe("App", () => {
     expect(details).toHaveTextContent("copying IMG_0003.CR3");
     screen.getByRole("button", { name: "Open Activity" }).click();
     expect(
-      await screen.findByRole("heading", { name: "Import folders" }),
+      await screen.findByRole("heading", { name: "Folder" }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Activity" })).toHaveAttribute(
       "aria-current",
@@ -140,33 +130,11 @@ describe("App", () => {
     );
   });
 
-  it("opens the setup wizard on first launch", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
-
-    render(App);
-
-    // No library folder is set yet.
-    const wizard = await screen.findByTestId("setup-wizard");
-    expect(wizard).toHaveTextContent("Welcome to Picturesque");
-    screen.getByRole("button", { name: "Close" }).click();
-    await waitFor(() =>
-      expect(screen.queryByTestId("setup-wizard")).toBeNull(),
-    );
-
-    // Settings opens it again.
-    screen.getByRole("button", { name: "Settings" }).click();
-    (await screen.findByTestId("open-setup")).click();
-    expect(await screen.findByTestId("setup-wizard")).toBeInTheDocument();
-  });
-
   it("opens Help with ? or the header button", async () => {
     appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
 
     render(App);
 
-    // Close the first-launch wizard first.
-    await screen.findByTestId("setup-wizard");
-    await fireEvent.keyDown(window, { key: "Escape" });
     const button = await screen.findByTestId("open-help");
     await fireEvent.keyDown(window, { key: "?" });
     expect(await screen.findByTestId("help-dialog")).toBeInTheDocument();

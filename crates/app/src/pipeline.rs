@@ -1,18 +1,17 @@
 //! The continuous import pipeline (ADR-0012, `docs/features/import.rst`).
 //!
-//! Folders are added once as *sources*. Scanning a source records every
-//! photo it holds as a *job*; a worker takes the jobs one at a time:
+//! The open folder (ADR-0013) is the one *source*. Scanning it records
+//! every photo it holds as a *job*; a worker takes the jobs one at a time:
 //!
 //! 1. **read**: metadata and an existing sidecar decision;
 //! 2. **duplicate check**: a photo whose RAW or image is already in the
 //!    catalog is skipped;
-//! 3. **catalogued**: the photo is catalogued where it is, in the folder
-//!    culled in place (ADR-0013); thumbnails, analysis and series follow
-//!    in the background.
+//! 3. **catalogued**: the photo is catalogued where it is, in the open
+//!    folder; thumbnails, analysis and series follow in the background.
 //!
 //! Jobs live in the catalog, so after a restart the queue continues where
-//! it stopped. Unchanged photos are not imported again when a source is
-//! rescanned. Every step is written to the pipeline log.
+//! it stopped. Unchanged photos are not imported again when the folder is
+//! rescanned. With no folder open, nothing is scanned or imported. Every step is written to the pipeline log.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -97,7 +96,7 @@ pub struct PipelineStatus {
     pub active: Option<ActiveJob>,
     /// Whether a source is being scanned.
     pub scanning: bool,
-    /// Why importing is paused (for example no library folder).
+    /// Why importing is paused (for example the folder is unavailable).
     pub paused: Option<String>,
 }
 
@@ -150,27 +149,6 @@ pub struct JobView {
     pub thumbnail: Option<bool>,
     /// For imported photos: analyses done and to do.
     pub analysis: Option<[usize; 2]>,
-}
-
-/// Arguments of `add_import_source`.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct AddSourceArgs {
-    #[ts(type = "string")]
-    pub path: PathBuf,
-    /// Default true.
-    #[ts(optional)]
-    pub watch: Option<bool>,
-}
-
-/// Arguments of commands acting on one source.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct SourceArgs {
-    #[ts(type = "number")]
-    pub id: i64,
 }
 
 /// Arguments of `set_import_source_watch`.
@@ -354,10 +332,9 @@ impl ImportPipeline {
 
     // ---- sources ----
 
-    /// The folder being culled in place, if any (ADR-0013): photos are
-    /// catalogued where they are. Outside a folder session nothing is
-    /// imported.
-    fn in_place(&self) -> Option<PathBuf> {
+    /// The open folder, if any (ADR-0013): photos are catalogued where
+    /// they are. With none open nothing is imported.
+    fn open_folder(&self) -> Option<PathBuf> {
         self.deps
             .settings
             .load_settings()
@@ -369,45 +346,19 @@ impl ImportPipeline {
         Ok(self.deps.store.sources()?)
     }
 
-    /// Adds a folder to import from and scans it.
-    pub fn add_source(&self, path: &Path, watch: bool) -> Result<ImportSource, PipelineError> {
-        if !crate::ports::fs::is_absolute(path) {
-            return Err(PipelineError::Invalid(format!(
-                "The folder must be an absolute path, got `{}`.",
-                path.display()
-            )));
+    /// Makes the open folder the only source (watched when first added),
+    /// and removes every source when no folder is open. Sources left by
+    /// older versions (library import folders) go too.
+    pub fn register_open_folder(&self) -> Result<(), PipelineError> {
+        let folder = self.open_folder();
+        for source in self.deps.store.sources()? {
+            if folder.as_ref() != Some(&source.path) {
+                self.deps.store.remove_source(source.id)?;
+            }
         }
-        self.deps.fs.list_dir(path).map_err(|reason| {
-            PipelineError::Invalid(format!("Cannot read `{}`: {reason}.", path.display()))
-        })?;
-        if self.in_place().as_deref() != Some(path) {
-            return Err(PipelineError::Invalid(
-                "Only the open folder is culled; open another folder instead.".into(),
-            ));
+        if let Some(folder) = folder {
+            self.deps.store.add_source(&folder, true)?;
         }
-        let source = self.deps.store.add_source(path, watch)?;
-        self.sync_watches();
-        self.log(
-            LogLevel::Info,
-            None,
-            None,
-            &format!("Added import folder {}", path.display()),
-        );
-        self.request_scan(Some(source.id));
-        Ok(source)
-    }
-
-    pub fn remove_source(&self, id: i64) -> Result<(), PipelineError> {
-        let source = self.source(id)?;
-        self.deps.store.remove_source(id)?;
-        self.sync_watches();
-        self.log(
-            LogLevel::Info,
-            None,
-            None,
-            &format!("Removed import folder {}", source.path.display()),
-        );
-        self.emit_progress(true);
         Ok(())
     }
 
@@ -557,13 +508,21 @@ impl ImportPipeline {
         self.signal.notify_all();
     }
 
-    /// Resumes unfinished jobs, scans watched sources, and starts the
-    /// scanner and worker threads (once).
+    /// Registers the open folder, resumes unfinished jobs, scans it if
+    /// watched, and starts the scanner and worker threads (once).
     pub fn start(self: &Arc<Self>) {
         if self.started.swap(true, Ordering::AcqRel) {
             return;
         }
         let _ = self.me.set(Arc::downgrade(self));
+        if let Err(e) = self.register_open_folder() {
+            self.log(
+                LogLevel::Error,
+                None,
+                None,
+                &format!("Cannot register the open folder: {e}"),
+            );
+        }
         self.resume();
         self.sync_watches();
         self.scan_watched();
@@ -706,7 +665,7 @@ impl ImportPipeline {
 
     /// Scans the requested sources (`None` = all) on the calling thread.
     pub fn scan_now(&self, requests: &HashSet<Option<i64>>) {
-        if self.in_place().is_none() {
+        if self.open_folder().is_none() {
             return;
         }
         let sources: Vec<ImportSource> = self
@@ -742,7 +701,7 @@ impl ImportPipeline {
             let _ = self.deps.store.record_scan(source.id, Some(&message));
             return;
         }
-        let report = scan_sources(fs, std::slice::from_ref(&source.path), &[]);
+        let report = scan_sources(fs, std::slice::from_ref(&source.path));
         let unreadable: Vec<PathBuf> = report.unreadable.iter().map(|(p, _)| p.clone()).collect();
         self.drop_missing(&source.path, &unreadable);
         for (path, reason) in &report.unreadable {
@@ -861,7 +820,7 @@ impl ImportPipeline {
                 return false;
             }
         };
-        let root = match self.usable_library() {
+        let root = match self.usable_folder() {
             Ok(root) => root,
             Err(reason) => {
                 self.pause(&reason, None);
@@ -901,8 +860,8 @@ impl ImportPipeline {
     }
 
     /// The open folder, if it can be read; nothing is written there.
-    fn usable_library(&self) -> Result<PathBuf, String> {
-        let root = self.in_place().ok_or("open a folder to review")?;
+    fn usable_folder(&self) -> Result<PathBuf, String> {
+        let root = self.open_folder().ok_or("open a folder to review")?;
         self.deps.fs.list_dir(&root).map_err(|reason| {
             format!("the folder {} is not available ({reason})", root.display())
         })?;
@@ -999,7 +958,7 @@ impl ImportPipeline {
                     match self.deps.catalog.photo_with_media_hash(&hash) {
                         Ok(Some(existing)) => {
                             let message =
-                                format!("{} is already in the library", file_name(&file.source));
+                                format!("{} is already catalogued", file_name(&file.source));
                             self.set_stage(
                                 job,
                                 JobStage::Duplicate,

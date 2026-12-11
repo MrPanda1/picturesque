@@ -267,7 +267,7 @@ mod settings {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("catalog.sqlite");
         let settings = Settings {
-            library_root: Some(PathBuf::from("/photos/Clean")),
+            open_folder: Some(PathBuf::from("/photos/Review")),
             pair_view: picturesque_core::photo::PairView::Raw,
             ..Settings::default()
         };

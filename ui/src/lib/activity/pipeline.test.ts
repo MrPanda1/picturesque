@@ -41,9 +41,6 @@ function api() {
   return {
     pipelineStatus: vi.fn<PipelineApi["pipelineStatus"]>(async () => idle),
     listImportSources: vi.fn<PipelineApi["listImportSources"]>(async () => []),
-    removeImportSource: vi.fn<PipelineApi["removeImportSource"]>(
-      async () => [],
-    ),
     setImportSourceWatch: vi.fn<PipelineApi["setImportSourceWatch"]>(),
     scanImportSources: vi.fn<PipelineApi["scanImportSources"]>(
       async () => idle,

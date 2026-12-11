@@ -53,7 +53,7 @@ fn moves_rejects_and_back_without_losing_files() {
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
     catalog
         .save_settings(&Settings {
-            library_root: Some(lib.clone()),
+            open_folder: Some(lib.clone()),
             ..Default::default()
         })
         .unwrap();

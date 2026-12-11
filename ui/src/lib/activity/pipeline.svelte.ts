@@ -13,7 +13,6 @@ import {
 export interface PipelineApi {
   pipelineStatus(): Promise<PipelineStatus>;
   listImportSources(): Promise<ImportSource[]>;
-  removeImportSource(id: number): Promise<ImportSource[]>;
   setImportSourceWatch(id: number, watch: boolean): Promise<ImportSource>;
   scanImportSources(id?: number): Promise<PipelineStatus>;
   pipelineJobs(args: {
@@ -229,10 +228,6 @@ export class Pipeline {
     } finally {
       await this.refresh();
     }
-  }
-
-  removeSource(id: number): Promise<boolean> {
-    return this.act(() => this.api.removeImportSource(id));
   }
 
   setWatch(id: number, watch: boolean): Promise<boolean> {

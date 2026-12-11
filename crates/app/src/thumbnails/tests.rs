@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{CaptureMetadata, Orientation};
 use picturesque_core::photo::{Asset, NewPhoto, PairView, PhotoAssets, PhotoId};
-use serde_json::json;
 
 use super::{ImageSize, ThumbnailError, ThumbnailService};
 use crate::api::Api;
@@ -32,7 +31,7 @@ fn world(decoder: FakeDecoder) -> TestWorld {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/lib".into()),
+            open_folder: Some("/lib".into()),
             ..Default::default()
         })
         .unwrap();
@@ -296,7 +295,7 @@ fn reports_missing_photos_and_library() {
     world.settings.save_settings(&Settings::default()).unwrap();
     assert_eq!(
         service(&world).image(id, ImageSize::Grid, PairView::Image),
-        Err(ThumbnailError::NoLibrary)
+        Err(ThumbnailError::NoFolder)
     );
 }
 
@@ -335,14 +334,11 @@ fn an_imported_photo_starts_a_prefill() {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/src".into()),
             open_folder: Some("/src".into()),
             ..Default::default()
         })
         .unwrap();
     let api = Api::new(world.context()).unwrap();
-    api.call("add_import_source", json!({ "path": "/src" }))
-        .unwrap();
     assert_eq!(api.run_imports(), 1);
 
     let deadline = Instant::now() + Duration::from_secs(5);

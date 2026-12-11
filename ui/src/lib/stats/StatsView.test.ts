@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GearStats, KeeperCounts, LibraryStats } from "../api";
 import StatsView from "./StatsView.svelte";
@@ -110,19 +104,11 @@ describe("StatsView", () => {
       cameras: [],
       lenses: [],
     });
-    const onimport = vi.fn();
-    const view = render(StatsView, {
-      props: { load, visible: false, onimport },
-    });
+    const view = render(StatsView, { props: { load, visible: false } });
     expect(load).not.toHaveBeenCalled();
-    await view.rerender({ load, visible: true, onimport });
+    await view.rerender({ load, visible: true });
     expect(await screen.findByTestId("stats-empty")).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(1);
-    // It says where photos come from, and goes there.
-    await fireEvent.click(
-      screen.getByRole("button", { name: "Import photos" }),
-    );
-    expect(onimport).toHaveBeenCalledOnce();
   });
 
   it("shows an error instead of loading forever when drawing fails", async () => {

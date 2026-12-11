@@ -19,11 +19,9 @@
 
   interface Props {
     /** Opens the import activity. */
-    onimport?: () => void;
-    /** Opens the setup wizard. */
-    onsetup?: () => void;
-    /** Whether an output (library) folder is set; importing waits for one. */
-    hasLibrary?: boolean;
+    onactivity?: () => void;
+    /** Asks for a folder to open. */
+    onopenfolder?: () => void;
     /** Whether to show the culling tour (once photos are on screen). */
     tour?: boolean;
     /** Called when the tour is finished or skipped. */
@@ -34,24 +32,21 @@
     selection?: Selection;
     /** Background analysis progress, shared with the header. */
     analysis?: AnalysisProgress;
-    /** Whether a folder is culled in place. */
-    inFolder?: boolean;
-    /** The library (or open) folder photo paths are relative to. */
-    libraryRoot?: string | null;
+    /** The open folder photo paths are relative to; `null` when none is
+     * open, `undefined` until the settings are loaded. */
+    openFolder?: string | null;
   }
 
   let {
-    onimport,
-    onsetup,
-    hasLibrary = true,
+    onactivity,
+    onopenfolder,
     tour = false,
     ontourend,
     importing = false,
     store = new LibraryStore(api),
     selection = new Selection(),
     analysis = new AnalysisProgress(api),
-    inFolder = false,
-    libraryRoot = null,
+    openFolder,
   }: Props = $props();
 
   const filters = new Filters();
@@ -396,31 +391,24 @@
       {#if importing}
         <h2>Importing…</h2>
         <p class="muted">Photos appear here as soon as they are imported.</p>
-        <button onclick={() => onimport?.()}>Show activity</button>
-      {:else if !hasLibrary}
-        <h2>Choose an output folder first</h2>
+        <button onclick={() => onactivity?.()}>Show activity</button>
+      {:else if openFolder === null}
+        <h2>No folder open</h2>
         <p class="muted">
-          Picturesque keeps its catalog in a library folder and never changes
-          your photo files. Choose that folder to get started.
+          Open the folder your photos arrive in. They are reviewed where they
+          are; new ones show up as they arrive.
         </p>
-        <button class="primary" onclick={() => onsetup?.()}
-          >Set up Picturesque</button
+        <button
+          class="primary"
+          onclick={() => onopenfolder?.()}
+          data-testid="empty-open-folder">Open folder…</button
         >
-      {:else if inFolder}
+      {:else}
         <h2>No photos in this folder</h2>
         <p class="muted">
           Photos in this folder and its subfolders appear here; new ones too, as
           they arrive. Open another folder from the folder menu at the top left.
         </p>
-      {:else}
-        <h2>No photos yet</h2>
-        <p class="muted">
-          Add a folder to import from. New photos in it are imported
-          automatically.
-        </p>
-        <button class="primary" onclick={() => onimport?.()}
-          >Add import folder</button
-        >
       {/if}
     </div>
   {:else if store.facets}
@@ -580,7 +568,7 @@
     {#if loupe !== null}
       <Loupe
         {store}
-        libraryFolder={libraryRoot}
+        folder={openFolder ?? null}
         index={loupe}
         onnavigate={(i) => {
           loupe = i;

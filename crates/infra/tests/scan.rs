@@ -21,9 +21,8 @@ fn scans_a_real_tree() {
     write(&root.join("phone/IMG_2.HEIC"), 7);
     write(&root.join("phone/clip.MOV"), 1);
     write(&root.join(".cache/thumb.jpg"), 1);
-    write(&root.join("Clean/2026/already.jpg"), 1);
 
-    let report = scan_sources(&StdFileSystem, &[root.to_path_buf()], &[root.join("Clean")]);
+    let report = scan_sources(&StdFileSystem, &[root.to_path_buf()]);
 
     assert_eq!(report.photos.len(), 2, "{report:#?}");
     let pair = &report.photos[0];
@@ -46,7 +45,7 @@ fn scans_a_real_tree() {
 fn missing_root_is_reported_not_fatal() {
     let dir = tempfile::tempdir().unwrap();
 
-    let report = scan_sources(&StdFileSystem, &[dir.path().join("nope")], &[]);
+    let report = scan_sources(&StdFileSystem, &[dir.path().join("nope")]);
 
     assert_eq!(report.unreadable.len(), 1);
     assert_eq!(report.unreadable[0].1, "it does not exist");
@@ -62,7 +61,7 @@ fn follows_symlinked_files_but_not_symlinked_folders() {
     std::os::unix::fs::symlink(dir.path().join("elsewhere/b.jpg"), root.join("b.jpg")).unwrap();
     std::os::unix::fs::symlink(&root, root.join("loop")).unwrap();
 
-    let report = scan_sources(&StdFileSystem, std::slice::from_ref(&root), &[]);
+    let report = scan_sources(&StdFileSystem, std::slice::from_ref(&root));
 
     let sizes: Vec<u64> = report
         .photos

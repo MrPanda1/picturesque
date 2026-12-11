@@ -1214,9 +1214,12 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
         Ok(n)
     }
 
-    fn forget_job(&self, key: &Path) -> Result<(), CatalogError> {
-        let key = key.display().to_string();
-        self.state.lock().unwrap().jobs.retain(|(k, _)| *k != key);
+    fn forget_photo_jobs(&self, photo: PhotoId) -> Result<(), CatalogError> {
+        self.state
+            .lock()
+            .unwrap()
+            .jobs
+            .retain(|(_, j)| j.photo_id != Some(photo));
         Ok(())
     }
 

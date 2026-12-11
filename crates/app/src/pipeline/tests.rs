@@ -56,7 +56,6 @@ fn open_world(fs: MemFs, metadata: FakeMetadata, folder: &str) -> TestWorld {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some(folder.into()),
             open_folder: Some(folder.into()),
             ..Default::default()
         })
@@ -65,29 +64,48 @@ fn open_world(fs: MemFs, metadata: FakeMetadata, folder: &str) -> TestWorld {
 }
 
 #[test]
-fn nothing_is_imported_outside_a_folder_session() {
+fn nothing_is_imported_with_no_folder_open() {
     let world = TestWorld::new(
         MemFs::new().file("/card/a.jpg", b"a"),
         FakeMetadata::default(),
     );
+    // An import folder left by the library of an older version.
+    world.pipeline.add_source(Path::new("/card"), true).unwrap();
     let p = world.pipeline();
 
-    assert!(matches!(
-        p.add_source(Path::new("/card"), true),
-        Err(PipelineError::Invalid(_))
-    ));
+    p.register_open_folder().unwrap();
+    assert!(p.sources().unwrap().is_empty());
     world.pipeline.add_source(Path::new("/card"), true).unwrap();
     scan_all(&p);
     assert_eq!(p.run_until_idle(), 0);
+    assert_eq!(world.catalog.photo_count().unwrap(), 0);
     assert!(p.status().paused.is_none());
     assert!(world.pipeline.messages().is_empty());
+}
+
+#[test]
+fn the_open_folder_is_the_only_source() {
+    let world = in_place_world();
+    world.pipeline.add_source(Path::new("/old"), true).unwrap();
+    let p = world.pipeline();
+
+    p.register_open_folder().unwrap();
+    let sources = p.sources().unwrap();
+    assert_eq!(sources.len(), 1);
+    assert_eq!(sources[0].path, PathBuf::from("/shoot"));
+    assert!(sources[0].watch);
+    // Registering again keeps it, and its watch setting.
+    p.set_watch(sources[0].id, false).unwrap();
+    p.register_open_folder().unwrap();
+    assert_eq!(p.sources().unwrap().len(), 1);
+    assert!(!p.sources().unwrap()[0].watch);
 }
 
 #[test]
 fn rescans_only_queue_new_or_changed_photos_and_skip_duplicates() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     p.run_until_idle();
 
@@ -109,7 +127,7 @@ fn rescans_only_queue_new_or_changed_photos_and_skip_duplicates() {
         .unwrap();
     assert_eq!(
         duplicate[0].error.as_deref(),
-        Some("copy.JPG is already in the library")
+        Some("copy.JPG is already catalogued")
     );
     assert!(duplicate[0].photo_id.is_some());
 }
@@ -118,7 +136,7 @@ fn rescans_only_queue_new_or_changed_photos_and_skip_duplicates() {
 fn resumes_photos_interrupted_by_a_stop() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     // The app stopped while reading the first photo.
     let job = world.pipeline.next_job().unwrap().unwrap();
@@ -155,7 +173,7 @@ fn failures_are_logged_and_can_be_retried() {
         .insert("/f/IMG_1.JPG".into(), taken("2026-02-02 08:00:00"));
     let world = open_world(fs, metadata, "/f");
     let p = world.pipeline();
-    p.add_source(Path::new("/f"), false).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
 
     // The unreadable RAW is rescued by its JPEG; the bad JPEG fails.
@@ -189,7 +207,7 @@ fn a_photo_changed_after_it_was_found_is_catalogued_as_it_is_now() {
         "/f",
     );
     let p = world.pipeline();
-    p.add_source(Path::new("/f"), false).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     world.fs.write(Path::new("/f/a.jpg"), b"edited later");
 
@@ -203,37 +221,10 @@ fn a_photo_changed_after_it_was_found_is_catalogued_as_it_is_now() {
 }
 
 #[test]
-fn sources_are_validated_and_can_be_removed() {
-    let world = in_place_world();
-    let p = world.pipeline();
-    let invalid = |path: &str| {
-        matches!(
-            p.add_source(Path::new(path), true),
-            Err(PipelineError::Invalid(_))
-        )
-    };
-    assert!(invalid("shoot"));
-    assert!(invalid("/missing"));
-    assert!(invalid("/"));
-    let source = p.add_source(Path::new("/shoot"), true).unwrap();
-    assert!(source.watch);
-    assert_eq!(
-        p.add_source(Path::new("/shoot"), false).unwrap().id,
-        source.id
-    );
-    assert!(!p.set_watch(source.id, false).unwrap().watch);
-    scan_all(&p);
-    p.remove_source(source.id).unwrap();
-    assert!(p.sources().unwrap().is_empty());
-    // Its waiting photos are dropped.
-    assert_eq!(p.status().queued, 0);
-}
-
-#[test]
 fn watched_folders_are_catalogued_when_they_change() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     // Nothing is watched until the pipeline starts.
     assert!(world.watcher.folders().is_empty());
     p.start();
@@ -268,7 +259,6 @@ fn a_folder_that_cannot_be_watched_is_reported() {
     world.watcher.failing.lock().unwrap().push("/shoot".into());
     let p = world.pipeline();
     p.start();
-    p.add_source(Path::new("/shoot"), true).unwrap();
     assert!(
         world
             .pipeline
@@ -284,7 +274,7 @@ fn a_full_catalog_disk_pauses_importing_until_space_is_freed() {
     use std::sync::atomic::Ordering;
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     world.catalog.full.store(true, Ordering::Relaxed);
     assert_eq!(p.run_until_idle(), 0);
@@ -309,7 +299,8 @@ fn a_full_catalog_disk_pauses_importing_until_space_is_freed() {
 fn a_job_without_files_fails_instead_of_stopping_the_queue() {
     let world = in_place_world();
     let p = world.pipeline();
-    let source = p.add_source(Path::new("/shoot"), false).unwrap();
+    p.register_open_folder().unwrap();
+    let source = &p.sources().unwrap()[0];
     world
         .pipeline
         .offer_job(source.id, Path::new("/shoot/GONE.JPG"), &[])
@@ -352,7 +343,6 @@ fn in_place_world() -> TestWorld {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/shoot".into()),
             open_folder: Some("/shoot".into()),
             ..Default::default()
         })
@@ -385,7 +375,7 @@ fn asset_paths(world: &TestWorld) -> Vec<String> {
 fn in_place_catalogs_photos_where_they_are() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
 
     assert_eq!(p.run_until_idle(), 2);
@@ -415,7 +405,7 @@ fn in_place_catalogs_photos_where_they_are() {
 fn in_place_writing_a_sidecar_does_not_import_the_photo_again() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     p.run_until_idle();
 
@@ -428,15 +418,6 @@ fn in_place_writing_a_sidecar_does_not_import_the_photo_again() {
 }
 
 #[test]
-fn in_place_only_the_open_folder_is_a_source() {
-    let world = in_place_world();
-    let p = world.pipeline();
-
-    assert!(p.add_source(Path::new("/elsewhere"), true).is_err());
-    assert!(p.add_source(Path::new("/shoot"), true).is_ok());
-}
-
-#[test]
 fn in_place_works_in_a_read_only_folder() {
     let fs = MemFs::new()
         .file("/card/IMG_1.JPG", b"jpg one")
@@ -445,13 +426,12 @@ fn in_place_works_in_a_read_only_folder() {
     world
         .settings
         .save_settings(&Settings {
-            library_root: Some("/card".into()),
             open_folder: Some("/card".into()),
             ..Default::default()
         })
         .unwrap();
     let p = world.pipeline();
-    p.add_source(Path::new("/card"), false).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
 
     assert_eq!(p.run_until_idle(), 1);
@@ -462,7 +442,7 @@ fn in_place_works_in_a_read_only_folder() {
 fn in_place_a_photo_moved_out_of_the_folder_leaves_the_catalog() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     p.run_until_idle();
 
@@ -485,7 +465,7 @@ fn in_place_a_photo_moved_out_of_the_folder_leaves_the_catalog() {
 fn in_place_a_photo_moved_back_unchanged_is_catalogued_again() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     p.run_until_idle();
 
@@ -510,7 +490,7 @@ fn in_place_a_photo_moved_back_unchanged_is_catalogued_again() {
 fn in_place_photos_in_an_unreadable_folder_stay() {
     let world = in_place_world();
     let p = world.pipeline();
-    p.add_source(Path::new("/shoot"), true).unwrap();
+    p.register_open_folder().unwrap();
     scan_all(&p);
     p.run_until_idle();
 
@@ -522,4 +502,34 @@ fn in_place_photos_in_an_unreadable_folder_stay() {
     scan_all(&p);
 
     assert_eq!(asset_paths(&world).len(), 4);
+}
+
+#[test]
+fn a_duplicate_is_catalogued_once_its_original_leaves() {
+    let world = in_place_world();
+    world
+        .fs
+        .write(Path::new("/shoot/sub_copy/IMG_2.JPG"), b"jpg two");
+    let p = world.pipeline();
+    p.register_open_folder().unwrap();
+    scan_all(&p);
+    p.run_until_idle();
+    assert!(stages(&p).contains(&("IMG_2.JPG".into(), JobStage::Duplicate)));
+
+    world
+        .fs
+        .remove_file(Path::new("/shoot/sub/IMG_2.JPG"))
+        .unwrap();
+    scan_all(&p);
+    p.run_until_idle();
+
+    assert_eq!(
+        asset_paths(&world),
+        [
+            "IMG_1.CR3",
+            "IMG_1.CR3.xmp",
+            "IMG_1.JPG",
+            "sub_copy/IMG_2.JPG"
+        ]
+    );
 }

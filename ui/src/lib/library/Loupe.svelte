@@ -27,8 +27,8 @@
     onrate?: (rating: number) => void;
     /** Move to the next photo after every decision. */
     autoAdvance?: boolean;
-    /** The library folder, to show files in the file manager. */
-    libraryFolder?: string | null;
+    /** The open folder, to show files in the file manager. */
+    folder?: string | null;
   }
 
   let {
@@ -39,7 +39,7 @@
     onflag,
     onrate,
     autoAdvance = $bindable(false),
-    libraryFolder = null,
+    folder = null,
   }: Props = $props();
 
   /** Runs a toolbar action and gives the keyboard back to the shortcuts. */
@@ -492,12 +492,12 @@
               <div class="file">
                 <code>{file.path}</code>
                 <span class="muted">{bytes(file.size)}</span>
-                {#if libraryFolder && canReveal()}
-                  {@const folder = libraryFolder}
+                {#if folder && canReveal()}
+                  {@const root = folder}
                   <button
                     class="link"
                     onclick={() =>
-                      void revealInFolder(joinPath(folder, file.path))}
+                      void revealInFolder(joinPath(root, file.path))}
                     title="Show this file in the file manager"
                     data-testid="reveal-file">Show in folder</button
                   >

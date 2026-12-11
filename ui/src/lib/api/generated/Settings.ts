@@ -8,13 +8,10 @@ import type { SeriesSettings } from "./SeriesSettings";
 
 /**
  * User settings. Missing fields in stored settings take their defaults,
- * so new settings can be added without a migration.
+ * and fields no longer known (settings of removed features) are ignored,
+ * so settings can change without a migration.
  */
 export type Settings = { 
-/**
- * Root folder of the Clean library; unset until the user chooses one.
- */
-library_root: string | null, 
 /**
  * When photos form a series.
  */
@@ -36,9 +33,8 @@ auto_pick: AutoPickSettings,
  */
 onboarding: OnboardingSettings, 
 /**
- * The folder being culled in place, reopened at startup; `None` while
- * working in the library (ADR-0013). In a folder session,
- * `library_root` is this folder.
+ * The folder being reviewed in place, reopened at startup; `None`
+ * while no folder is open (ADR-0013).
  */
 open_folder: string | null, 
 /**
