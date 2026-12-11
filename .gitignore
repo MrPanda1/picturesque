@@ -50,3 +50,6 @@ spikes/*/sample/
 spikes/*/target/
 spikes/*/target-*/
 spikes/*/stderr.log
+
+# Claude Code local settings
+.claude/settings.local.json
