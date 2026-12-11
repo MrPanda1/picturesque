@@ -51,12 +51,12 @@ recognized:
   ``IMG_0042``.
 - ``IMG_0042.CR3.xmp`` (darktable style) belongs to that exact file.
 
-A sidecar that matches no photo is not copied.
+Picturesque reads them, for the starting decision, but never writes or
+rewrites one. A sidecar that stays next to its photo moves with it.
 
 Identity
 --------
 
-Each file is identified by a BLAKE3 hash of its contents. Importing a file
-whose contents are already in the library is skipped as a duplicate,
-whatever its name
-(:doc:`ADR-0008 </architecture/decisions/0008-non-destructive-verified-import>`).
+Each file is identified by a BLAKE3 hash of its contents. A file whose contents
+are already catalogued is recorded as a duplicate, whatever its name,
+until the original leaves the folder.

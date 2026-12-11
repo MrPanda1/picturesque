@@ -1,16 +1,15 @@
-Library
-=======
+Reviewing Photos
+================
 
-The **Library** tab shows every imported photo as a timeline, newest
-first, grouped by the day it was taken. Each day starts with a header
-showing the date, the places photos were taken that day, and how many
+The **Library** tab shows the photos of the open folder
+(:doc:`/features/folders`) as a timeline, newest first, grouped by the day
+it was taken. Each day starts with a header showing the date and how many
 photos it has. Photos without a capture date come last, under *No date*.
 
 The timeline stays fast with tens of thousands of photos: its full height
 is known from the number of photos per day, only the rows on screen (and
 a margin around them) are drawn, and photo details are loaded page by
-page as you scroll. While importing, new photos appear as each one is
-copied.
+page as you scroll. New photos appear as the folder's watcher finds them.
 
 Tiles
 -----
@@ -27,7 +26,7 @@ Each tile shows the whole photo (never cropped), with:
 - a green border and a star on the best photo of a series; the photos of a
   series are framed together (:ref:`features-series`).
 
-Hover a tile for its file name, capture time, camera and place.
+Hover a tile for its file name, capture time and camera.
 
 Selecting photos
 ----------------
@@ -41,8 +40,8 @@ Selecting photos
      - Only that photo.
    * - Shift+click
      - Every photo from the last clicked one to this one, across days.
-   * - Ctrl+click (⌘+click on macOS)
-     - Adds or removes that photo; Shift+Ctrl/⌘+click adds a range.
+   * - Ctrl+click
+     - Adds or removes that photo; Shift+Ctrl+click adds a range.
    * - The round checkbox on a tile (shown on hover, and on every tile
        while several are selected)
      - Adds or removes that photo, without a modifier key.
@@ -90,7 +89,7 @@ through a shoot with P and X alone; the choice is remembered.
 
 The information panel shows when and where the photo was taken (with the
 UTC offset when known), camera, lens, exposure (aperture, shutter speed,
-ISO, focal length), size, GPS position and the photo's files with their
+ISO, focal length), size and the photo's files with their
 sizes. Closing the loupe leaves the last viewed photo selected in the
 timeline.
 
@@ -161,8 +160,7 @@ A best photo you chose yourself (**B**) is always auto-picked. When you
 reject the best photo of a series, the next best one takes its place.
 
 Auto-pick is only a suggestion and never overrides you: picking or
-rejecting a photo replaces it, and **U** (unflag) brings it back. It is
-not written to XMP sidecars and not exported as a pick. To keep the
+rejecting a photo replaces it, and **U** (unflag) brings it back. To keep the
 suggestions, click **Pick all N auto-picked** under **Flag** in the
 filters: every auto-picked photo becomes a pick, in one step that
 **Undo** reverses. Filter by **Auto-picked** to go through them first.
@@ -200,8 +198,6 @@ The **Filters** panel beside the timeline (toggle it with the
      - Photos taken with that lens
    * - Date
      - Photos taken from / until a day (both included)
-   * - Place
-     - A country, or one city in it
    * - Quality
      - Photos whose sharpness, exposure and/or low-noise score is at least
        25, 50 or 75% (:doc:`/reference/quality-scores`). Photos not analyzed
@@ -210,9 +206,9 @@ The **Filters** panel beside the timeline (toggle it with the
      - Hides photos that are in a series but are not its best photo
        (:ref:`features-series`); photos in no series stay.
 
-Filters combine: *Picks* with *3★+* in *Lisbon* shows picked photos of
-three stars or more taken in Lisbon. Every option shows how many photos
-in the library have it. Active filters appear as chips above the
+Filters combine: *Picks* with *3★+* shows picked photos of
+three stars or more. Every option shows how many photos
+in the folder have it. Active filters appear as chips above the
 timeline; remove one with its cross, or all with **Clear all**. Filters are
 kept while the app is open.
 
@@ -227,7 +223,7 @@ Sorting
 The menu above the timeline orders it:
 
 - **Newest first** (default) and **Oldest first** group photos by day.
-- **Recently imported** lists the latest imports first.
+- **Recently imported** lists the photos found most recently first.
 - **Best quality first** orders by the combined score
   (:ref:`features-series-score`) and shows
   each photo's score on its tile; photos not analyzed yet come last.
@@ -240,7 +236,7 @@ filter and with **Stack series**, and is kept while the app is open.
 Background analysis
 -------------------
 
-After an import, Picturesque analyzes every photo in the background to
+Picturesque analyzes every photo in the background to
 score its sharpness, exposure and noise
 (:doc:`/reference/quality-scores`) and to hash its visual layout for
 finding similar photos (:doc:`/reference/similarity`), which groups photos
@@ -249,6 +245,7 @@ into :doc:`series </features/series>`. The loupe shows the scores under
 **Analyzing 120 / 300** (:ref:`features-library-progress`). Photos on screen are analyzed first, so scrolling
 to a day gets its results within seconds. Analysis continues where it left
 off after the app restarts.
+
 .. _features-library-progress:
 
 Progress ring
@@ -263,9 +260,10 @@ tab, one thing at a time:
    * - Shows
      - Meaning
    * - **Importing · 12 left**
-     - Photos are being read and copied into the library; the ring spins.
+     - New photos in the folder are being read and catalogued; the ring
+       spins.
    * - **Looking for photos**
-     - An import folder is being scanned.
+     - The folder is being scanned.
    * - **Analyzing 120 / 300**
      - Photos are being analyzed; the ring fills as they finish.
    * - **Import paused**, **Analysis paused**
@@ -273,7 +271,7 @@ tab, one thing at a time:
    * - **Up to date**
      - Nothing is waiting.
 
-Photos that could not be imported are counted in red next to it. Click
+Photos that could not be read are counted in red next to it. Click
 the ring for details (what is being copied, why work is paused) and
 **Open Activity**.
 
@@ -294,84 +292,3 @@ ready, its earlier ones stay in use, so scores, series, auto-picks and
 quality filters keep working meanwhile; when the new results are stored,
 series and auto-picks are updated. Your decisions (picks, rejects,
 ratings, a best photo you chose) are never changed.
-
-.. _features-library-sidecars:
-
-XMP sidecars
-------------
-
-Picks, rejects and ratings are written to **XMP sidecar files** next to
-each photo in the library, so other photo tools see them
-(:doc:`ADR-0009 </architecture/decisions/0009-xmp-sidecars-for-culling-decisions>`).
-Photo files themselves are never modified.
-
-.. list-table::
-   :header-rows: 1
-
-   * - Written
-     - Value
-     - Read by
-   * - ``xmp:Rating``
-     - Stars 0–5, or −1 for a rejected photo
-     - darktable, Lightroom, Bridge
-   * - ``digiKam:PickLabel``
-     - 3 for picks, 1 for rejects, 0 otherwise
-     - digiKam
-   * - ``picturesque:Flag``, ``picturesque:Stars``
-     - The exact flag and stars (a rejected photo keeps its stars)
-     - Picturesque
-   * - ``darktable:colorlabels``
-     - The colour label for picks, and for auto-picks once a folder is
-       finished (:ref:`reference-settings-labels`)
-     - darktable
-   * - ``xmp:Label``, ``digiKam:ColorLabel``
-     - The same colour label
-     - Lightroom, Bridge, digiKam
-   * - ``picturesque:Label``
-     - Which label Picturesque set, so it only ever changes its own
-     - Picturesque
-
-darktable has no pick flag, so picks show there as a **colour label**:
-green by default. A label you set in another tool is kept: darktable keeps
-both, and Lightroom and digiKam (which allow one label) get ours while the
-photo is a pick and keep theirs otherwise.
-
-- If a photo already has a sidecar (for example from darktable or
-  Lightroom), it is **updated in place**: only the properties above are
-  changed; everything else other tools stored there is kept.
-- Otherwise a new sidecar is created next to the photo's RAW file (or its
-  only file), named ``IMG_0042.CR3.xmp`` by default (darktable,
-  digiKam) or ``IMG_0042.xmp`` (Lightroom, Bridge); see
-  :ref:`reference-settings-sidecar-naming`.
-- Sidecars are written in the background about a second after you stop
-  changing decisions, so rapid culling writes each file once, and again
-  when the app closes. Anything that could not be written is retried after
-  the next change and when the app starts.
-- Sidecars live next to the photos **in the library**, not in the folders
-  you imported from. The toolbar says **Saved to XMP ✓** once every
-  decision is written (*Saving to XMP…* meanwhile, or how many could not
-  be written and why); in the desktop app, clicking it opens the library
-  folder. In the photo view, **Show in folder** next to each file opens
-  its folder with the file selected.
-- A sidecar that cannot be read as XMP is left untouched.
-
-On import, decisions found in existing sidecars (ratings, darktable or
-Lightroom rejects, digiKam pick labels) become the photo's starting
-decision.
-
-Checking with other tools
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-To confirm that another tool picks up decisions:
-
-1. In Picturesque, rate a RAW photo 3 stars and pick another; reject a
-   third.
-2. **darktable**: import the library folder (or re-read sidecars with
-   *selected images → metadata → refresh EXIF*). The first photo shows
-   three stars and the rejected one shows the reject mark.
-3. **digiKam**: with *Settings → Metadata → Sidecars → Read from sidecar
-   files* enabled, the picked photo shows the green "Accepted" pick label
-   and the rejected one the red "Rejected" label.
-4. **Lightroom Classic**: set sidecar naming to ``IMG_0042.xmp``, then
-   *Metadata → Read Metadata from Files*; ratings appear. Lightroom does
-   not read pick/reject flags from XMP.

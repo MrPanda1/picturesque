@@ -160,7 +160,7 @@ Amendment: background critique
 :Date: 2026-10-28
 
 The app can critique the whole library in the background (:issue:`228`,
-:ref:`features-ai-critique-background`). Decisions:
+the removed background critique page). Decisions:
 
 - **A separate, slow pipeline**, off by default (``critic.background``). It
   critiques one photo at a time, every photo except rejects, with the same
@@ -289,7 +289,7 @@ Amendment: Library insights (#234)
 :Date: 2026-10-29
 
 The stored critiques are summarized for the whole library
-(:issue:`234`, :doc:`/features/insights`) by the read-only
+(:issue:`234`, the removed insights page) by the read-only
 ``library_insights`` command. Decisions:
 
 - **Pure aggregation in core, no model call.** ``core::insights`` does the

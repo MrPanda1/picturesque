@@ -1,7 +1,10 @@
 ADR-0009: XMP Sidecars for Culling Decisions
 ============================================
 
-:Status: Accepted; amended by
+:Status: Accepted, but sidecar writing was removed by the fork (commit
+   a7ae12f, :doc:`ADR-0018 <0018-review-folder-only>`): decisions live only
+   in the catalog; existing sidecars are still read on import and move with
+   their photo. Amended by
    :doc:`ADR-0013 <0013-folder-sessions>` (in a folder session, sidecars
    are written next to the originals in that folder)
 :Date: 2026-10-12
@@ -118,7 +121,7 @@ Findings (2026-10-12), from implementing :issue:`29`:
 - Reading existing sidecars on import (the last part of this decision) is
   implemented.
 - Verifying in darktable and digiKam needs a desktop session; the steps
-  are documented in :ref:`features-library-sidecars` and are still to be
+  are documented in the removed sidecar feature and are still to be
   carried out.
 
 References

@@ -1,7 +1,9 @@
 ADR-0012: Continuous Import Pipeline
 ====================================
 
-:Status: Accepted
+:Status: Accepted; amended by :doc:`ADR-0018 <0018-review-folder-only>`
+   (the library and import copy are gone: the pipeline only catalogs the
+   open folder in place, and its single watched source is that folder)
 :Date: 2026-10-14
 
 Context

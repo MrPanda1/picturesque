@@ -1,39 +1,33 @@
-# Picturesque
+# Photo Review & Print Station
 
-Free, open-source photo culling for Linux, Windows and macOS.
-
-Picturesque groups your bursts, finds the sharpest frame and suggests the
-keepers. It runs on your own computer. No subscription, no account, no
+A Windows 10/11 app for reviewing JPEGs as a camera drops them into a
+folder and acting on each one right away. It runs offline: no account, no
 uploads.
 
-**[Website](https://denyszorinets.github.io/picturesque/)** ·
-**[Download](https://github.com/denyszorinets/picturesque/releases/latest)** ·
-**[Documentation](https://denyszorinets.github.io/picturesque/docs/)**
+This is a fork of [Picturesque](https://github.com/denyszorinets/picturesque)
+by Denys Zorinets (GPL-3.0-or-later). It keeps Picturesque's review
+capabilities and replaces its photo-management workflow; the product spec is
+`SRD - Fork Picturesque.md`.
 
 ## Features
 
-- **Import:** copies photos from watched folders into a clean library built
-  from a template (date, place, camera, …), skipping duplicates and
-  verifying every copy. Originals are never modified unless you choose to
-  delete them after a verified copy, as you go or when the import is done.
-  A tray icon shows the progress of long jobs.
+- **Review folder:** the app reviews one folder where the photos are, with
+  no copying, and reopens it at startup. New photos appear as they arrive.
 - **Series and best shots:** bursts grouped into series, each photo scored for
   sharpness, exposure and noise, the best frame marked and suggested as a keeper.
 - **Culling:** pick, reject and rate from the keyboard, in the grid, the
-  photo view or side by side in Compare; a ribbon shows the whole series
-  and a switch puts the best frame beside the current one; every decision can
-  be undone.
-- **Filters:** by flag, rating, camera, lens, place, date and
-  scores.
+  photo view or side by side in Compare; every decision can be undone.
+  Rejects can be moved aside into `_Rejected`.
+- **Filters:** by flag, rating, camera, lens, date and scores.
 - **Statistics:** which cameras and lenses give you keepers, and the focal
   lengths you use.
-- **Interoperability:** decisions written to XMP sidecars for darktable,
-  digiKam and Lightroom; export picks as originals or resized JPEGs.
+- **Planned:** Print (write N uniquely named copies into a Print folder for
+  the printer software, then move the original to Completed) and an external
+  Reject folder. Not implemented yet.
 
 ## Development
 
-Built with Rust, Tauri 2 and Svelte 5. The devcontainer in `.devcontainer/`
-has every dependency installed.
+Built with Rust, Tauri 2 and Svelte 5, for Windows.
 
 ```bash
 make check       # format check, clippy, tests, build

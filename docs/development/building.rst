@@ -4,29 +4,20 @@ Building and Testing
 Prerequisites
 -------------
 
-The devcontainer in :repo:`.devcontainer/Containerfile` installs everything
-needed. Outside it you need:
+The app builds on Windows 10 or 11 only. You need:
 
 - Rust 1.99.0 with ``rustfmt`` and ``clippy``. :repo:`rust-toolchain.toml`
   pins the version, so ``rustup`` installs it automatically.
 - Node.js 22 or newer with npm, for the front end and the Tauri CLI.
-- The `Tauri 2 system dependencies <https://v2.tauri.app/start/prerequisites/>`_
-  for your platform (WebKitGTK 4.1 and friends on Linux, WebView2 on
-  Windows, Xcode command-line tools on macOS).
+- The `Tauri 2 prerequisites <https://v2.tauri.app/start/prerequisites/>`_
+  for Windows: the Visual Studio C++ build tools and WebView2.
 - `uv <https://docs.astral.sh/uv/>`_ for the documentation site.
 
 - libvips (8.18 or newer, with HEIF support), LibRaw (0.22 or newer) and
-  libheif development packages
+  libheif
   (:doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`).
-- An HEVC decoder plugin for libheif (libde265), needed to read HEIC photos.
-  Many distributions omit it for patent reasons; on Fedora, install
-  ``libheif-freeworld`` from RPM Fusion. Check with
-  ``heif-dec --list-decoders``: libde265 must appear under *HEIC decoders*.
-  On macOS: ``brew install vips libraw libheif`` and
-  ``export LIBRARY_PATH=$(brew --prefix)/lib``.
-
-- On Windows (Git Bash, with the Visual Studio C++ build tools): run
-  ``scripts/setup-windows-libvips.sh`` once. It downloads the official
+  The Windows build has no HEVC decoder, so HEIC photos are not decoded.
+  From Git Bash, run ``scripts/setup-windows-libvips.sh`` once. It downloads the official
   libvips build for Windows (with LibRaw and libheif, checksum checked)
   into ``target/libvips-windows``, prepares the import libraries the
   build links and copies the DLLs to ``target/windows-runtime``. It prints
@@ -38,12 +29,6 @@ After cloning, install the front-end dependencies once:
 .. code-block:: bash
 
    make ui-deps
-
-.. note::
-
-   The devcontainer has no display. The desktop window cannot be opened
-   there; the UI is developed in a browser against the development server
-   (:doc:`ADR-0010 </architecture/decisions/0010-dual-transport-tauri-ipc-and-dev-http>`).
 
 Workspace layout
 ----------------
@@ -95,22 +80,16 @@ The :repo:`Makefile` is the entry point for everyday tasks.
        Run before every commit; CI runs the same target.
    * - ``make dev-web``
      - Run the UI in a browser against the development server
-       (:doc:`ui-in-browser`). Works in the devcontainer.
+       (:doc:`ui-in-browser`).
    * - ``make e2e``
      - Playwright end-to-end tests in headless Chromium.
    * - ``make bindings-check``
      - Run the tests (which regenerate the TypeScript API types) and fail
        if ``ui/src/lib/api/generated/`` changed.
    * - ``make app-dev``
-     - Run the desktop app with hot reload (``tauri dev``). Needs a
-       display, so it does not work in the devcontainer.
-   * - ``make smoke``
-     - Build the desktop app and smoke-test it on Xvfb
-       (:ref:`development-ci-smoke`).
+     - Run the desktop app with hot reload (``tauri dev``). 
    * - ``make dist``
-     - Build the installers for the current OS; ``dist-deb``, ``dist-rpm``,
-       ``dist-appimage``, ``dist-linux``, ``dist-macos`` and
-       ``dist-windows`` build one kind (:doc:`packaging`).
+     - Build the Windows installers, NSIS and MSI (:doc:`packaging`).
    * - ``make clean``
      - Remove Rust and documentation build output.
    * - ``make docs`` / ``docs-serve`` / ``docs-check``

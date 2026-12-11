@@ -24,7 +24,7 @@ series again. A series has at least two photos; photos without a capture
 date are never in a series.
 
 Until a photo has been analyzed, it is grouped by time alone. Series are
-updated in the background as analysis progresses and after each import
+updated in the background as analysis progresses and after new photos arrive
 (:ref:`features-library-analysis`).
 
 Adjusting the thresholds
@@ -83,10 +83,10 @@ When the automatic grouping is wrong, mark a photo:
   if it was taken later or looks different.
 
 Corrections are saved per photo and applied every time series are
-recomputed, so they survive re-analysis, new imports and threshold
+recomputed, so they survive re-analysis, new photos and threshold
 changes. Removing a correction returns that photo to automatic grouping.
 
-In the Library, select a photo and press **S** to split before it or
+In the timeline, select a photo and press **S** to split before it or
 **J** to join it to the photo taken before it; pressing the same key again
 removes the correction (:doc:`/reference/keyboard-shortcuts`).
 
@@ -115,4 +115,4 @@ In the Library timeline:
 
 The grid updates by itself whenever series or their best photos change:
 during analysis (at least every five seconds while photos are being
-analyzed), after imports, culling and corrections.
+analyzed), after new photos, culling and corrections.

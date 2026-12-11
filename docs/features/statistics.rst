@@ -5,7 +5,7 @@ Statistics
 
 The **Statistics** tab shows which cameras and lenses give you keepers,
 and which focal lengths you use on each camera. It covers the whole
-library and is updated each time you open the tab.
+open folder and is updated each time you open the tab.
 
 .. figure:: /images/screenshots/stats.webp
    :alt: Statistics: five cameras and their lenses ranked by the share of their photos that are keepers, picked, auto-picked and rejected counts, and each camera's most used focal length.
@@ -29,7 +29,7 @@ What the page shows
 -------------------
 
 **Highlights**
-   The number of photos and rejects, the keeper rate of the whole library,
+   The number of photos and rejects, the keeper rate of the whole folder,
    and the most successful camera and lens.
 
 **Cameras** and **Lenses**
@@ -50,5 +50,5 @@ model *EOS R5* in RAW files and *Canon EOS R5* in JPEGs) is one row, as
 it is one option in the camera filter.
 
 Photos without camera or lens information count in the highlights only.
-The camera and lens are read from each photo's EXIF data on import
-(:doc:`/features/import`).
+The camera and lens are read from each photo's EXIF data when it is
+catalogued.

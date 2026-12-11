@@ -5,7 +5,4 @@ Getting Started
    :maxdepth: 1
 
    install
-   first-import
    first-cull
-   darktable
-   offload-card

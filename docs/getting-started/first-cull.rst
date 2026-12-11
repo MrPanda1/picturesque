@@ -1,11 +1,10 @@
 Your First Cull
 ===============
 
-After :doc:`first-import`, this tour goes from a full library to the
-photos worth keeping. Every step works with the keyboard
+This tour goes from a folder full of photos to the ones worth keeping. Every step works with the keyboard
 (:doc:`/reference/keyboard-shortcuts`).
 
-The first time the library has photos, a short **culling tour** in the
+The first time a folder has photos, a short **culling tour** in the
 app points at each of these controls. Use **Next** or the arrow keys,
 or **Skip tour**; **Show the culling tour** at the top of **Settings**
 plays it again.
@@ -13,7 +12,8 @@ plays it again.
 1. Look through the timeline
 ----------------------------
 
-The **Library** tab shows every photo, newest day first. Scroll, or move
+Open your photo folder (**Open folder…** in the folder menu). The
+**Library** tab then shows every photo in it, newest day first. Scroll, or move
 with the arrow keys; **Enter** opens a photo full screen in the loupe,
 where **Z** zooms to 100% to check focus (:doc:`/features/library`).
 
@@ -21,12 +21,6 @@ Photos taken in a burst are framed together as a **series**; the green
 border and ★ mark the best photo of each series (:doc:`/features/series`).
 **Stack series** shows only the best of each, to see the shoot at a
 glance.
-
-.. figure:: /images/screenshots/library.webp
-   :alt: The library: a day in the Dolomites, bursts of a misty forest and two mountain lakes framed as series, the best frame of each picked and starred, the weakest frames rejected and dimmed, and the filters on the left.
-
-   The timeline with series, picks (green), rejects (dimmed) and the
-   filters.
 
 2. Pick and reject
 ------------------
@@ -39,8 +33,8 @@ glance.
 - **Ctrl+Z** undoes.
 - **?** shows every shortcut (:doc:`/reference/keyboard-shortcuts`).
 
-Decisions are saved right away, and written to XMP sidecars so
-Lightroom, darktable and digiKam see them.
+Decisions are saved right away, in the catalog. No sidecar files are
+written.
 
 .. figure:: /images/screenshots/loupe.webp
    :alt: The loupe: a portrait rated five stars, with the pick, reject and star controls on top and the info panel explaining its score: best of its series of 6, sharp, well exposed.
@@ -65,12 +59,10 @@ series' best.
 --------------
 
 The **Filters** panel narrows the timeline: only unflagged photos, three
-stars or more, a date, a place, a camera, sharp photos only.
+stars or more, a date, a camera, sharp photos only.
 
-5. Deliver and tidy up
-----------------------
+5. Tidy up
+----------
 
-- **Export…** copies the picks to a folder, as originals or resized
-  JPEGs, every file verified (:doc:`/features/export`).
-- **Move rejects…** moves the rejected photos into ``_Rejected`` inside the
-  library, out of the way and still undoable (:doc:`/features/rejects`).
+**Move rejects…** moves the rejected photos into ``_Rejected`` inside the
+folder, out of the way and still undoable (:doc:`/features/rejects`).

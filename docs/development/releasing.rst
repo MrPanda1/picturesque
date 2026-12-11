@@ -53,16 +53,6 @@ What the workflow builds
    * - Job
      - Builds
      - Holds back the release if it fails
-   * - Ubuntu 24.04
-     - ``.deb``, ``.AppImage``
-     - yes
-   * - Fedora 44 (container)
-     - ``.rpm``
-     - yes
-   * - macOS 15
-     - ``.dmg`` with Homebrew's libraries bundled (``dylibbundler``),
-       ad-hoc signed; the job starts the app from the dmg
-     - yes
    * - Windows Server 2025
      - ``.msi`` and the NSIS setup ``.exe``; the job installs the setup
        silently and checks that the app starts and opens its catalog

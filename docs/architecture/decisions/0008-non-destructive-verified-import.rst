@@ -1,7 +1,8 @@
 ADR-0008: Non-Destructive, Verified Import
 ==========================================
 
-:Status: Accepted; amended by
+:Status: Superseded by :doc:`ADR-0018 <0018-review-folder-only>`: the fork
+   has no import copy. Earlier amendments, now historical:
    :doc:`ADR-0012 <0012-continuous-import-pipeline>` (import runs with a
    review step replaced by a per-photo pipeline; the copy guarantees stand),
    :doc:`ADR-0013 <0013-folder-sessions>` (a folder culled in place

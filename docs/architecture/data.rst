@@ -10,11 +10,11 @@ Picturesque keeps three kinds of data:
      - Location
      - Source of truth for
    * - Photos and XMP sidecars
-     - Clean library (user-chosen folder)
-     - The photo files; decisions shared with other tools
+     - The review folder (user-chosen)
+     - The photo files
    * - Catalog
      - ``catalog.sqlite`` in the app data directory
-     - Metadata, scores, series, decisions, import history, settings
+     - Settings, and any older library catalog (not shown)
    * - Session catalogs
      - ``sessions/<hash>.sqlite`` in the app data directory, one per folder
        culled in place
@@ -22,13 +22,12 @@ Picturesque keeps three kinds of data:
        ``catalog.sqlite``
        (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`)
    * - Caches
-     - App cache directory, shared by the library and folder sessions
+     - App cache directory, shared by folder sessions
      - Thumbnails and previews, by content hash (always rebuildable)
 
-The catalog is the source of truth for decisions inside Picturesque. XMP
-sidecars are written from it
-(:doc:`ADR-0009 </architecture/decisions/0009-xmp-sidecars-for-culling-decisions>`);
-on import, existing sidecar values are read into the catalog.
+The session catalog is the only source of truth for decisions: sidecars
+are not written. On import, existing sidecar values are read into it
+(:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
 
 Catalog entities
 ----------------
@@ -92,12 +91,12 @@ task that introduces them. The rest is in the schema today
 ``import_source`` / ``import_job`` / ``pipeline_log``
    The continuous import pipeline
    (:doc:`ADR-0012 </architecture/decisions/0012-continuous-import-pipeline>`):
-   each source folder (watched or not, when last scanned and why the scan
-   failed), one job per source photo (its files with size and modification
-   time as JSON, stage, error, and the catalog photo once imported or found
-   as a duplicate, and where a failed photo stopped; ``delete_originals``
-   per source and ``source_removed_at`` per job for
-   :doc:`ADR-0017 </architecture/decisions/0017-delete-originals-after-import>`) and the pipeline log
+   the watched folder (when last scanned and why the scan
+   failed), one job per photo (its files with size and modification
+   time as JSON, stage, error, and the catalog photo once catalogued or
+   found as a duplicate, and where a failed photo stopped; the
+   ``delete_originals`` and ``source_removed_at`` columns are unused since
+   :doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`) and the pipeline log
    (newest 20,000 entries).
 
 .. _architecture-data-schema:
@@ -213,9 +212,8 @@ Conventions:
 Identity and duplicates
 -----------------------
 
-A file's identity is its BLAKE3 hash. Importing a file whose hash already
-exists in the catalog is skipped as an exact duplicate
-(:doc:`ADR-0008 </architecture/decisions/0008-non-destructive-verified-import>`).
+A file's identity is its BLAKE3 hash. A file whose hash already
+exists in the catalog is recorded as an exact duplicate.
 Near-duplicates (the same scene shot twice) are not deduplicated; they are
 grouped into series instead.
 
@@ -225,9 +223,8 @@ Data flow
 .. mermaid::
 
    flowchart LR
-     scan[Scan sources] --> meta[Read metadata] --> geo[Reverse geocode]
-     geo --> plan[Render target paths] --> copy[Copy + verify] --> rec[Record in catalog]
-     rec --> thumbs[Thumbnails] --> analyze[Scores + embeddings]
+     scan[Scan folder] --> meta[Read metadata] --> rec[Record in catalog]
+     rec --> thumbs[Thumbnails] --> analyze[Scores + hashes]
      analyze --> series[Group series] --> rank[Rank best]
      rank --> ui[Timeline UI]
-     ui --> decide[Decisions] --> xmp[XMP sidecars]
+     ui --> decide[Decisions]

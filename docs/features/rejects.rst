@@ -3,19 +3,25 @@
 Moving Rejects
 ==============
 
-Rejected photos stay in the library until you move them out of the way.
+Rejected photos stay in the folder until you move them out of the way.
 **Move rejects…** above the timeline (shown when there are rejected
 photos) says how many photos and files would move and how much space they
 take; **Move** then moves every rejected photo, with all its files (RAW,
-JPEG and XMP sidecars), into the ``_Rejected`` folder of the library,
-keeping its place in the folder structure::
+JPEG and any XMP sidecar), into the ``_Rejected`` folder inside the open
+folder, keeping its place in the folder structure::
 
-   Clean/2026/2026-10-12/IMG_0042.CR3
-   Clean/_Rejected/2026/2026-10-12/IMG_0042.CR3
+   Review/2026-10-12/IMG_0042.CR3
+   Review/_Rejected/2026-10-12/IMG_0042.CR3
 
 The photos stay in the catalog, keep their decisions and still appear in
 the timeline (filter by *Rejects* to see them). Delete the ``_Rejected``
 folder yourself when you are sure; Picturesque never deletes photos.
+
+.. note::
+
+   This is the upstream behavior and still applies. The product spec
+   replaces it with an immediate move to an external Reject folder, which
+   is not implemented yet.
 
 Undo
 ----
@@ -27,7 +33,7 @@ in ``_Rejected`` until you undo the move.
 Safety
 ------
 
-Files are only renamed within the library, never copied or deleted, so a
+Files are only renamed within the folder, never copied or deleted, so a
 failure cannot lose a photo:
 
 - A photo's files move together. If one cannot be moved (for example a

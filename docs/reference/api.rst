@@ -22,56 +22,17 @@ Commands
    See :doc:`settings`.
 
 ``open_folder``
-   ``{ "path": "/home/me/Pictures/2026-10-18 Hike" }``. Closes the library
-   or the folder open now (writing pending sidecars first) and culls this
-   folder in place (:doc:`/features/folders`). Returns the settings as the
-   folder sees them: ``open_folder`` and ``library_root`` are the folder.
-   A relative path, a folder that cannot be read, a whole disk, and a
-   folder inside or holding the library are ``invalid_arguments``.
-
-``open_library``
-   No arguments. Goes back to the library from a folder; returns the
-   settings.
-
-``clear_plan``
-   No arguments. What **Clear folder…** would delete: ``{ "mode":
-   "verified", "photos": 40, "files": 80, "bytes": 2000000000,
-   "rejects": 0, "partly_copied": 1 }``. Only in a folder session
-   (``invalid_arguments`` in the library).
-
-``clear_folder``
-   No arguments. Deletes what the plan says, re-verifying every copy
-   first (:ref:`features-folders-clear`). Returns ``{ "deleted": 39,
-   "files": 78, "bytes": 1950000000, "kept": [{ "photo_id": 7, "reason":
-   "its copy … changed since it was copied" }] }``. Permanent.
-
-``finish_status``
-   No arguments. ``{ "auto_picked": 12, "labels_to_write": 12, "picks": 30,
-   "rejects": 41 }``: auto-picked photos, how many of them still need the
-   auto-pick label in their sidecars (or have it but are no longer
-   auto-picked), and the picks and rejects (:ref:`features-folders-finish`).
-
-``finish_folder``
-   No arguments. Marks exactly the auto-picked photos for the auto-pick
-   label and writes every pending sidecar now. Returns ``{ "auto_labeled":
-   12, "written": 15, "failed": 0, "error": null }``.
-
-``template_presets``
-   No arguments. The built-in templates: ``[{ "id", "label", "template" }]``.
-
-``preview_template``
-   ``{ "template": "..." }``. ``{ "error": null, "examples": [...] }``:
-   either the reason the template is invalid, or the paths it produces for
-   three sample photos (RAW+JPEG with a place, a phone photo without
-   location, an undated scan).
+   ``{ "path": "C:\\Photos\\Review" }``. Closes the folder open now and
+   reviews this folder in place (:doc:`/features/folders`). Returns the
+   settings as the folder sees them. A relative path, a folder that cannot
+   be read and a whole disk are ``invalid_arguments``.
 
 ``query_photos``
    A ``PhotoQuery``; every field is optional and filters combine:
 
    .. code-block:: json
 
-      { "from": "2026-10-01", "to": "2026-10-31", "country_code": "PT",
-        "city": "Lisbon", "camera": { "make": "Canon", "model": "Canon EOS R5" },
+      { "from": "2026-10-01", "to": "2026-10-31", "camera": { "make": "Canon", "model": "Canon EOS R5" },
         "lens": "RF50mm F1.2 L USM", "flags": ["pick", "unflagged"],
         "min_rating": 3, "sort": "captured_desc", "limit": 200, "cursor": null }
 
@@ -114,7 +75,7 @@ Commands
 ``get_photo``
    ``{ "photo_id": 7 }``. A ``PhotoDetail``: capture time and UTC offset,
    camera, lens, ``iso``, ``aperture`` (``f/2.8``), ``shutter``
-   (``1/250 s``), ``focal_length`` (``35 mm``), GPS, ``place``, displayed
+   (``1/250 s``), ``focal_length`` (``35 mm``), displayed
    size, ``flag``, ``rating``, ``files`` (path, format, size) and
    ``quality`` (``sharpness``, ``exposure``, ``noise``, ``overall``,
    ``highlights_clipped``, ``shadows_clipped``; ``null`` until analyzed,
@@ -133,10 +94,10 @@ Commands
    Optional ``{ "filter": PhotoQuery }``. With a filter, ``total``,
    ``first_day``, ``last_day`` and ``days`` count only matching photos
    (they drive the timeline layout); the option lists below always cover
-   the whole library. The values present in the library with photo counts:
+   the whole folder. The values present in the folder with photo counts:
    ``days`` (newest first), ``cameras`` (with display labels; spellings
    of one camera are one entry, keyed by the most used), ``lenses``,
-   ``places``, ``flags``, ``ratings`` (counts for 0–5 stars), plus
+   ``flags``, ``ratings`` (counts for 0–5 stars), plus
    ``total``, ``first_day`` and ``last_day``.
 
 ``library_stats``
@@ -167,22 +128,6 @@ Commands
    results stay in use until replaced. Returns ``{ "photos": 2 }``: how many of the
    photos exist (unknown ids are ignored).
 
-``start_export``
-   ``{ "destination": "/home/me/Export", "query": { "flags": ["pick"] },
-   "format": "jpeg", "naming": "{date}_{seq}.{ext}", "include_raw": true,
-   "include_sidecars": true, "max_edge": 2048, "quality": 90 }``; only
-   ``destination`` is required (default: the picks, originals, original
-   names). Starts an export in the background (:doc:`/features/export`)
-   and returns an ``ExportStatus``: ``{ "state": "running", "destination":
-   "...", "done": 0, "total": 12, "files": 0, "failed": [] }`` (``state``
-   is ``idle``, ``running``, ``completed`` or ``cancelled``; ``failed``
-   lists ``{ "photo_id", "error" }``). Invalid options, or an export
-   already running, are ``invalid_arguments``.
-
-``export_status`` / ``cancel_export``
-   No arguments. The current ``ExportStatus``; cancelling stops after the
-   photo being exported.
-
 ``plan_reject_move``
    No arguments. ``{ "photos": 12, "files": 30, "bytes": 912345678,
    "undo_batch": 3, "undo_photos": 8 }``: rejected photos not moved yet,
@@ -197,14 +142,6 @@ Commands
    ``{ "batch": 4 }``. Moves the latest batch back; another batch is
    ``invalid_arguments``. Returns the same shape as ``move_rejects``.
 
-``sidecar_status``
-   No arguments. ``{ "pending": 0, "failed": 0, "error": null, "folder":
-   "/home/me/Pictures/Clean" }``: photos whose XMP sidecar does not yet
-   hold their latest decision, photos whose sidecar could not be written
-   on the latest attempt (with the first reason), and the folder sidecars
-   are written in (``null`` before a library is chosen). See
-   :ref:`features-library-sidecars`.
-
 ``analysis_status``
    No arguments. ``{ "analyzed": 120, "total": 300, "running": true,
    "paused": null }``: photos with every analysis done, all
@@ -212,7 +149,7 @@ Commands
    it does (:doc:`/architecture/decisions/0011-resumable-background-analysis`).
 
 ``prioritize_analysis``
-   ``{ "photo_ids": [7, 8, 9] }``. Analyzes these photos next; the library
+   ``{ "photo_ids": [7, 8, 9] }``. Analyzes these photos next; the UI
    sends the photos on screen. Unknown or finished photos are ignored.
    Returns the ``analysis_status``.
 
@@ -244,63 +181,10 @@ Commands
    series (the latest choice wins); ``"best": false`` withdraws the choice.
    Returns the photo's ``photo_series``.
 
-.. _reference-api-import:
-
 ``list_import_sources``
-   No arguments. Every ``ImportSource``: ``id``, ``path``, ``watch``,
-   ``scanned_at``, ``scan_error`` and ``delete_originals`` (``null``
-   follows the setting, otherwise ``"never"``, ``"ask"`` or
-   ``"immediately"``).
-
-``add_import_source``
-   ``{ "path": "/absolute/folder", "watch": true }`` (``watch`` defaults
-   to ``true``; optional ``"delete_originals": "default"|"never"|"ask"|"immediately"``
-   sets the folder's choice). Stores the folder and scans it right away; returns the
-   ``ImportSource``. Adding a stored folder again returns it unchanged.
-   Fails if the path is relative, cannot be read, or is inside or contains
-   the library folder.
-
-``remove_import_source``
-   ``{ "id": 1 }``. Forgets the folder and drops its waiting photos;
-   imported photos stay. Returns the remaining sources.
-
-``set_import_source_delete_originals``
-   ``{ "id": 1, "choice": "default" }``; ``choice`` is ``default``
-   (follow the ``delete_after_import`` setting), ``never``, ``ask`` or ``immediately``.
-   Returns the ``ImportSource``.
-
-``delete_originals_offers``
-   No arguments. Folders with imported photos whose originals can be
-   deleted: ``[{ "source_id": 1, "path": "/media/card", "photos": 120 }]``.
-   Read from the catalog only.
-
-``delete_originals_plan``
-   ``{ "source_id": 1 }``. What deleting would do: ``{ "source_id": 1,
-   "through_job_id": 340, "photos": 120, "files": 240, "bytes": 3000000000,
-   "duplicates": 4, "changed": 2 }`` (``changed`` photos stay). Reads the
-   folder, and, although shaped like a read, records photos whose
-   originals are all gone already as done (``import_job.source_removed_at``).
-   ``invalid_arguments`` for a folder culled in place, one that is
-   not writable, one still importing, or one whose folder overlaps the
-   library folder (nothing is deleted). ``changed`` also counts media files
-   whose size or modification time differ from the import.
-
-``delete_originals``
-   ``{ "source_id": 1, "through_job_id": 340 }``, the values from the
-   plan the user confirmed; photos imported later are not included. Starts
-   the background run and returns an ``OriginalsStatus``: ``{ "state":
-   "running", "source_id", "done", "total", "deleted", "gone", "files", "bytes",
-   "kept": [{ "photo_id", "reason" }] }``. ``state`` is ``idle``,
-   ``running``, ``completed`` or ``cancelled``. ``gone`` counts photos whose originals were already gone (not in
-   ``deleted``). Removing the import folder from the app stops the run
-   (``cancelled``). One run at a time
-   (``invalid_arguments`` otherwise). Permanent.
-
-``delete_originals_status``
-   No arguments. The current ``OriginalsStatus``.
-
-``cancel_delete_originals``
-   No arguments. Stops between photos; returns the ``OriginalsStatus``.
+   No arguments. The watched sources, as ``ImportSource``: ``id``,
+   ``path``, ``watch``, ``scanned_at`` and ``scan_error``. Now only the
+   open folder (:doc:`/features/folders`), or none.
 
 ``set_import_source_watch``
    ``{ "id": 1, "watch": false }``. Returns the ``ImportSource``.
@@ -313,8 +197,7 @@ Commands
    No arguments. The ``PipelineStatus``: number of photos ``queued``,
    ``imported``, ``duplicates`` and ``failed``; the ``active`` photo
    (``job_id``, ``file_name``, ``stage``) or ``null``; whether a scan is
-   running; and ``paused`` (why importing waits, for example no library
-   folder) or ``null``.
+   running; and ``paused`` (why importing waits, for example a full disk) or ``null``.
 
 ``pipeline_jobs``
    ``{ "filter": "all", "limit": 200, "before": 1234 }`` (all optional).
@@ -380,21 +263,9 @@ events from ``GET /api/events``.
 ``analysis_progress``
    The ``analysis_status``, sent after each analyzed photo.
 
-``sidecar_progress``
-   The ``sidecar_status``, sent when decisions change and after each
-   batch of sidecars is written.
-
 ``series_changed``
    ``{ "series": 12, "photos": 57 }``: series membership changed (after
-   analysis, an import, an edit or a settings change).
-
-``originals_progress``
-   An ``OriginalsStatus`` (see ``delete_originals``), sent while originals
-   are deleted and when the run ends.
-
-``export_progress``
-   An ``ExportStatus`` (see ``start_export``), sent about five times a
-   second during an export and when it ends.
+   analysis, new photos, an edit or a settings change).
 
 Example:
 

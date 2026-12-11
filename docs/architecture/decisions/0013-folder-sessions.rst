@@ -1,7 +1,11 @@
 ADR-0013: Folder Sessions with One Catalog per Folder
 =====================================================
 
-:Status: Accepted
+:Status: Accepted; amended by :doc:`ADR-0018 <0018-review-folder-only>`
+   (a folder session is now the only mode: there is no library to switch
+   to, the open folder is reopened at startup, and no sidecars are
+   written; with no folder open the app is idle on an empty in-memory
+   catalog)
 :Date: 2026-10-19
 
 Context
@@ -10,7 +14,7 @@ Context
 Picturesque was built around one Clean library: photos are copied into it
 (:doc:`ADR-0008 <0008-non-destructive-verified-import>`), and one catalog
 belongs to it, with photo paths stored relative to its folder
-(:doc:`/concepts/library-and-catalog`).
+(:doc:`/concepts/review-folder-and-catalog`).
 
 Early users asked to cull photos **where they already are**: a darktable
 collection, a dump folder, a memory card. They do not want a second
@@ -188,7 +192,7 @@ Validation
 References
 ----------
 
-- :doc:`/concepts/library-and-catalog`
+- :doc:`/concepts/review-folder-and-catalog`
 - :doc:`/architecture/data`
 - :doc:`ADR-0004 <0004-sqlite-catalog>`
 - :doc:`ADR-0008 <0008-non-destructive-verified-import>`

@@ -1,4 +1,4 @@
-//! The continuous import pipeline (ADR-0012, `docs/features/import.rst`).
+//! The continuous import pipeline (ADR-0012, ADR-0018).
 //!
 //! The open folder (ADR-0013) is the one *source*. Scanning it records
 //! every photo it holds as a *job*; a worker takes the jobs one at a time:

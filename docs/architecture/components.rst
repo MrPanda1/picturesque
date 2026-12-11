@@ -11,7 +11,7 @@ inward toward the domain
      ui[ui/<br/>Svelte 5 + TypeScript]
      desktop[picturesque-desktop<br/>Tauri 2 shell]
      devserver[picturesque-devserver<br/>HTTP, development only]
-     infra[picturesque-infra<br/>SQLite, decoding, geocoder, XMP, filesystem]
+     infra[picturesque-infra<br/>SQLite, decoding, XMP reader, filesystem]
      app[picturesque-app<br/>use cases + ports]
      core[picturesque-core<br/>domain]
 
@@ -35,26 +35,19 @@ Crates
    crates.
 
 ``picturesque-app``
-   Use cases (import, analyze, cull, export, settings) and the **ports** they
+   Use cases (scan, analyze, cull, settings) and the **ports** they
    need, defined as traits where they are consumed: catalog repositories,
-   file system, metadata reader, image decoder, geocoder,
-   sidecar writer, clock. Owns the command and event types exposed to the
+   file system, metadata reader, image decoder, clock. Owns the command and event types exposed to the
    UI, so both transports share one definition. Depends on ``core``.
-   ``sessions::Host`` runs the library or one folder culled in place at a
-   time, each as its own ``Api`` over its own catalog, and swaps them
+   ``sessions::Host`` runs one folder culled in place at a
+   time (or none), each as its own ``Api`` over its own catalog, and swaps them
    (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`).
-   ``originals`` plans and runs the optional deletion of imported
-   originals, re-verifying both sides before each photo (its plan also records photos
-   whose originals are already gone as done). Its ``after_import`` runs as the
-   pipeline's per-job hook (set in ``api.rs``) and deletes a verified
-   photo's originals at once in ``immediately`` mode; the pipeline names no
-   deletion logic
-   (:doc:`ADR-0017 </architecture/decisions/0017-delete-originals-after-import>`).
+   (:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
 
 ``picturesque-infra``
    Implementations of the ports: SQLite catalog (``rusqlite``), image
    decoding (:doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`),
-   offline geocoder, XMP reader and writer, file
+   XMP reader, file
    system and hashing. Native libraries and their types stay inside this
    crate. ``sessions::StandardSessions`` builds each session's context, shared by
    both entry points.

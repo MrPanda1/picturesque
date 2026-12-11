@@ -82,7 +82,7 @@ impl Default for AutoPickSettings {
     }
 }
 
-/// Watched import folders (`docs/features/import.rst`).
+/// Import settings for the open folder (ADR-0018).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]

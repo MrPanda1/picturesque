@@ -1,7 +1,8 @@
 ADR-0017: Optional Deletion of Originals After a Verified Import
 ================================================================
 
-:Status: Accepted; amends
+:Status: Superseded by :doc:`ADR-0018 <0018-review-folder-only>`: the fork
+   has no import copy and never deletes originals. It had amended
    :doc:`ADR-0008 <0008-non-destructive-verified-import>` and
    :doc:`ADR-0014 <0014-optional-source-deletion>`
 :Date: 2026-10-29

@@ -1,7 +1,9 @@
 ADR-0007: Offline Reverse Geocoding
 ===================================
 
-:Status: Accepted
+:Status: Superseded. The fork removed the reverse geocoder, places, the
+   place filter and the GeoNames data (commit 708e8f6;
+   :doc:`ADR-0018 <0018-review-folder-only>`).
 :Date: 2026-10-12
 
 Context

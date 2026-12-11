@@ -1,7 +1,8 @@
 ADR-0014: Optional Deletion of Source Files After a Verified Copy
 =================================================================
 
-:Status: Accepted
+:Status: Superseded by :doc:`ADR-0018 <0018-review-folder-only>`: the fork
+   has no copying of keepers and no Clear folder.
 :Date: 2026-10-19
 
 See also :doc:`ADR-0017 <0017-delete-originals-after-import>`, which
