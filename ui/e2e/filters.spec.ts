@@ -29,25 +29,25 @@ test("filters the timeline and keeps filters for the session", async ({
 
   await page.goto("/");
   const count = page.getByTestId("library-count");
-  await expect(count).toHaveText(`${all} photos`);
+  await expect(count).toHaveText(`${all} in Review`);
 
   // A date range.
   await page.getByTestId("filter-from").fill(DAY);
   await page.getByTestId("filter-to").fill(DAY);
-  await expect(count).toHaveText("5 photos");
+  await expect(count).toHaveText(`5 shown · ${all} in Review`);
   await expect(page.getByRole("button", { name: chip })).toBeVisible();
 
   // Filters survive a reload in the same session.
   await page.reload();
-  await expect(count).toHaveText("5 photos");
+  await expect(count).toHaveText(`5 shown · ${all} in Review`);
 
   // Removing the chip clears it; so does Clear all.
   await page.getByRole("button", { name: chip }).click();
-  await expect(count).toHaveText(`${all} photos`);
+  await expect(count).toHaveText(`${all} in Review`);
   await page.getByTestId("filter-from").fill(DAY);
   await expect(page.getByTestId("clear-filters")).toBeVisible();
   await page.getByTestId("clear-filters").click();
-  await expect(count).toHaveText(`${all} photos`);
+  await expect(count).toHaveText(`${all} in Review`);
 
   // A filter nothing matches.
   await page.getByTestId("filter-from").fill("1990-01-01");
@@ -55,7 +55,7 @@ test("filters the timeline and keeps filters for the session", async ({
   await expect(page.getByTestId("no-match")).toBeVisible();
   // The empty result offers the way back.
   await page.getByTestId("no-match-clear").click();
-  await expect(count).toHaveText(`${all} photos`);
+  await expect(count).toHaveText(`${all} in Review`);
 });
 
 test("shows the filtered photos right away after scrolling down", async ({
@@ -91,7 +91,9 @@ test("shows the filtered photos right away after scrolling down", async ({
   const last = days[days.length - 1]!;
   await page.getByTestId("filter-from").fill(last);
   await page.getByTestId("filter-to").fill(last);
-  await expect(page.getByTestId("library-count")).toHaveText("1 photo");
+  await expect(page.getByTestId("library-count")).toHaveText(
+    /^1 shown · \d+ in Review$/,
+  );
   // Without scrolling, the photo is shown.
   await expect(timeline.locator("button.tile")).toHaveCount(1);
   await expect(timeline.locator("button.tile")).toBeInViewport();
@@ -180,19 +182,19 @@ test("filters by camera with one click", async ({ page, request }) => {
   const one = cameras.getByRole("radio", { name: /^Filtercam One/ });
   await expect(one).toContainText("3");
   await one.click();
-  await expect(count).toHaveText("3 photos");
+  await expect(count).toHaveText(/^3 shown · \d+ in Review$/);
   await expect(one).toHaveAttribute("aria-checked", "true");
   await expect(
     page.getByRole("button", { name: "Remove filter Filtercam One" }),
   ).toBeVisible();
 
   await cameras.getByRole("radio", { name: /^Filtercam Two/ }).click();
-  await expect(count).toHaveText("1 photo");
+  await expect(count).toHaveText(/^1 shown · \d+ in Review$/);
   // Clicking the chosen camera again shows every camera.
   await cameras.getByRole("radio", { name: /^Filtercam Two/ }).click();
   await expect(cameras.getByRole("radio", { name: "Any" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
-  await expect(count).not.toHaveText("1 photo");
+  await expect(count).not.toHaveText(/^1 shown · \d+ in Review$/);
 });

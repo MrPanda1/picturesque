@@ -11,6 +11,13 @@ is known from the number of photos per day, only the rows on screen (and
 a margin around them) are drawn, and photo details are loaded page by
 page as you scroll. New photos appear as the folder's watcher finds them.
 
+The app opens maximised. **F** switches to full screen, from the timeline,
+the loupe or compare; **Esc** leaves it.
+
+The bar above the timeline shows how many photos are awaiting review
+(**48 in Review**; with a filter on, **12 shown · 48 in Review**), and the
+selected photo's file name and position (**IMG_0042.JPG 7 / 48**).
+
 There are no picks, rejects or star ratings: every photo stays in the
 folder, awaiting review, until it is printed or rejected
 (:doc:`/architecture/decisions/0019-no-culling-decisions`).
@@ -58,8 +65,10 @@ Loupe
 -----
 
 Double-click a photo, or press **Enter** on the selected one, to view it
-full screen. The photo is fitted to the window; zoom to 100% to check
-focus.
+large. The photo is fitted to the window; zoom to 100% to check
+focus. The bar at the bottom shows the file name and the position
+(**IMG_0042.JPG 7 / 48**), and with a filter on, how many photos are in
+Review.
 
 .. list-table::
    :header-rows: 1
@@ -75,8 +84,10 @@ focus.
      - Show or hide the information panel
    * - R
      - Switch between the RAW and the JPEG of a RAW+JPEG pair
+   * - F
+     - Full screen, or back to the window
    * - Esc
-     - Leave 100% zoom, then close the loupe
+     - Leave full screen, then 100% zoom, then close the loupe
 
 The information panel shows when and where the photo was taken (with the
 UTC offset when known), camera, lens, exposure (aperture, shutter speed,

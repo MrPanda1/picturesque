@@ -14,8 +14,11 @@ plays it again.
 
 Open your photo folder (**Open folder…** in the folder menu). The
 **Library** tab then shows every photo in it, newest day first. Scroll, or move
-with the arrow keys; **Enter** opens a photo full screen in the loupe,
+with the arrow keys; **Enter** opens a photo large in the loupe,
 where **Z** zooms to 100% to check focus (:doc:`/features/library`).
+The bar above the timeline shows how many photos are in Review and the
+selected photo's name and position. **F** switches to full screen; **Esc**
+leaves it.
 
 Photos taken in a burst are framed together as a **series**; the green
 border and ★ mark the best photo of each series (:doc:`/features/series`).

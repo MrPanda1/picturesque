@@ -45,8 +45,26 @@ Timeline
      - Make the photo the best of its series; again to withdraw the choice
        (:ref:`features-series`)
 
-P, X, U and the number keys do nothing for now; they are kept for Print,
-Reject, Undo and the number of copies.
+P, X, U, +, =, - and the number keys do nothing for now; they are kept for
+Print, Reject, Undo and the number of copies.
+
+Anywhere
+--------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Action
+   * - F
+     - Full screen, or back to the window. Works in the timeline, the loupe
+       and compare.
+   * - Esc
+     - Leave full screen. While full screen, Esc only does this; press it
+       again to close the loupe or clear the selection.
+   * - ?
+     - Show the shortcuts and help
 
 Loupe
 -----

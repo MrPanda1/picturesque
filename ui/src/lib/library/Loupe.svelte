@@ -307,7 +307,15 @@
         disabled={index === 0}
         aria-label="Previous photo"><Icon name="chevron-left" /></button
       >
-      <span data-testid="loupe-position">{index + 1} / {store.total}</span>
+      <span class="where"
+        ><span class="name" data-testid="loupe-file-name"
+          >{photo?.file_name ?? ""}</span
+        >
+        <span data-testid="loupe-position">{index + 1} / {store.total}</span
+        >{#if store.reviewTotal !== store.total}<span class="muted"
+            >· {store.reviewTotal} in Review</span
+          >{/if}</span
+      >
       <button
         onclick={() => go(1)}
         disabled={index >= store.total - 1}
@@ -569,6 +577,18 @@
 
   .toolbar button[aria-pressed="true"] {
     background: #3a3a36;
+  }
+
+  .where {
+    display: inline-flex;
+    gap: 0.5rem;
+    padding: 0 0.3rem;
+  }
+
+  .where .name {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .pair {

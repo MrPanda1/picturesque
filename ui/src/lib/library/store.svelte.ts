@@ -46,11 +46,18 @@ export class LibraryStore {
   private ranking: Ranking | null = null;
   /** The heading of the ranked list `facets` were loaded for. */
   private rankedLabel = $state<string | null>(null);
+  /** Photos in the folder without filters; `null` when no filter is on. */
+  private unfilteredTotal = $state<number | null>(null);
 
   constructor(private readonly api: LibraryApi) {}
 
   get total(): number {
     return this.facets?.total ?? 0;
+  }
+
+  /** Every photo in the open folder, awaiting review, whatever the filters. */
+  get reviewTotal(): number {
+    return this.unfilteredTotal ?? this.total;
   }
 
   get sections(): Section[] {
@@ -110,11 +117,13 @@ export class LibraryStore {
         await this.loadRanked(this.ranking, generation);
         return;
       }
-      const [facets, page] = await Promise.all([
+      const [facets, page, unfiltered] = await Promise.all([
         this.api.photoFacets(this.filter),
         this.api.queryPhotos({ ...this.filter, limit: PAGE }),
+        this.loadUnfiltered(),
       ]);
       if (generation !== this.generation) return;
+      this.unfilteredTotal = unfiltered;
       this.sort = this.filter.sort;
       this.rankedLabel = null;
       this.facets = facets;
@@ -127,6 +136,12 @@ export class LibraryStore {
     } finally {
       this.loading = false;
     }
+  }
+
+  /** The folder's photo count when filters hide some, else `null`. */
+  private async loadUnfiltered(): Promise<number | null> {
+    const filtered = Object.keys(this.filter).some((k) => k !== "sort");
+    return filtered ? (await this.api.photoFacets()).total : null;
   }
 
   /** Reloads only the counts (after decisions changed). */
@@ -155,7 +170,10 @@ export class LibraryStore {
         await this.loadRanked(this.ranking, generation);
         return;
       }
-      const facets = await this.api.photoFacets(this.filter);
+      const [facets, unfiltered] = await Promise.all([
+        this.api.photoFacets(this.filter),
+        this.loadUnfiltered(),
+      ]);
       const photos: PhotoSummary[] = [];
       let cursor: string | null = null;
       do {
@@ -168,6 +186,7 @@ export class LibraryStore {
         photos.push(...page.photos);
         cursor = page.next_cursor;
       } while (cursor !== null && photos.length < want);
+      this.unfilteredTotal = unfiltered;
       this.sort = this.filter.sort;
       // A refresh can overtake the load that cleared a search.
       this.rankedLabel = null;

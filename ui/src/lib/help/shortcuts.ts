@@ -63,7 +63,11 @@ export const SHORTCUTS: ShortcutGroup[] = [
   },
   {
     title: "Anywhere",
-    items: [{ keys: ["?"], action: "Show these shortcuts and help" }],
+    items: [
+      { keys: ["F"], action: "Full screen, or back to the window" },
+      { keys: ["Esc"], action: "Leave full screen (before anything else)" },
+      { keys: ["?"], action: "Show these shortcuts and help" },
+    ],
   },
 ];
 

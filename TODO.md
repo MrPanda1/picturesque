@@ -40,11 +40,12 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 
 ## Phase 2 — Review interface
 
-- [ ] Strip AI scores and panels and library-management controls from the review screen (§4.1)
+- [x] Strip AI scores and panels and library-management controls from the review screen (§4.1)
   - [x] Pick/reject/rating controls, flag and rating filters, **Move rejects…** (ADR-0019)
-- [ ] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
-- [ ] Keep thumbnail strip, series navigation and comparison
-- [ ] Show filename, position and the count of photos awaiting review
+  - Kept: technical quality scores and filters, Re-analyze, Activity's Watch / Check now, Statistics. Undecided: the main tab is still called **Library**, and the **Recently imported** sort.
+- [x] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
+- [x] Keep thumbnail strip, series navigation and comparison (grid, loupe series ribbon, compare on C)
+- [x] Show filename, position and the count of photos awaiting review
 - [ ] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
 - [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
   - Note: Space toggles the focused photo in the selection (grid), so arrows and Space build a selection for C; keep it when P/X change meaning.

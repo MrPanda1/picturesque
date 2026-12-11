@@ -69,6 +69,11 @@
       .filter((id): id is number => id !== undefined),
   );
 
+  /** The photo keyboard actions apply to, shown in the toolbar. */
+  const focused = $derived(
+    selection.focus === null ? undefined : store.photos[selection.focus],
+  );
+
   /** Index of the photo open in the loupe. */
   let loupe = $state<number | null>(null);
   let layout = $state<Layout>();
@@ -315,8 +320,17 @@
         data-testid="toggle-filters"><Icon name="funnel" /> Filters</button
       >
       <span data-testid="library-count"
-        >{`${store.total} ${store.total === 1 ? "photo" : "photos"}`}</span
+        >{store.reviewTotal === store.total
+          ? `${store.total} in Review`
+          : `${store.total} shown · ${store.reviewTotal} in Review`}</span
       >
+      {#if focused}
+        <span class="current" data-testid="library-current"
+          ><span class="name">{focused.file_name}</span>
+          <span class="muted">{(selection.focus ?? 0) + 1} / {store.total}</span
+          ></span
+        >
+      {/if}
       {#each filters.chips as chip (chip.label)}
         <span class="chip"
           >{chip.label}
@@ -376,7 +390,7 @@
           small
           label="Re-analyze"
           disabled={selectedIds.length === 0}
-          title="Analyze the selected photos again (quality, series, faces and AI scores)"
+          title="Analyze the selected photos again (quality scores and series)"
         />
       </div>
       <!-- Status stays at the right, even when the bar wraps. -->
@@ -461,6 +475,19 @@
     gap: 0.5rem 0.75rem;
     padding-bottom: 0.6rem;
     font-size: 0.9rem;
+  }
+
+  .current {
+    display: inline-flex;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .current .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 20rem;
   }
 
   .group {

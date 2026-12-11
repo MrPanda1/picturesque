@@ -180,6 +180,25 @@ describe("LibraryStore", () => {
 });
 
 describe("LibraryStore filters", () => {
+  it.each([
+    [{}, 700, 1],
+    [{ sort: "captured_asc" as const }, 700, 1],
+    [{ lens: "RF50" }, 900, 2],
+  ])("counts every photo in Review with %o", async (filter, review, calls) => {
+    const api = backend(700);
+    vi.mocked(api.photoFacets).mockImplementation(async (f) =>
+      facets(f ? 700 : 900),
+    );
+    const store = new LibraryStore(api);
+
+    await store.setFilter(filter);
+    expect(store.total).toBe(700);
+    expect(store.reviewTotal).toBe(review);
+    expect(api.photoFacets).toHaveBeenCalledTimes(calls);
+    await store.refresh();
+    expect(store.reviewTotal).toBe(review);
+  });
+
   it("sends the filter with facets and every page", async () => {
     const api = backend(700);
     const store = new LibraryStore(api);

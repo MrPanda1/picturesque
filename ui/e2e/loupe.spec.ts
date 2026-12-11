@@ -114,3 +114,50 @@ test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({
     await call(request, "update_settings", { pair_view: "image" });
   }
 });
+
+test("F enters full screen and Esc leaves it before closing the loupe", async ({
+  page,
+  request,
+}) => {
+  await importFiles(request, {
+    "fullscreen/a.JPG": {
+      bytes: jpeg(9101),
+      time: new Date("2002-04-04T10:00:00"),
+    },
+  });
+  await page.goto("/");
+  const inFullScreen = () =>
+    page.evaluate(() => document.fullscreenElement !== null);
+  const tile = page
+    .locator("[data-photo-id]")
+    .filter({ has: page.locator('img[alt="a.JPG"]') })
+    .first();
+  await tile.click();
+
+  // The toolbar shows the photo, its position and the photos in Review.
+  const current = page.getByTestId("library-current");
+  await expect(current).toContainText("a.JPG");
+  await expect(current).toContainText(/\d+ \/ \d+/);
+  await expect(page.getByTestId("library-count")).toHaveText(/^\d+ in Review$/);
+
+  // From the grid.
+  await page.keyboard.press("f");
+  await expect.poll(inFullScreen).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(inFullScreen).toBe(false);
+  // Esc left full screen only: the selection is kept.
+  await expect(tile).toHaveAttribute("aria-pressed", "true");
+
+  // From the loupe, which shows the file name.
+  await page.keyboard.press("Enter");
+  const loupe = page.getByTestId("loupe");
+  await expect(loupe).toBeVisible();
+  await expect(page.getByTestId("loupe-file-name")).toHaveText("a.JPG");
+  await page.keyboard.press("F");
+  await expect.poll(inFullScreen).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(inFullScreen).toBe(false);
+  await expect(loupe).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(loupe).toBeHidden();
+});

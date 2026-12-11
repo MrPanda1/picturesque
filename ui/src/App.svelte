@@ -14,6 +14,7 @@
   import HelpDialog from "./lib/help/HelpDialog.svelte";
   import Icon, { type IconName } from "./lib/components/Icon.svelte";
   import { tourWanted } from "./lib/tour/policy";
+  import { FullScreen } from "./lib/api/window";
 
   type Tab = "library" | "activity" | "statistics" | "settings";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -92,6 +93,20 @@
     help = true;
   }
 
+  const fullScreen = new FullScreen();
+
+  /** F toggles full screen and Esc leaves it, before the views below see
+   * the key (captured first). Help handles its own keys. */
+  function onkeydowncapture(e: KeyboardEvent) {
+    const target = e.target instanceof Element ? e.target : null;
+    if (help || target?.closest("input, select, textarea, [contenteditable]"))
+      return;
+    if (fullScreen.onkey(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }
+
   /** Another folder was opened. */
   function switched(next: Settings) {
     settings = next;
@@ -121,7 +136,7 @@
   });
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onkeydowncapture} />
 
 <div class="app">
   <header>

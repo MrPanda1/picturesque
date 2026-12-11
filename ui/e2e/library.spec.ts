@@ -29,7 +29,7 @@ test("shows the library as a virtualized timeline grouped by day", async ({
   await page.goto("/");
 
   await expect(page.getByTestId("library-count")).toHaveText(
-    `${facets.total} photos`,
+    `${facets.total} in Review`,
   );
   const headers = page.getByTestId("day-header");
   await expect(headers.first()).toBeVisible();
