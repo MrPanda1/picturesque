@@ -282,3 +282,31 @@ fn forgets_and_prunes_folders_not_opened_for_a_while() {
     let recent = &host.call("get_settings", serde_json::Value::Null).unwrap()["recent_folders"];
     assert_eq!(recent.as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn refuses_a_review_folder_that_overlaps_an_output_folder() {
+    let f = factory();
+    f.world
+        .settings
+        .save_settings(&Settings {
+            print_folder: Some("/shoot/print".into()),
+            completed_folder: Some("/other".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let host = host(&f);
+
+    for path in ["/shoot", "/other"] {
+        let err = host
+            .call("open_folder", json!({ "path": path }))
+            .unwrap_err();
+        assert_eq!(err.code, ApiErrorCode::InvalidArguments, "{path}");
+        assert!(
+            err.message.contains("is inside") || err.message.contains("different"),
+            "{}",
+            err.message
+        );
+    }
+    let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
+    assert_eq!(settings["open_folder"], serde_json::Value::Null);
+}

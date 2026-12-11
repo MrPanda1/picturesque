@@ -6,6 +6,42 @@ restart is needed. Invalid values are rejected with a message explaining
 what to change, and nothing is saved when any value in a change is
 invalid.
 
+.. _reference-settings-station-folders:
+
+``print_folder``, ``reject_folder``, ``completed_folder``
+---------------------------------------------------------
+
+The station's output folders (:doc:`/features/station-folders`); the
+Review folder is ``open_folder``. In the Settings tab: **Folders**.
+
+:Type: absolute path, or ``null`` while not set
+:Default: ``null``
+:Values: an existing folder you can write to. The four folders (with the
+   open folder) must all differ and none may be inside another, compared
+   after normalising the path and, on Windows, ignoring case. Print may be
+   on another drive. In ``update_settings``, a folder left out is unchanged
+   and ``null`` clears it.
+
+.. _reference-settings-copies:
+
+``copies``
+----------
+
+How many copies a print makes. In the Settings tab: **Printing**.
+
+:Type: object with ``default`` and ``max``
+:Default: ``{ "default": 1, "max": 99 }``
+:Values: ``max``: 1–99. ``default``: 1 to ``max``.
+
+``auto_advance``, ``confirm_reject``
+------------------------------------
+
+Whether the next photo is shown after printing or rejecting, and whether
+rejecting asks first. In the Settings tab: **Printing**.
+
+:Type: booleans
+:Default: ``auto_advance``: ``true``; ``confirm_reject``: ``false``
+
 .. _reference-settings-pair-view:
 
 ``pair_view``
@@ -80,7 +116,8 @@ them.
 
 The folder being reviewed, and the folders opened recently
 (:doc:`/features/folders`). They are changed with the ``open_folder``
-command (:doc:`api`), not with ``update_settings``.
+command (:doc:`api`), not with ``update_settings``. Opening a folder that
+overlaps an output folder is refused (:doc:`/features/station-folders`).
 
 :Type: ``open_folder``: absolute path, or ``null`` when no folder is open.
    ``recent_folders``: list of ``{ "path", "opened_at" }``, most recent
@@ -108,11 +145,19 @@ API
         "import": { "rescan_minutes": 5 },
         "onboarding": { "tour_done": false },
         "open_folder": null, "recent_folders": [],
-        "pair_view": "image" }
+        "pair_view": "image",
+        "print_folder": null, "reject_folder": null, "completed_folder": null,
+        "copies": { "default": 1, "max": 99 },
+        "auto_advance": true, "confirm_reject": false }
 
 ``update_settings``
    Arguments: any subset of the settings. Unknown fields are rejected.
    Returns all settings after the change.
+
+   .. code-block:: json
+
+      { "print_folder": "D:\\Print", "reject_folder": null,
+        "copies": { "default": 2, "max": 10 } }
 
    .. code-block:: console
 

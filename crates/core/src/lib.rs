@@ -11,6 +11,7 @@ pub mod hash;
 pub mod media;
 pub mod metadata;
 pub mod naming;
+pub mod paths;
 pub mod photo;
 pub mod pixels;
 pub mod quality;

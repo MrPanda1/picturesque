@@ -225,6 +225,8 @@ impl Host {
     fn open(&self, folder: &Path) -> Result<Value, ApiError> {
         let _switching = self.switching.lock().expect("switch lock");
         self.check_folder(folder)?;
+        let stored = self.home.load_settings().map_err(storage)?;
+        crate::settings::check_review(folder, &stored).map_err(invalid)?;
         let session = Self::build(&self.factory, &self.home, Some(folder))?;
 
         let mut settings = self.home.load_settings().map_err(storage)?;

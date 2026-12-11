@@ -31,6 +31,10 @@
     /** The open folder photo paths are relative to; `null` when none is
      * open, `undefined` until the settings are loaded. */
     openFolder?: string | null;
+    /** Print, Reject and Completed are not all chosen yet. */
+    outputsMissing?: boolean;
+    /** Opens Settings. */
+    onsettings?: () => void;
   }
 
   let {
@@ -43,6 +47,8 @@
     selection = new Selection(),
     analysis = new AnalysisProgress(api),
     openFolder,
+    outputsMissing = false,
+    onsettings,
   }: Props = $props();
 
   const filters = new Filters();
@@ -287,6 +293,15 @@
 <svelte:window {onkeydown} />
 
 <section class="library" aria-label="Review" bind:this={section}>
+  {#if outputsMissing}
+    <p class="outputs-notice" role="status" data-testid="outputs-missing">
+      Set the Print, Reject and Completed folders in Settings before printing or
+      rejecting.
+      {#if onsettings}
+        <button class="small" onclick={onsettings}>Open Settings</button>
+      {/if}
+    </p>
+  {/if}
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
@@ -569,6 +584,18 @@
     flex-direction: column;
     align-items: center;
     gap: 0.6rem;
+  }
+
+  .outputs-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 0 0 0.6rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    font-size: 0.9rem;
   }
 
   .empty {

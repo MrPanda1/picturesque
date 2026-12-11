@@ -7,15 +7,46 @@
     type SettingsUpdate,
   } from "../api";
   import type { PairView } from "../api";
+  import PathInput from "../components/PathInput.svelte";
 
   interface Props {
     /** Called whenever settings are loaded or saved. */
     onchange?: (settings: Settings) => void;
     /** Shows the review tour again. */
     ontour?: () => void;
+    /** Chooses another Review folder (the same as Open folder…). */
+    onopenfolder?: () => void;
   }
 
-  let { onchange, ontour }: Props = $props();
+  let { onchange, ontour, onopenfolder }: Props = $props();
+
+  /** The output folders, as typed; "" is not set. */
+  const OUTPUTS = [
+    {
+      key: "print_folder",
+      label: "Print",
+      hint: "Print copies go here for the printer software.",
+    },
+    {
+      key: "reject_folder",
+      label: "Reject",
+      hint: "Rejected originals are moved here.",
+    },
+    {
+      key: "completed_folder",
+      label: "Completed",
+      hint: "Originals are moved here once printed.",
+    },
+  ] as const;
+  type Output = (typeof OUTPUTS)[number]["key"];
+  let folders = $state<Record<Output, string>>({
+    print_folder: "",
+    reject_folder: "",
+    completed_folder: "",
+  });
+  let copies = $state({ default: 1, max: 99 });
+  let autoAdvance = $state(true);
+  let confirmReject = $state(false);
 
   let saved = $state<Settings | null>(null);
   let pairView = $state<PairView>("image");
@@ -47,9 +78,20 @@
         weights.exposure !== saved.ranking.exposure ||
         weights.noise !== saved.ranking.noise),
   );
+  const folderChanged = (key: Output) =>
+    saved !== null && folders[key].trim() !== (saved[key] ?? "");
+  const copiesChanged = $derived(
+    saved !== null &&
+      (copies.default !== saved.copies.default ||
+        copies.max !== saved.copies.max),
+  );
   const dirty = $derived(
     saved !== null &&
       (pairView !== saved.pair_view ||
+        OUTPUTS.some((o) => folderChanged(o.key)) ||
+        copiesChanged ||
+        autoAdvance !== saved.auto_advance ||
+        confirmReject !== saved.confirm_reject ||
         seriesChanged ||
         rankingChanged ||
         rescanMinutes !== saved.import.rescan_minutes),
@@ -68,6 +110,10 @@
     maxDistance = settings.series.max_distance;
     rescanMinutes = settings.import.rescan_minutes;
     weights = { ...settings.ranking };
+    for (const o of OUTPUTS) folders[o.key] = settings[o.key] ?? "";
+    copies = { ...settings.copies };
+    autoAdvance = settings.auto_advance;
+    confirmReject = settings.confirm_reject;
     onchange?.(settings);
   }
 
@@ -84,6 +130,12 @@
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
       if (pairView !== saved.pair_view) update.pair_view = pairView;
+      for (const o of OUTPUTS)
+        if (folderChanged(o.key)) update[o.key] = folders[o.key].trim() || null;
+      if (copiesChanged) update.copies = { ...copies };
+      if (autoAdvance !== saved.auto_advance) update.auto_advance = autoAdvance;
+      if (confirmReject !== saved.confirm_reject)
+        update.confirm_reject = confirmReject;
       apply(await updateSettings(update));
       notice = "Saved.";
     } catch (e) {
@@ -105,6 +157,89 @@
       {/if}
     </span>
   </div>
+
+  <fieldset class="field group" data-testid="settings-folders">
+    <legend class="label">Folders</legend>
+    <div class="folder">
+      <span class="name">Review</span>
+      <span class="path" data-testid="review-folder"
+        >{saved?.open_folder ?? "No folder open"}</span
+      >
+      {#if onopenfolder}
+        <button
+          class="small"
+          onclick={onopenfolder}
+          data-testid="change-review-folder">Change…</button
+        >
+      {/if}
+    </div>
+    <p class="hint muted">
+      Photos from the camera arrive here and are reviewed in place.
+    </p>
+    {#each OUTPUTS as o (o.key)}
+      <div class="folder">
+        <span class="name">{o.label}</span>
+        <PathInput
+          label={`${o.label} folder`}
+          placeholder="Not set"
+          bind:value={folders[o.key]}
+          onsubmit={() => void save()}
+          testid={o.key}
+        />
+        <button
+          class="small"
+          disabled={!folders[o.key]}
+          onclick={() => (folders[o.key] = "")}
+          data-testid={`clear-${o.key}`}>Clear</button
+        >
+      </div>
+      <p class="hint muted">{o.hint}</p>
+    {/each}
+    <p class="hint muted">
+      The four folders must be different, and none may be inside another. Print
+      may be on another drive.
+    </p>
+  </fieldset>
+
+  <fieldset class="field group">
+    <legend class="label">Printing</legend>
+    <label class="inline">
+      Default copies
+      <input
+        type="number"
+        min="1"
+        max={copies.max}
+        bind:value={copies.default}
+        data-testid="copies-default"
+      />
+    </label>
+    <label class="inline">
+      Maximum copies
+      <input
+        type="number"
+        min="1"
+        max="99"
+        bind:value={copies.max}
+        data-testid="copies-max"
+      />
+    </label>
+    <label class="inline">
+      <input
+        type="checkbox"
+        bind:checked={autoAdvance}
+        data-testid="auto-advance"
+      />
+      Move to the next photo after printing or rejecting
+    </label>
+    <label class="inline">
+      <input
+        type="checkbox"
+        bind:checked={confirmReject}
+        data-testid="confirm-reject"
+      />
+      Ask before rejecting a photo
+    </label>
+  </fieldset>
 
   <div class="field">
     <label class="inline">
@@ -136,7 +271,7 @@
     </p>
   </div>
 
-  <fieldset class="field series">
+  <fieldset class="field group">
     <legend class="label">Series</legend>
     <label class="inline">
       Longest pause between shots
@@ -243,10 +378,30 @@
     font-size: 0.85rem;
   }
 
-  .series {
+  .group {
     border: none;
     margin: 0;
     padding: 0;
+  }
+
+  .folder {
+    display: grid;
+    grid-template-columns: 6rem 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .folder .name {
+    font-weight: 600;
+  }
+
+  .folder .path {
+    overflow-wrap: anywhere;
+  }
+
+  .inline input[type="checkbox"] {
+    width: auto;
   }
 
   .inline {

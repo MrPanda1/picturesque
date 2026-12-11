@@ -25,7 +25,9 @@ Commands
    ``{ "path": "C:\\Photos\\Review" }``. Closes the folder open now and
    reviews this folder in place (:doc:`/features/folders`). Returns the
    settings as the folder sees them. A relative path, a folder that cannot
-   be read and a whole disk are ``invalid_arguments``.
+   be read, a whole disk and a folder that is, holds or lies inside an
+   output folder (:doc:`/features/station-folders`) are
+   ``invalid_arguments``.
 
 ``query_photos``
    A ``PhotoQuery``; every field is optional and filters combine:

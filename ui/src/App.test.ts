@@ -24,6 +24,12 @@ vi.mock("./lib/api", async (importOriginal) => {
         open_folder: null,
         recent_folders: [],
         pair_view: "image",
+        print_folder: null,
+        reject_folder: null,
+        completed_folder: null,
+        copies: { default: 1, max: 99 },
+        auto_advance: true,
+        confirm_reject: false,
       }),
     onAppEvent: () => () => {},
     photoFacets: () =>
@@ -84,6 +90,10 @@ describe("App", () => {
 
     render(App);
 
+    // Nothing can be printed or rejected until the output folders are set.
+    expect(await screen.findByTestId("outputs-missing")).toHaveTextContent(
+      "Set the Print, Reject and Completed folders in Settings",
+    );
     const empty = await screen.findByTestId("library-empty");
     expect(empty).toHaveTextContent("No folder open");
     // Without a folder dialog (a browser), the folder menu asks for a path.

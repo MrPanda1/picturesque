@@ -55,8 +55,11 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 
 ## Phase 3 — Immediate file routing
 
-- [ ] Settings: Review, Print, Reject and Completed folders, with validation (no overlap, no watching our own output) (§3)
+- [x] Settings: Review, Print, Reject and Completed folders, with validation (no overlap, no watching our own output) (§3)
+  - Review is `open_folder` (Open folder… and Settings → Change… are the same); `print_folder`, `reject_folder`, `completed_folder` are `null` until chosen, and `null` in `update_settings` clears one. Each must be an existing writable folder; the four must differ and none may be inside another (lexical, case-insensitive on Windows, `core::paths`; links are not resolved). `open_folder` is refused when it overlaps an output folder. The Review screen shows a notice until all three are set.
 - [ ] Settings table from §11 (defaults, persisted)
+  - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; nothing uses the last three yet. Series threshold already existed (10 s).
+  - Exists without a setting: EXIF orientation is always applied to previews (`infra/images/vips.rs`); the last folder is always reopened at startup; the window always starts maximised (`tauri.conf.json`). Decide whether these need switches.
 - [ ] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
 - [ ] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
 - [ ] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)

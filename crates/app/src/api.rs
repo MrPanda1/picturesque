@@ -182,7 +182,7 @@ impl Api {
         }
         Ok(Self {
             pipeline,
-            settings: SettingsService::new(ctx.settings_store),
+            settings: SettingsService::new(ctx.settings_store, Arc::clone(&ctx.fs)),
             thumbnails,
             catalog: ctx.catalog,
             analysis,
@@ -637,7 +637,13 @@ mod tests {
                 "onboarding": { "tour_done": false },
                 "open_folder": null,
                 "recent_folders": [],
-                "pair_view": "image"
+                "pair_view": "image",
+                "print_folder": null,
+                "reject_folder": null,
+                "completed_folder": null,
+                "copies": { "default": 1, "max": 99 },
+                "auto_advance": true,
+                "confirm_reject": false
             })
         );
     }

@@ -43,6 +43,10 @@ What changes in the folder
 A folder that cannot be written to (a read-only card, a network share)
 can still be opened and reviewed.
 
+The open folder is the station's **Review** folder; it cannot be, hold or
+lie inside the Print, Reject or Completed folder
+(:doc:`station-folders`).
+
 Switching folders
 -----------------
 

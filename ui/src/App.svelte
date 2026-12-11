@@ -7,6 +7,7 @@
   import { ringState } from "./lib/activity/ring";
   import { AnalysisProgress } from "./lib/library/analysis.svelte";
   import FolderSwitcher from "./lib/session/FolderSwitcher.svelte";
+  import { outputsSet } from "./lib/session/session";
   import LibraryView from "./lib/library/LibraryView.svelte";
   import { pairSetting } from "./lib/library/pair-view.svelte";
   import SettingsPanel from "./lib/settings/SettingsPanel.svelte";
@@ -195,6 +196,8 @@
             importing={pipeline.busy}
             {analysis}
             openFolder={settings === null ? undefined : settings.open_folder}
+            outputsMissing={settings !== null && !outputsSet(settings)}
+            onsettings={() => (tab = "settings")}
             {tour}
             ontourend={() => void endTour()}
           />
@@ -208,6 +211,7 @@
         <div class="view page settings" hidden={tab !== "settings"}>
           <SettingsPanel
             onchange={(s) => (settings = s)}
+            onopenfolder={() => void switcher?.chooseFolder()}
             ontour={() => {
               replayTour = true;
               tab = "library";

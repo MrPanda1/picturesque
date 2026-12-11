@@ -1,4 +1,7 @@
-//! User settings: series, ranking and how photos are shown.
+//! User settings: the station's folders, printing, series, ranking and
+//! how photos are shown.
+
+mod folders;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -11,12 +14,15 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ports::catalog::CatalogError;
+use crate::ports::fs::FileSystem;
 use crate::ports::settings::SettingsStore;
+
+pub use folders::{CopySettings, check_review};
 
 /// User settings. Missing fields in stored settings take their defaults,
 /// and fields no longer known (settings of removed features) are ignored,
 /// so settings can change without a migration.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
 pub struct Settings {
@@ -37,6 +43,42 @@ pub struct Settings {
     /// Which file of a RAW+JPEG pair the grid and loupe show.
     #[ts(type = "\"image\" | \"raw\"")]
     pub pair_view: PairView,
+    /// Where print copies are written for the printer software; `None`
+    /// until chosen. The Review folder is `open_folder`.
+    #[ts(type = "string | null")]
+    pub print_folder: Option<PathBuf>,
+    /// Where rejected originals go; `None` until chosen.
+    #[ts(type = "string | null")]
+    pub reject_folder: Option<PathBuf>,
+    /// Where printed originals go; `None` until chosen.
+    #[ts(type = "string | null")]
+    pub completed_folder: Option<PathBuf>,
+    /// How many copies a print makes.
+    pub copies: CopySettings,
+    /// Move to the next photo after printing or rejecting.
+    pub auto_advance: bool,
+    /// Ask before rejecting a photo.
+    pub confirm_reject: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            series: SeriesSettings::default(),
+            ranking: RankingSettings::default(),
+            import: ImportSettings::default(),
+            onboarding: OnboardingSettings::default(),
+            open_folder: None,
+            recent_folders: Vec::new(),
+            pair_view: PairView::default(),
+            print_folder: None,
+            reject_folder: None,
+            completed_folder: None,
+            copies: CopySettings::default(),
+            auto_advance: true,
+            confirm_reject: false,
+        }
+    }
 }
 
 /// A folder culled in place, for the list of recent folders.
@@ -138,7 +180,8 @@ impl SeriesSettings {
     }
 }
 
-/// A change to some settings; absent fields are left as they are.
+/// A change to some settings; absent fields are left as they are. A
+/// folder given as `null` is cleared.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, TS)]
 #[serde(default, deny_unknown_fields)]
 #[ts(export)]
@@ -153,6 +196,21 @@ pub struct SettingsUpdate {
     pub onboarding: Option<OnboardingSettings>,
     #[ts(type = "\"image\" | \"raw\"", optional)]
     pub pair_view: Option<PairView>,
+    #[serde(with = "folders::present")]
+    #[ts(type = "string | null", optional)]
+    pub print_folder: Option<Option<PathBuf>>,
+    #[serde(with = "folders::present")]
+    #[ts(type = "string | null", optional)]
+    pub reject_folder: Option<Option<PathBuf>>,
+    #[serde(with = "folders::present")]
+    #[ts(type = "string | null", optional)]
+    pub completed_folder: Option<Option<PathBuf>>,
+    #[ts(optional)]
+    pub copies: Option<CopySettings>,
+    #[ts(optional)]
+    pub auto_advance: Option<bool>,
+    #[ts(optional)]
+    pub confirm_reject: Option<bool>,
 }
 
 /// Why settings could not be read or changed.
@@ -183,6 +241,7 @@ impl From<CatalogError> for SettingsError {
 /// Reads and validates changes to [`Settings`].
 pub struct SettingsService {
     store: Arc<dyn SettingsStore>,
+    fs: Arc<dyn FileSystem>,
 }
 
 impl fmt::Debug for SettingsService {
@@ -192,8 +251,8 @@ impl fmt::Debug for SettingsService {
 }
 
 impl SettingsService {
-    pub fn new(store: Arc<dyn SettingsStore>) -> Self {
-        Self { store }
+    pub fn new(store: Arc<dyn SettingsStore>, fs: Arc<dyn FileSystem>) -> Self {
+        Self { store, fs }
     }
 
     pub fn get(&self) -> Result<Settings, SettingsError> {
@@ -243,171 +302,28 @@ impl SettingsService {
         if let Some(view) = update.pair_view {
             settings.pair_view = view;
         }
+        if let Some(copies) = update.copies {
+            settings.copies = copies.validate()?;
+        }
+        if let Some(on) = update.auto_advance {
+            settings.auto_advance = on;
+        }
+        if let Some(on) = update.confirm_reject {
+            settings.confirm_reject = on;
+        }
+        folders::apply(
+            &mut settings,
+            folders::FolderUpdate {
+                print: update.print_folder,
+                reject: update.reject_folder,
+                completed: update.completed_folder,
+            },
+            self.fs.as_ref(),
+        )?;
         self.store.save_settings(&settings)?;
         Ok(settings)
     }
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use std::sync::Mutex;
-
-    use super::*;
-
-    /// Settings kept in memory.
-    #[derive(Default)]
-    pub struct MemorySettings(pub Mutex<Option<Settings>>);
-
-    impl SettingsStore for MemorySettings {
-        fn load_settings(&self) -> Result<Settings, CatalogError> {
-            Ok(self.0.lock().unwrap().clone().unwrap_or_default())
-        }
-
-        fn save_settings(&self, settings: &Settings) -> Result<(), CatalogError> {
-            *self.0.lock().unwrap() = Some(settings.clone());
-            Ok(())
-        }
-    }
-
-    fn service() -> (SettingsService, Arc<MemorySettings>) {
-        let store = Arc::new(MemorySettings::default());
-        (SettingsService::new(store.clone()), store)
-    }
-
-    #[test]
-    fn defaults_when_nothing_is_saved() {
-        let (service, _) = service();
-
-        assert_eq!(service.get().unwrap(), Settings::default());
-    }
-
-    #[test]
-    fn invalid_update_saves_nothing() {
-        let (service, store) = service();
-
-        let result = service.update(SettingsUpdate {
-            pair_view: Some(PairView::Raw),
-            series: Some(SeriesSettings {
-                max_gap_seconds: 0,
-                max_distance: 0,
-            }),
-            ..Default::default()
-        });
-
-        assert!(result.is_err());
-        assert_eq!(store.load_settings().unwrap(), Settings::default());
-    }
-
-    #[test]
-    fn stored_settings_missing_fields_take_defaults() {
-        let settings: Settings = serde_json::from_str("{}").unwrap();
-
-        assert_eq!(settings, Settings::default());
-    }
-
-    #[test]
-    fn stored_settings_with_removed_fields_still_load() {
-        let settings: Settings = serde_json::from_str(
-            r#"{"library_root": "/photos/Clean", "path_template": "{year}",
-                "delete_after_import": true, "open_folder": "/shoot",
-                "auto_pick": {"enabled": true, "min_quality": 0.5},
-                "pair_view": "raw"}"#,
-        )
-        .unwrap();
-
-        assert_eq!(settings.open_folder, Some("/shoot".into()));
-        assert_eq!(settings.pair_view, PairView::Raw);
-    }
-
-    #[test]
-    fn saves_valid_series_thresholds_and_rejects_others() {
-        let (service, store) = service();
-        let series = SeriesSettings {
-            max_gap_seconds: 90,
-            max_distance: 12,
-        };
-
-        let saved = service
-            .update(SettingsUpdate {
-                series: Some(series),
-                ..Default::default()
-            })
-            .unwrap();
-        assert_eq!(saved.series, series);
-        assert_eq!(
-            store
-                .load_settings()
-                .unwrap()
-                .series
-                .thresholds()
-                .max_gap_seconds,
-            90
-        );
-
-        for bad in [
-            SeriesSettings {
-                max_gap_seconds: 0,
-                max_distance: 10,
-            },
-            SeriesSettings {
-                max_gap_seconds: 3601,
-                max_distance: 10,
-            },
-            SeriesSettings {
-                max_gap_seconds: 30,
-                max_distance: 33,
-            },
-        ] {
-            let err = service
-                .update(SettingsUpdate {
-                    series: Some(bad),
-                    ..Default::default()
-                })
-                .unwrap_err();
-            assert!(matches!(err, SettingsError::Invalid(_)), "{bad:?}");
-        }
-        assert_eq!(store.load_settings().unwrap().series, series);
-    }
-
-    #[test]
-    fn partial_series_settings_take_defaults() {
-        let settings: Settings =
-            serde_json::from_str(r#"{"series": {"max_gap_seconds": 5}}"#).unwrap();
-        assert_eq!(settings.series.max_gap_seconds, 5);
-        assert_eq!(
-            settings.series.max_distance,
-            SeriesSettings::default().max_distance
-        );
-    }
-
-    #[test]
-    fn rescan_interval_is_validated() {
-        let (service, _) = service();
-        assert_eq!(service.get().unwrap().import.rescan_minutes, 5);
-        for (minutes, ok) in [(0, true), (1440, true), (1441, false)] {
-            let result = service.update(SettingsUpdate {
-                import: Some(ImportSettings {
-                    rescan_minutes: minutes,
-                }),
-                ..Default::default()
-            });
-            assert_eq!(result.is_ok(), ok, "{minutes}");
-        }
-        assert_eq!(service.get().unwrap().import.rescan_minutes, 1440);
-    }
-
-    #[test]
-    fn remembers_that_the_culling_tour_was_seen() {
-        let (service, _) = service();
-        assert!(!service.get().unwrap().onboarding.tour_done);
-
-        let saved = service
-            .update(SettingsUpdate {
-                onboarding: Some(OnboardingSettings { tour_done: true }),
-                ..Default::default()
-            })
-            .unwrap();
-        assert!(saved.onboarding.tour_done);
-        assert!(service.get().unwrap().onboarding.tour_done);
-    }
-}
+pub(crate) mod tests;
