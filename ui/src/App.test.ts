@@ -20,7 +20,6 @@ vi.mock("./lib/api", async (importOriginal) => {
         series: { max_gap_seconds: 10, max_distance: 16 },
         ranking: { sharpness: 0.6, exposure: 0.3, noise: 0.1 },
         import: { rescan_minutes: 5 },
-        auto_pick: { enabled: true, min_quality: 0.5 },
         onboarding: { tour_done: false },
         open_folder: null,
         recent_folders: [],
@@ -36,7 +35,6 @@ vi.mock("./lib/api", async (importOriginal) => {
         cameras: [],
         lenses: [],
         flags: [],
-        auto_picked: 0,
         ratings: [0, 0, 0, 0, 0, 0],
       }),
     queryPhotos: () =>

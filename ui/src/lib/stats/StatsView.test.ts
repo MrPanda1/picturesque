@@ -3,12 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GearStats, KeeperCounts, LibraryStats } from "../api";
 import StatsView from "./StatsView.svelte";
 
-const counts = (
-  photos: number,
-  picks: number,
-  auto_picked: number,
-  rejects = 0,
-): KeeperCounts => ({ photos, picks, auto_picked, rejects });
+const counts = (photos: number, picks: number, rejects = 0): KeeperCounts => ({
+  photos,
+  picks,
+  rejects,
+});
 
 function gear(
   label: string,
@@ -20,17 +19,17 @@ function gear(
     camera: null,
     lens: null,
     counts: c,
-    keeper_rate: (c.picks + c.auto_picked) / c.photos,
+    keeper_rate: c.picks / c.photos,
     few_photos: c.photos < 20,
     focal_lengths: focal.map(([value, count]) => ({ value, count })),
   };
 }
 
 const STATS: LibraryStats = {
-  all: counts(203, 50, 21, 30),
+  all: counts(203, 71, 30),
   keeper_rate: 71 / 203,
   cameras: [
-    gear("Canon EOS R6", counts(100, 30, 10, 20), [
+    gear("Canon EOS R6", counts(100, 40, 20), [
       [35, 50],
       [50, 30],
       [85, 10],
@@ -38,10 +37,10 @@ const STATS: LibraryStats = {
       [70, 3],
       [16, 2],
     ]),
-    gear("Canon EOS R5", counts(100, 20, 10, 10), [[24, 100]]),
-    gear("Apple iPhone 15 Pro", counts(3, 0, 1)),
+    gear("Canon EOS R5", counts(100, 30, 10), [[24, 100]]),
+    gear("Apple iPhone 15 Pro", counts(3, 1)),
   ],
-  lenses: [gear("RF35mm F1.8", counts(60, 20, 10))],
+  lenses: [gear("RF35mm F1.8", counts(60, 30))],
   min_photos: 20,
 };
 
@@ -87,7 +86,7 @@ describe("StatsView", () => {
         load: () =>
           Promise.resolve({
             ...STATS,
-            cameras: [gear("Apple iPhone 15 Pro", counts(3, 0, 1))],
+            cameras: [gear("Apple iPhone 15 Pro", counts(3, 1))],
           }),
         visible: true,
       },
@@ -100,7 +99,7 @@ describe("StatsView", () => {
   it("explains an empty library and loads only when visible", async () => {
     const load = vi.fn().mockResolvedValue({
       ...STATS,
-      all: counts(0, 0, 0),
+      all: counts(0, 0),
       cameras: [],
       lenses: [],
     });
@@ -113,7 +112,7 @@ describe("StatsView", () => {
 
   it("shows an error instead of loading forever when drawing fails", async () => {
     // Two rows with one name cannot be drawn (the backend merges them).
-    const twice = gear("Canon EOS R5", counts(30, 3, 0));
+    const twice = gear("Canon EOS R5", counts(30, 3));
     render(StatsView, {
       props: {
         load: () => Promise.resolve({ ...STATS, cameras: [twice, twice] }),

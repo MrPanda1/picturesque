@@ -450,8 +450,6 @@ impl PhotoCatalog for MemoryCatalog {
         query: &crate::library::PhotoQuery,
     ) -> Result<crate::library::PhotoPage, CatalogError> {
         let decisions = self.decisions.lock().unwrap().clone();
-        let scores = self.scores.lock().unwrap().clone();
-        let keeper = |id: &PhotoId| scores.get(id).is_some_and(|s| s.keeper);
         let mut photos: Vec<Photo> = self
             .photos
             .lock()
@@ -459,15 +457,7 @@ impl PhotoCatalog for MemoryCatalog {
             .iter()
             .filter(|p| {
                 let flag = decisions.get(&p.id).map(|d| d.flag).unwrap_or_default();
-                let auto = keeper(&p.id) && flag == picturesque_core::decision::Flag::Unflagged;
-                // Flags and auto-picked photos match either.
-                let decided = match (&query.flags, query.auto_picked == Some(true)) {
-                    (None, false) => true,
-                    (None, true) => auto,
-                    (Some(f), false) => f.contains(&flag),
-                    (Some(f), true) => f.contains(&flag) || auto,
-                };
-                decided
+                query.flags.as_ref().is_none_or(|f| f.contains(&flag))
                     && query
                         .photo_ids
                         .as_ref()
@@ -503,7 +493,6 @@ impl PhotoCatalog for MemoryCatalog {
                     best_in_series: false,
                     series_size: 0,
                     quality: None,
-                    keeper: keeper(&p.id),
                 }
             })
             .collect();

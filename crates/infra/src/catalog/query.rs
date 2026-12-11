@@ -143,20 +143,15 @@ fn photo_filters(
         add("p.lens = ?", vec![Value::Text(lens.clone())]);
     }
     let flags = query.flags.as_ref().filter(|f| !f.is_empty());
-    let auto_picked = query.auto_picked == Some(true);
-    if flags.is_some() || auto_picked {
-        // Flags and auto-picked: photos matching any of them.
-        let mut any = Vec::new();
-        let mut vals = Vec::new();
-        if let Some(flags) = flags {
-            let marks = vec!["?"; flags.len()].join(", ");
-            any.push(format!("coalesce(d.flag, 'unflagged') IN ({marks})"));
-            vals.extend(flags.iter().map(|f| Value::Text(f.as_str().to_owned())));
-        }
-        if auto_picked {
-            any.push(AUTO_PICKED_SQL.to_owned());
-        }
-        add(&format!("({})", any.join(" OR ")), vals);
+    if let Some(flags) = flags {
+        let marks = vec!["?"; flags.len()].join(", ");
+        add(
+            &format!("coalesce(d.flag, 'unflagged') IN ({marks})"),
+            flags
+                .iter()
+                .map(|f| Value::Text(f.as_str().to_owned()))
+                .collect(),
+        );
     }
     for (field, min) in [
         ("sharpness", query.min_sharpness),
@@ -222,11 +217,6 @@ fn score_sql(field: &str) -> String {
         TechnicalAnalyzer::ID.name
     )
 }
-
-/// Whether photo `p` is auto-picked: a suggested keeper the user has not
-/// flagged.
-pub(super) const AUTO_PICKED_SQL: &str = "(coalesce(d.flag, 'unflagged') = 'unflagged'
-     AND EXISTS (SELECT 1 FROM photo_score ap WHERE ap.photo_id = p.id AND ap.keeper = 1))";
 
 /// SQL for a photo's combined quality score (`photo_score`); NULL until
 /// computed.
@@ -404,12 +394,10 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 sm.series_id, sm.best IS NOT NULL,
                 (SELECT count(*) FROM series_member x WHERE x.series_id = sm.series_id),
                 {QUALITY_SQL} AS quality,
-                coalesce(pss.keeper, 0),
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image')
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
-                LEFT JOIN photo_score pss ON pss.photo_id = p.id
          ORDER BY {}",
         order_by(sort)
     );
@@ -442,13 +430,12 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 width,
                 height,
                 has_raw: row.get(10)?,
-                has_image: row.get(17)?,
+                has_image: row.get(16)?,
                 file_name: path.rsplit('/').next().unwrap_or_default().to_owned(),
                 series_id: row.get(12)?,
                 best_in_series: row.get::<_, Option<bool>>(13)?.unwrap_or(false),
                 series_size: row.get::<_, u32>(14)?,
                 quality: quality.map(|q| q as f32),
-                keeper: row.get(16)?,
             };
             // The exact stored score, for the cursor.
             Ok((summary, quality))
@@ -592,13 +579,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
             });
         }
     }
-    let auto_picked: i64 = conn
-        .query_row(
-            &format!("SELECT count(*) {FROM} WHERE {AUTO_PICKED_SQL}"),
-            [],
-            |r| r.get(0),
-        )
-        .map_err(storage)?;
     let mut ratings = vec![0usize; 6];
     let mut stmt = conn
         .prepare(&format!(
@@ -622,7 +602,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         cameras,
         lenses,
         flags,
-        auto_picked: auto_picked as usize,
         ratings,
     })
 }
@@ -685,8 +664,12 @@ mod tests {
     #[test]
     fn realias_renames_whole_aliases_only() {
         assert_eq!(
-            realias(AUTO_PICKED_SQL, "p", "p2"),
-            AUTO_PICKED_SQL.replace("ap.photo_id = p.id", "ap.photo_id = p2.id")
+            realias(
+                "EXISTS (SELECT 1 FROM t ap WHERE ap.photo_id = p.id)",
+                "p",
+                "p2"
+            ),
+            "EXISTS (SELECT 1 FROM t ap WHERE ap.photo_id = p2.id)"
         );
         assert_eq!(
             realias("p.id = d.photo_id", "d", "d2"),

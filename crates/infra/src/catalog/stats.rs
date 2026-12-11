@@ -7,20 +7,18 @@ use picturesque_app::ports::catalog::CatalogError;
 use picturesque_app::stats::{CameraUsage, GearUsage, KeeperCounts, LensUsage};
 use rusqlite::{Connection, Row};
 
-use super::query::{AUTO_PICKED_SQL, FROM};
+use super::query::FROM;
 use super::{SqliteCatalog, storage};
 
 const CAMERA_SQL: &str = "p.camera_make IS NOT NULL OR p.camera_model IS NOT NULL";
 
 /// `count(*)` and decision counts of the grouped photos, as columns
-/// `n`, `picks`, `auto`, `rejects`.
+/// `n`, `picks`, `rejects`.
 fn counts_sql() -> String {
-    format!(
-        "count(*) AS n,
-         coalesce(sum(coalesce(d.flag, 'unflagged') = 'pick'), 0) AS picks,
-         coalesce(sum({AUTO_PICKED_SQL}), 0) AS auto,
-         coalesce(sum(coalesce(d.flag, 'unflagged') = 'reject'), 0) AS rejects"
-    )
+    "count(*) AS n,
+     coalesce(sum(coalesce(d.flag, 'unflagged') = 'pick'), 0) AS picks,
+     coalesce(sum(coalesce(d.flag, 'unflagged') = 'reject'), 0) AS rejects"
+        .to_owned()
 }
 
 fn counts(row: &Row<'_>) -> rusqlite::Result<KeeperCounts> {
@@ -28,7 +26,6 @@ fn counts(row: &Row<'_>) -> rusqlite::Result<KeeperCounts> {
     Ok(KeeperCounts {
         photos: get("n")?,
         picks: get("picks")?,
-        auto_picked: get("auto")?,
         rejects: get("rejects")?,
     })
 }

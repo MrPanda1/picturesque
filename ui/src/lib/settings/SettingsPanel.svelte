@@ -24,9 +24,6 @@
   let maxGap = $state(10);
   let maxDistance = $state(16);
   let rescanMinutes = $state(5);
-  let autoPick = $state(true);
-  /** Minimum quality for auto-pick, in percent. */
-  let autoPickPercent = $state(50);
   let weights = $state({
     sharpness: 0.6,
     exposure: 0.3,
@@ -52,18 +49,12 @@
         weights.exposure !== saved.ranking.exposure ||
         weights.noise !== saved.ranking.noise),
   );
-  const autoPickChanged = $derived(
-    saved !== null &&
-      (autoPick !== saved.auto_pick.enabled ||
-        autoPickPercent !== Math.round(saved.auto_pick.min_quality * 100)),
-  );
   const dirty = $derived(
     saved !== null &&
       (pairView !== saved.pair_view ||
         seriesChanged ||
         rankingChanged ||
-        rescanMinutes !== saved.import.rescan_minutes ||
-        autoPickChanged),
+        rescanMinutes !== saved.import.rescan_minutes),
   );
 
   $effect(() => {
@@ -78,8 +69,6 @@
     maxGap = settings.series.max_gap_seconds;
     maxDistance = settings.series.max_distance;
     rescanMinutes = settings.import.rescan_minutes;
-    autoPick = settings.auto_pick.enabled;
-    autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
     weights = { ...settings.ranking };
     onchange?.(settings);
   }
@@ -94,11 +83,6 @@
       if (seriesChanged)
         update.series = { max_gap_seconds: maxGap, max_distance: maxDistance };
       if (rankingChanged) update.ranking = { ...weights };
-      if (autoPickChanged)
-        update.auto_pick = {
-          enabled: autoPick,
-          min_quality: autoPickPercent / 100,
-        };
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
       if (pairView !== saved.pair_view) update.pair_view = pairView;
@@ -199,31 +183,6 @@
     <p class="hint muted">
       How much each score counts when choosing the best photo; only the ratios
       matter.
-    </p>
-    <span class="label">Auto-pick</span>
-    <label class="inline">
-      <input
-        type="checkbox"
-        bind:checked={autoPick}
-        data-testid="auto-pick-enabled"
-      />
-      Mark keepers with quality of at least
-      <input
-        type="number"
-        min="0"
-        max="100"
-        step="5"
-        bind:value={autoPickPercent}
-        disabled={!autoPick}
-        data-testid="auto-pick-quality"
-      />
-      %
-    </label>
-    <p class="hint muted">
-      The best photo of each series (or a photo in none) closed is shown as <em
-        >Auto-picked</em
-      > until you pick or reject it. It is only a suggestion: it never counts as a
-      pick.
     </p>
   </fieldset>
 

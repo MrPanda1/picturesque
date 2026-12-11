@@ -23,7 +23,7 @@ from darktable or Lightroom, for example), and analyzes it. The progress
 ring at the top right shows how far it got
 (:ref:`features-library-progress`); you can start culling right away.
 
-The timeline, filters, the loupe, compare, series, auto-pick and
+The timeline, filters, the loupe, compare, series and
 statistics all work on this folder. The **Activity** tab shows the
 folder's photos and log.
 

@@ -20,7 +20,7 @@ camera: CameraKey | null,
  */
 lens: string | null, counts: KeeperCounts, 
 /**
- * Share of photos picked or auto-picked, 0–1.
+ * Share of photos picked, 0–1.
  */
 keeper_rate: number, 
 /**

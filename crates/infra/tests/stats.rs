@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use picturesque_app::ports::catalog::{PhotoCatalog, PhotoScore};
+use picturesque_app::ports::catalog::PhotoCatalog;
 use picturesque_app::stats::{KeeperCounts, summarize};
 use picturesque_core::decision::{Decision, Flag};
 use picturesque_core::hash::ContentHash;
@@ -51,19 +51,10 @@ fn flag(c: &SqliteCatalog, id: PhotoId, flag: Flag) {
     .unwrap();
 }
 
-fn keeper(id: PhotoId) -> PhotoScore {
-    PhotoScore {
-        id,
-        score: 0.8,
-        keeper: true,
-    }
-}
-
-fn counts(photos: usize, picks: usize, auto_picked: usize, rejects: usize) -> KeeperCounts {
+fn counts(photos: usize, picks: usize, rejects: usize) -> KeeperCounts {
     KeeperCounts {
         photos,
         picks,
-        auto_picked,
         rejects,
     }
 }
@@ -72,8 +63,7 @@ fn counts(photos: usize, picks: usize, auto_picked: usize, rejects: usize) -> Ke
 fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
     let c = SqliteCatalog::open_in_memory().unwrap();
     let picked = insert(&c, 1, R5, Some("RF50"), Some(50.0));
-    let auto = insert(&c, 2, R5, Some("RF24-70"), Some(24.0));
-    // A keeper the user rejected is not auto-picked.
+    insert(&c, 2, R5, Some("RF24-70"), Some(24.0));
     let rejected = insert(&c, 3, R5, Some("RF24-70"), Some(24.4));
     insert(&c, 4, R5, Some("RF50"), Some(50.0));
     let phone = insert(&c, 5, PHONE, None, Some(6.86));
@@ -82,10 +72,9 @@ fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
     flag(&c, picked, Flag::Pick);
     flag(&c, rejected, Flag::Reject);
     flag(&c, phone, Flag::Pick);
-    c.replace_scores(&[keeper(auto), keeper(rejected)]).unwrap();
 
     let usage = c.gear_usage().unwrap();
-    assert_eq!(usage.all, counts(6, 2, 1, 1));
+    assert_eq!(usage.all, counts(6, 2, 1));
 
     let stats = summarize(usage);
     let cameras: Vec<(&str, KeeperCounts)> = stats
@@ -97,8 +86,8 @@ fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
     assert_eq!(
         cameras,
         [
-            ("Apple iPhone 15 Pro", counts(1, 1, 0, 0)),
-            ("Canon EOS R5", counts(4, 1, 1, 1)),
+            ("Apple iPhone 15 Pro", counts(1, 1, 0)),
+            ("Canon EOS R5", counts(4, 1, 1)),
         ]
     );
     let focal: Vec<(u32, usize)> = stats.cameras[1]
@@ -116,10 +105,7 @@ fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
         .collect();
     assert_eq!(
         lenses,
-        [
-            ("RF24-70", counts(2, 0, 1, 1)),
-            ("RF50", counts(2, 1, 0, 0)),
-        ]
+        [("RF50", counts(2, 1, 0)), ("RF24-70", counts(2, 0, 1)),]
     );
     assert!(stats.lenses.iter().all(|l| l.focal_lengths.is_empty()));
 }

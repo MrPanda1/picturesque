@@ -173,8 +173,8 @@ how many have run. Each migration runs in its own transaction.
        by the pipeline
    * - 14
      - ``0014_auto_pick.sql``
-     - ``photo_score.keeper`` (suggested keepers, derived with the score;
-       :ref:`features-library-auto-pick`)
+     - ``photo_score.keeper`` (suggested keepers; auto-pick was removed and
+       the column is no longer written)
    * - 15
      - ``0015_analysis_stale.sql``
      - ``analysis.stale`` (results to analyze again;

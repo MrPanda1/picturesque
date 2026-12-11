@@ -138,33 +138,6 @@ afterwards, in the loupe or with one photo selected in the timeline.
 In the loupe and in compare, **↑** picks and **↓** rejects too (with
 **Shift** to move on), so a whole cull fits on the arrow keys.
 
-**Picks** counts only photos you marked. The app's suggestions are
-separate: see :ref:`features-library-auto-pick`.
-
-.. _features-library-auto-pick:
-
-Auto-pick
-~~~~~~~~~
-
-Once photos are analyzed, the app marks the ones it thinks are keepers as
-**Auto-picked** (an *Auto* badge with a check mark and a thin light-green ring
-on the tile, *Auto-picked* in the loupe; picks get a thicker, solid green
-ring). A photo is auto-picked when all of these hold:
-
-- it is the best photo of its series (:ref:`features-series`), or in no
-  series;
-- its combined quality score (:ref:`features-series-score`) is at least
-  50% (:ref:`reference-settings-auto-pick`).
-
-A best photo you chose yourself (**B**) is always auto-picked. When you
-reject the best photo of a series, the next best one takes its place.
-
-Auto-pick is only a suggestion and never overrides you: picking or
-rejecting a photo replaces it, and **U** (unflag) brings it back. To keep the
-suggestions, click **Pick all N auto-picked** under **Flag** in the
-filters: every auto-picked photo becomes a pick, in one step that
-**Undo** reverses. Filter by **Auto-picked** to go through them first.
-
 Decisions are saved immediately. **Undo** and **Redo** (the two arrow
 buttons at the right of the toolbar, or Ctrl+Z / Ctrl+Shift+Z) step back and forward through the
 last 200 changes; undoing restores each photo's previous flag and rating,
@@ -182,8 +155,8 @@ The **Filters** panel beside the timeline (toggle it with the
    * - Filter
      - Shows
    * - Flag
-     - Picks, auto-picked, unflagged and/or rejects (any of the chosen
-       ones; auto-picked photos are also unflagged). A decision under a
+     - Picks, unflagged and/or rejects (any of the chosen ones). A
+       decision under a
        Flag or Rating filter updates the view right away, so a photo you
        reject leaves a *Picks* view.
    * - Rating
@@ -288,7 +261,7 @@ an analysis failed:
 
 The photos go back into the queue, the selected ones first, and the
 progress ring shows **Analyzing …** again. Until a photo's new results are
-ready, its earlier ones stay in use, so scores, series, auto-picks and
+ready, its earlier ones stay in use, so scores, series and
 quality filters keep working meanwhile; when the new results are stored,
-series and auto-picks are updated. Your decisions (picks, rejects,
+series are updated. Your decisions (picks, rejects,
 ratings, a best photo you chose) are never changed.

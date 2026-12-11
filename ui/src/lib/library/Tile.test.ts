@@ -24,7 +24,6 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     best_in_series: false,
     series_size: 1,
     quality: null,
-    keeper: false,
     ...over,
   };
 }
@@ -44,15 +43,6 @@ function ring(p: PhotoSummary): string | null {
 describe("Tile ring", () => {
   it("rings picks green", () => {
     expect(ring(photo({ flag: "pick" }))).toBe("pick");
-  });
-
-  it("rings auto-picked photos light green", () => {
-    expect(ring(photo({ keeper: true }))).toBe("auto");
-  });
-
-  it("does not ring a decided photo as auto-picked", () => {
-    expect(ring(photo({ keeper: true, flag: "reject" }))).toBeNull();
-    expect(ring(photo({ keeper: true, flag: "pick" }))).toBe("pick");
   });
 
   it("leaves other photos without a ring", () => {

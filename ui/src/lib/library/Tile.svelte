@@ -48,14 +48,8 @@
     else failed = true;
   }
 
-  /** Picks get a green ring, the app's suggestions a light-green one. */
-  const ring = $derived(
-    photo.flag === "pick"
-      ? "pick"
-      : photo.keeper && photo.flag === "unflagged"
-        ? "auto"
-        : null,
-  );
+  /** Picks get a green ring. */
+  const ring = $derived(photo.flag === "pick" ? "pick" : null);
 
   const title = $derived(
     [
@@ -99,11 +93,6 @@
     <span class="badges">
       {#if photo.flag === "pick"}<span class="badge pick" title="Pick"
           ><Icon name="check" /></span
-        >{/if}
-      {#if photo.keeper && photo.flag === "unflagged"}<span
-          class="badge auto"
-          title="Auto-picked: the app suggests keeping this photo. P makes it a pick, X rejects it."
-          data-testid="tile-auto-picked"><Icon name="check" /> Auto</span
         >{/if}
       {#if photo.flag === "reject"}<span class="badge reject" title="Rejected"
           ><Icon name="x-mark" /></span
@@ -234,11 +223,6 @@
     box-shadow: inset 0 0 0 3px var(--pick);
   }
 
-  /* Quieter than a pick: often every photo of a folder is suggested. */
-  .ring.auto {
-    box-shadow: inset 0 0 0 2px var(--auto-pick);
-  }
-
   .tile.rejected img {
     opacity: 0.35;
   }
@@ -281,10 +265,6 @@
 
   .badge.pick {
     background: var(--accent);
-  }
-
-  .badge.auto {
-    color: #8ee3ad;
   }
 
   .badge.reject {

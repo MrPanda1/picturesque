@@ -14,7 +14,8 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - [x] ONNX runtime: `ort` dependency, `crates/ort-dylib`, model downloads and model-management UI (`app/models*`)
   - [x] CLIP, text search, embeddings, similarity (`core/clip*`, `app/search.rs`, `app/embeddings.rs`)
   - [x] Faces and eyes (`core/faces.rs`)
-  - [x] Taste, insights; ranking and auto-pick now use technical scores only
+  - [x] Taste, insights; ranking now uses technical scores only
+  - [x] Auto-pick removed (settings, `keeper` in the API, filter, badges, stats); old settings with `auto_pick` still load. Note: `photo_score.keeper` stays in shipped migration 0014, unwritten.
   - [x] AI settings and screens (Settings, setup wizard, loupe, filters, search box, Insights tab)
   - [x] AI docs pages and ADR notes (ADR-0006, 0015, 0016 superseded)
   - [x] Keep non-AI perceptual hashing for series (`core/hash.rs`)

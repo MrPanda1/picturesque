@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use picturesque_core::photo::PhotoId;
 use picturesque_core::quality::TechnicalScores;
-use picturesque_core::ranking::{Candidate, Standing, best, is_keeper, photo_quality, rank};
+use picturesque_core::ranking::{Candidate, best, photo_quality, rank};
 use picturesque_core::series::{SeriesEdit, SeriesInput, detect_series};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -222,33 +222,11 @@ impl SeriesService {
                 })
             })
             .collect();
-        let mut standing: HashMap<PhotoId, Standing> = HashMap::new();
-        for s in &series {
-            for id in &s.members {
-                standing.insert(*id, Standing::Other);
-            }
-            standing.insert(
-                s.best,
-                Standing::Best {
-                    chosen: s.best_chosen,
-                },
-            );
-        }
-        let auto_pick = settings.auto_pick;
         let mut qualities: Vec<PhotoScore> = scores
             .keys()
             .filter_map(|id| {
                 let score = photo_quality(&candidate(*id))?;
-                Some(PhotoScore {
-                    id: *id,
-                    score,
-                    keeper: auto_pick.enabled
-                        && is_keeper(
-                            Some(score),
-                            standing.get(id).copied().unwrap_or(Standing::Alone),
-                            auto_pick.min_quality as f32,
-                        ),
-                })
+                Some(PhotoScore { id: *id, score })
             })
             .collect();
         qualities.sort_by_key(|s| s.id);

@@ -20,7 +20,6 @@ function photo(id: number): PhotoSummary {
     best_in_series: false,
     series_size: 0,
     quality: null,
-    keeper: false,
   };
 }
 
@@ -33,7 +32,6 @@ function facets(total: number): PhotoFacets {
     cameras: [],
     lenses: [],
     flags: [],
-    auto_picked: 0,
     ratings: [0, 0, 0, 0, 0, 0],
   };
 }

@@ -14,7 +14,7 @@ capabilities and replaces its photo-management workflow; the product spec is
 - **Review folder:** the app reviews one folder where the photos are, with
   no copying, and reopens it at startup. New photos appear as they arrive.
 - **Series and best shots:** bursts grouped into series, each photo scored for
-  sharpness, exposure and noise, the best frame marked and suggested as a keeper.
+  sharpness, exposure and noise, and the best frame marked.
 - **Culling:** pick, reject and rate from the keyboard, in the grid, the
   photo view or side by side in Compare; every decision can be undone.
   Rejects can be moved aside into `_Rejected`.

@@ -8,22 +8,15 @@ and which focal lengths you use on each camera. It covers the whole
 open folder and is updated each time you open the tab.
 
 .. figure:: /images/screenshots/stats.webp
-   :alt: Statistics: five cameras and their lenses ranked by the share of their photos that are keepers, picked, auto-picked and rejected counts, and each camera's most used focal length.
+   :alt: Statistics: five cameras and their lenses ranked by the share of their photos that are keepers, picked and rejected counts, and each camera's most used focal length.
 
    Cameras and lenses ranked by keeper rate.
 
 Keepers
 -------
 
-A photo is a **keeper** when you picked it, or when auto-pick suggests
-keeping it and you have not decided yet
-(:ref:`features-library-auto-pick`). Rejected photos are never keepers.
-A camera's or lens's **keeper rate** is the share of its photos that are
-keepers; the bar splits it into picked (dark) and auto-picked (light)
-photos. Hover a bar for both percentages.
-
-Auto-picks need analysis, so rates rise while photos are still being
-analyzed.
+A photo is a **keeper** when you picked it. A camera's or lens's
+**keeper rate** is the share of its photos that are keepers.
 
 What the page shows
 -------------------
@@ -33,7 +26,7 @@ What the page shows
    and the most successful camera and lens.
 
 **Cameras** and **Lenses**
-   One row each, with photos, keeper rate, picked, auto-picked and rejected
+   One row each, with photos, keeper rate, picked and rejected
    photos, the most successful first. Equal rates put the more used gear
    first. Gear with fewer than 20 photos is listed after the rest, under
    *Fewer than 20 photos*, because a handful of photos says little: a

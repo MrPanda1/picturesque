@@ -40,9 +40,4 @@ series_size: number,
 /**
  * Combined quality score, 0–1; `null` until analyzed.
  */
-quality: number | null, 
-/**
- * Suggested as a keeper by auto-pick. It shows as *auto-picked* while
- * the photo is unflagged; the user's pick or reject wins.
- */
-keeper: boolean, };
+quality: number | null, };

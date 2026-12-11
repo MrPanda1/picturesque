@@ -11,9 +11,8 @@
   --info: #2f6db3;
   --danger: #c0392b;
   --warn: #b7791f;
-  /* Tile rings: picks, and photos the app suggests keeping. */
+  /* Tile rings: picks. */
   --pick: #2f9a52;
-  --auto-pick: #a6dcb5;
   --radius: 10px;
   --radius-sm: 6px;
   /* Hover and press layers drawn over any surface. */
@@ -49,7 +48,6 @@
     --danger: #ef6a5b;
     --warn: #e0a443;
     --pick: #3fb36b;
-    --auto-pick: #2c6a43;
     --scrim: rgb(0 0 0 / 0.62);
     --shadow-lg:
       0 16px 40px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);

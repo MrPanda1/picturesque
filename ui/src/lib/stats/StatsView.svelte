@@ -45,7 +45,7 @@
 {#snippet rate(g: GearStats)}
   <div
     class="rate"
-    title={`${percent(g.counts.picks, g.counts.photos)} picked, ${percent(g.counts.auto_picked, g.counts.photos)} auto-picked`}
+    title={`${percent(g.counts.picks, g.counts.photos)} picked`}
   >
     <div class="track" aria-hidden="true">
       {#if g.counts.picks > 0}
@@ -54,15 +54,9 @@
           style:width={`${share(g.counts.picks, g.counts.photos)}%`}
         ></span>
       {/if}
-      {#if g.counts.auto_picked > 0}
-        <span
-          class="bar auto"
-          style:width={`${share(g.counts.auto_picked, g.counts.photos)}%`}
-        ></span>
-      {/if}
     </div>
     <span class="value" data-testid="keeper-rate"
-      >{percent(g.counts.picks + g.counts.auto_picked, g.counts.photos)}</span
+      >{percent(g.counts.picks, g.counts.photos)}</span
     >
   </div>
 {/snippet}
@@ -75,7 +69,6 @@
         <th scope="col" class="num">Photos</th>
         <th scope="col" class="rate-col">Keepers</th>
         <th scope="col" class="num">Picked</th>
-        <th scope="col" class="num">Auto-picked</th>
         <th scope="col" class="num">Rejected</th>
       </tr>
     </thead>
@@ -83,7 +76,7 @@
       {#each gear as g, i (g.label)}
         {#if g.few_photos && (i === 0 || !gear[i - 1]!.few_photos)}
           <tr class="divider">
-            <td colspan="6"
+            <td colspan="5"
               >Fewer than {stats!.min_photos} photos: too few to compare</td
             >
           </tr>
@@ -93,7 +86,6 @@
           <td class="num">{g.counts.photos.toLocaleString()}</td>
           <td>{@render rate(g)}</td>
           <td class="num">{g.counts.picks.toLocaleString()}</td>
-          <td class="num">{g.counts.auto_picked.toLocaleString()}</td>
           <td class="num">{g.counts.rejects.toLocaleString()}</td>
         </tr>
       {/each}
@@ -125,15 +117,9 @@
         <div class="tile">
           <span class="label">Keepers</span>
           <span class="big" data-testid="overall-rate"
-            >{percent(
-              stats.all.picks + stats.all.auto_picked,
-              stats.all.photos,
-            )}</span
+            >{percent(stats.all.picks, stats.all.photos)}</span
           >
-          <span class="muted"
-            >{stats.all.picks.toLocaleString()} picked, {stats.all.auto_picked.toLocaleString()}
-            auto-picked</span
-          >
+          <span class="muted">{stats.all.picks.toLocaleString()} picked</span>
         </div>
         <div class="tile">
           <span class="label">Most successful camera</span>
@@ -142,10 +128,8 @@
               >{bestCamera.label}</span
             >
             <span class="muted"
-              >{percent(
-                bestCamera.counts.picks + bestCamera.counts.auto_picked,
-                bestCamera.counts.photos,
-              )} keepers of {plural(bestCamera.counts.photos, "photo")}</span
+              >{percent(bestCamera.counts.picks, bestCamera.counts.photos)} keepers
+              of {plural(bestCamera.counts.photos, "photo")}</span
             >
           {:else}
             <span class="muted">Not enough photos with camera information.</span
@@ -159,10 +143,8 @@
               >{bestLens.label}</span
             >
             <span class="muted"
-              >{percent(
-                bestLens.counts.picks + bestLens.counts.auto_picked,
-                bestLens.counts.photos,
-              )} keepers of {plural(bestLens.counts.photos, "photo")}</span
+              >{percent(bestLens.counts.picks, bestLens.counts.photos)} keepers of
+              {plural(bestLens.counts.photos, "photo")}</span
             >
           {:else}
             <span class="muted">Not enough photos with lens information.</span>
@@ -171,13 +153,8 @@
       </div>
 
       <p class="muted note">
-        <strong>Keepers</strong> are photos you picked and photos auto-pick
-        suggests keeping (not yet decided). Gear is ranked by the share of its
-        photos that are keepers.
-        <span class="legend">
-          <span class="swatch picked"></span>Picked
-          <span class="swatch auto"></span>Auto-picked
-        </span>
+        <strong>Keepers</strong> are photos you picked. Gear is ranked by the share
+        of its photos that are keepers.
       </p>
 
       <section>
@@ -321,25 +298,6 @@
     font-size: 0.85rem;
   }
 
-  .legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-left: 0.6rem;
-    color: var(--fg);
-  }
-
-  .swatch {
-    display: inline-block;
-    width: 0.8rem;
-    height: 0.8rem;
-    border-radius: 3px;
-  }
-
-  .swatch.auto {
-    margin-left: 0.5rem;
-  }
-
   section {
     min-width: 0;
     overflow-x: auto;
@@ -415,10 +373,6 @@
 
   .picked {
     background: var(--accent);
-  }
-
-  .auto {
-    background: color-mix(in srgb, var(--accent) 40%, var(--surface-2));
   }
 
   .value {

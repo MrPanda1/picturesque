@@ -75,10 +75,6 @@ pub struct PhotoQuery {
     /// Only these photos (at most 1000).
     #[ts(optional, type = "number[]")]
     pub photo_ids: Option<Vec<i64>>,
-    /// `true`: auto-picked photos (suggested keepers without a flag of
-    /// their own). Together with `flags`, photos matching either.
-    #[ts(optional)]
-    pub auto_picked: Option<bool>,
 }
 
 pub const DEFAULT_PAGE: u32 = 200;
@@ -159,9 +155,6 @@ pub struct PhotoSummary {
     pub series_size: u32,
     /// Combined quality score, 0–1; `null` until analyzed.
     pub quality: Option<f32>,
-    /// Suggested as a keeper by auto-pick. It shows as *auto-picked* while
-    /// the photo is unflagged; the user's pick or reject wins.
-    pub keeper: bool,
 }
 
 /// A page of results.
@@ -212,8 +205,6 @@ pub struct PhotoFacets {
     pub cameras: Vec<Counted<CameraFacet>>,
     pub lenses: Vec<Counted<String>>,
     pub flags: Vec<FlagCount>,
-    /// Auto-picked photos (all of them also count as unflagged).
-    pub auto_picked: usize,
     /// Photos per star rating, index 0–5.
     pub ratings: Vec<usize>,
 }

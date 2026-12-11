@@ -11,29 +11,22 @@ use crate::library::{CameraKey, Counted};
 /// to compare; such gear is listed after the rest.
 pub const MIN_PHOTOS: usize = 20;
 
-/// Photos by decision. `auto_picked` counts unflagged photos auto-pick
-/// suggests keeping (`picks` and `auto_picked` never overlap).
+/// Photos by decision.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct KeeperCounts {
     pub photos: usize,
     pub picks: usize,
-    pub auto_picked: usize,
     pub rejects: usize,
 }
 
 impl KeeperCounts {
-    /// Picked or auto-picked photos.
-    pub fn keepers(&self) -> usize {
-        self.picks + self.auto_picked
-    }
-
-    /// Share of photos that are keepers, 0–1 (0 without photos).
+    /// Share of photos that are picks, 0–1 (0 without photos).
     pub fn keeper_rate(&self) -> f32 {
         if self.photos == 0 {
             0.0
         } else {
-            self.keepers() as f32 / self.photos as f32
+            self.picks as f32 / self.photos as f32
         }
     }
 }
@@ -74,7 +67,7 @@ pub struct GearStats {
     /// The lens, on lens rows.
     pub lens: Option<String>,
     pub counts: KeeperCounts,
-    /// Share of photos picked or auto-picked, 0–1.
+    /// Share of photos picked, 0–1.
     pub keeper_rate: f32,
     /// Fewer than `MIN_PHOTOS` photos: too few to compare; listed last.
     pub few_photos: bool,
@@ -116,7 +109,6 @@ impl std::ops::AddAssign for KeeperCounts {
     fn add_assign(&mut self, other: Self) {
         self.photos += other.photos;
         self.picks += other.picks;
-        self.auto_picked += other.auto_picked;
         self.rejects += other.rejects;
     }
 }
@@ -206,11 +198,10 @@ fn rank(gear: &mut [GearStats]) {
 mod tests {
     use super::*;
 
-    fn counts(photos: usize, picks: usize, auto_picked: usize) -> KeeperCounts {
+    fn counts(photos: usize, picks: usize) -> KeeperCounts {
         KeeperCounts {
             photos,
             picks,
-            auto_picked,
             rejects: 0,
         }
     }
@@ -230,22 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn keeper_rate_counts_picks_and_auto_picks() {
-        assert_eq!(counts(10, 2, 3).keepers(), 5);
-        assert_eq!(counts(10, 2, 3).keeper_rate(), 0.5);
-        assert_eq!(counts(0, 0, 0).keeper_rate(), 0.0);
+    fn keeper_rate_counts_picks() {
+        assert_eq!(counts(10, 5).keeper_rate(), 0.5);
+        assert_eq!(counts(0, 0).keeper_rate(), 0.0);
     }
 
     #[test]
     fn ranks_by_keeper_rate_with_few_photos_last() {
         let stats = summarize(GearUsage {
-            all: counts(250, 60, 20),
+            all: counts(250, 80),
             cameras: vec![
-                camera("EOS R5", counts(100, 20, 10), &[]),
-                camera("EOS R6", counts(100, 30, 10), &[]),
+                camera("EOS R5", counts(100, 30), &[]),
+                camera("EOS R6", counts(100, 40), &[]),
                 // 100%, but only 3 photos.
-                camera("EOS M50", counts(3, 3, 0), &[]),
-                camera("EOS RP", counts(47, 7, 0), &[]),
+                camera("EOS M50", counts(3, 3), &[]),
+                camera("EOS RP", counts(47, 7), &[]),
             ],
             lenses: vec![],
         });
@@ -274,11 +264,11 @@ mod tests {
             lenses: vec![
                 LensUsage {
                     lens: "RF 50mm".into(),
-                    counts: counts(40, 10, 0),
+                    counts: counts(40, 10),
                 },
                 LensUsage {
                     lens: "RF 35mm".into(),
-                    counts: counts(80, 10, 10),
+                    counts: counts(80, 20),
                 },
             ],
         });
@@ -293,7 +283,7 @@ mod tests {
             all: KeeperCounts::default(),
             cameras: vec![camera(
                 "EOS R5",
-                counts(30, 0, 0),
+                counts(30, 0),
                 &[(70, 5), (24, 12), (35, 12), (50, 1)],
             )],
             lenses: vec![],
@@ -315,24 +305,24 @@ mod tests {
         let stats = summarize(GearUsage {
             all: KeeperCounts::default(),
             cameras: vec![
-                camera("EOS R5", counts(15, 3, 0), &[(35, 10), (50, 5)]),
-                camera("Canon EOS R5", counts(10, 2, 2), &[(35, 4), (85, 6)]),
+                camera("EOS R5", counts(15, 3), &[(35, 10), (50, 5)]),
+                camera("Canon EOS R5", counts(10, 4), &[(35, 4), (85, 6)]),
             ],
             lenses: vec![
                 LensUsage {
                     lens: "RF50".into(),
-                    counts: counts(12, 6, 0),
+                    counts: counts(12, 6),
                 },
                 LensUsage {
                     lens: "RF50 ".into(),
-                    counts: counts(12, 0, 0),
+                    counts: counts(12, 0),
                 },
             ],
         });
         assert_eq!(stats.cameras.len(), 1);
         let r5 = &stats.cameras[0];
         assert_eq!(r5.label, "Canon EOS R5");
-        assert_eq!(r5.counts, counts(25, 5, 2));
+        assert_eq!(r5.counts, counts(25, 7));
         // Enough photos together, and the rate follows the sum.
         assert!(!r5.few_photos);
         assert_eq!(r5.keeper_rate, 7.0 / 25.0);

@@ -9,7 +9,7 @@ const GAMMA = { make: "Statcam", model: "Gamma" };
 
 interface Row {
   label: string;
-  counts: { photos: number; picks: number; auto_picked: number };
+  counts: { photos: number; picks: number };
   few_photos: boolean;
   focal_lengths: { value: number; count: number }[];
 }
@@ -84,7 +84,7 @@ test("ranks cameras and lenses by keepers and lists focal lengths", async ({
     stats.cameras.map((c) => c.label).filter((l) => l.startsWith("Statcam")),
   );
   expect(labels.at(-1)).toBe("Statcam Gamma");
-  const keepers = alpha.counts.picks + alpha.counts.auto_picked;
+  const keepers = alpha.counts.picks;
   await expect(
     rows.filter({ hasText: "Statcam Alpha" }).getByTestId("keeper-rate"),
   ).toHaveText(`${Math.round((keepers / 25) * 100)}%`);

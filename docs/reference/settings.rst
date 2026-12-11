@@ -54,21 +54,6 @@ How much each score counts when choosing the best photo of a series
 
 Changing it re-ranks series immediately.
 
-.. _reference-settings-auto-pick:
-
-``auto_pick``
--------------
-
-Which photos the app marks as keepers
-(:ref:`features-library-auto-pick`).
-
-:Type: object with ``enabled`` and ``min_quality``
-:Default: ``{ "enabled": true, "min_quality": 0.5 }``
-:Values: ``min_quality``: the combined quality score a photo needs,
-   0–1 (shown as a percentage in Settings).
-
-Changing it updates the suggestions immediately.
-
 .. _reference-settings-import:
 
 ``import``
@@ -121,7 +106,6 @@ API
       { "series": { "max_gap_seconds": 10, "max_distance": 16 },
         "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 },
         "import": { "rescan_minutes": 5 },
-        "auto_pick": { "enabled": true, "min_quality": 0.5 },
         "onboarding": { "tour_done": false },
         "open_folder": null, "recent_folders": [],
         "pair_view": "image" }

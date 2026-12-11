@@ -110,7 +110,6 @@ fn score(id: i64, score: f32) -> PhotoScore {
     PhotoScore {
         id: PhotoId(id),
         score,
-        keeper: false,
     }
 }
 
@@ -920,69 +919,6 @@ fn score_thresholds_best_only_and_quality_sort() {
 }
 
 #[test]
-fn auto_picked_photos_are_keepers_without_a_flag() {
-    use picturesque_core::decision::{Decision, Flag};
-    let c = sample();
-    c.replace_scores(&[
-        PhotoScore {
-            keeper: true,
-            ..score(1, 0.9)
-        },
-        PhotoScore {
-            keeper: true,
-            ..score(2, 0.8)
-        },
-        PhotoScore {
-            keeper: true,
-            ..score(3, 0.7)
-        },
-        score(5, 0.2),
-    ])
-    .unwrap();
-    // The user's own decisions win over the suggestion.
-    c.set_decision(
-        PhotoId(2),
-        Decision {
-            flag: Flag::Pick,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    c.set_decision(
-        PhotoId(3),
-        Decision {
-            flag: Flag::Reject,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-
-    let photos = c.query(&PhotoQuery::default()).unwrap().photos;
-    // Keepers stay keepers; flags decide whether they show as auto-picked.
-    let keepers: Vec<i64> = photos.iter().filter(|p| p.keeper).map(|p| p.id).collect();
-    assert_eq!(keepers, [1, 2, 3]);
-    let only = |q: PhotoQuery| ids(&c, q);
-    assert_eq!(
-        only(PhotoQuery {
-            auto_picked: Some(true),
-            ..Default::default()
-        }),
-        [1]
-    );
-    // With flags: photos matching either.
-    assert_eq!(
-        only(PhotoQuery {
-            auto_picked: Some(true),
-            flags: Some(vec![Flag::Pick]),
-            ..Default::default()
-        }),
-        [1, 2]
-    );
-    let facets = c.facets(None).unwrap();
-    assert_eq!(facets.auto_picked, 1);
-}
-
-#[test]
 fn one_camera_spelled_two_ways_is_one_filter_option() {
     let c = SqliteCatalog::open_in_memory().unwrap();
     for (n, model) in [(1, "Canon EOS R5"), (2, "EOS R5"), (3, "EOS R5")] {
@@ -1028,60 +964,4 @@ fn one_camera_spelled_two_ways_is_one_filter_option() {
         };
         assert_eq!(ids(&c, q).len(), 3, "{model}");
     }
-}
-
-#[test]
-fn auto_picked_works_with_stacked_series() {
-    // #155: the filters applied to the other members of a series renamed
-    // `ap.photo_id` inside the auto-pick clause to `ap2.photo_id`.
-    use picturesque_app::ports::catalog::StoredSeries;
-    use picturesque_core::ranking::Ranked;
-
-    let c = sample();
-    let ranked = |order: &[i64]| -> Vec<Ranked> {
-        order
-            .iter()
-            .map(|id| Ranked {
-                id: PhotoId(*id),
-                score: None,
-            })
-            .collect()
-    };
-    c.replace_series(&[StoredSeries {
-        members: vec![PhotoId(2), PhotoId(1)],
-        ranking: ranked(&[1, 2]),
-        best: PhotoId(1),
-        best_chosen: false,
-    }])
-    .unwrap();
-    c.replace_scores(&[
-        PhotoScore {
-            keeper: true,
-            ..score(1, 0.9)
-        },
-        PhotoScore {
-            keeper: true,
-            ..score(2, 0.8)
-        },
-    ])
-    .unwrap();
-    let query = PhotoQuery {
-        auto_picked: Some(true),
-        collapse_series: Some(true),
-        ..Default::default()
-    };
-
-    assert_eq!(ids(&c, query.clone()), [1]);
-    assert_eq!(c.facets(Some(&query)).unwrap().total, 1);
-    // Picked, the best photo is no longer auto-picked: the other suggested
-    // member stands in for the series.
-    c.set_decision(
-        PhotoId(1),
-        Decision {
-            flag: Flag::Pick,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    assert_eq!(ids(&c, query), [2]);
 }
