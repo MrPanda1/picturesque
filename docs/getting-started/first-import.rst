@@ -9,10 +9,9 @@ optional, off by default and always confirmed (also the
 *Immediately* mode, which deletes each original as soon as it is verified)
 (:ref:`features-import-delete-originals`).
 
-On first launch, a **setup wizard** leads through steps 1 to 3 and
-offers the AI models (:ref:`features-ai-models`): choose the output
-(library) folder and its layout, add the folders to import from, then
-download models or skip them. Any step can be skipped, and **Run setup again** at
+On first launch, a **setup wizard** leads through two steps:
+choose the output (library) folder and its layout, then add the folders
+to import from. Any step can be skipped, and **Run setup again** at
 the top of **Settings** reopens it. Until an output folder is chosen, the
 **Library**, **Activity** and **Statistics** tabs say so and offer **Set
 up Picturesque**. The rest of this page does the same

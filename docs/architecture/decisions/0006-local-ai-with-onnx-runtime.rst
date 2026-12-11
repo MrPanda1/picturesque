@@ -1,7 +1,7 @@
 ADR-0006: Local AI with ONNX Runtime
 ====================================
 
-:Status: Accepted
+:Status: Superseded. The fork removed AI per SRD §2.3 (commit 63a4a59).
 :Date: 2026-10-12
 
 Context
@@ -180,7 +180,7 @@ Validation
 
 :issue:`42` measures throughput and stability of WebGPU versus CPU on the
 maintainer's integrated AMD GPU (Radeon 780M) under Linux
-(:doc:`/development/benchmarks`). Findings (Ryzen 7 PRO 7840HS with
+(the inference benchmark, since removed). Findings (Ryzen 7 PRO 7840HS with
 Radeon 780M, Mesa RADV, ONNX Runtime 1.28):
 
 - The CPU runs the CLIP ViT-B/32 image encoder in 18 ms per photo and

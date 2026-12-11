@@ -47,9 +47,7 @@ distribution it was built on.
      - Notes
    * - ``.rpm``
      - Fedora 44
-     - Declares ``vips``, ``LibRaw`` and ``libheif`` as dependencies;
-       ``libonnxruntime.so`` and ``libwebgpu_dawn.so`` go to
-       ``/usr/lib/picturesque``.
+     - Declares ``vips``, ``LibRaw`` and ``libheif`` as dependencies.
    * - ``.deb``
      - Ubuntu 24.04
      - Declares ``libvips42t64``, ``libraw23t64`` and ``libheif1`` (with
@@ -57,8 +55,7 @@ distribution it was built on.
    * - ``.AppImage``
      - Ubuntu 24.04
      - Self-contained: linuxdeploy copies libvips, LibRaw and their
-       dependencies; ``libonnxruntime.so`` and Dawn go to
-       ``usr/lib/picturesque``. HEIC support depends on how the build host's libvips
+       dependencies. HEIC support depends on how the build host's libvips
        reads HEIF (Fedora loads it from a separate module that is not
        bundled), so the deb or rpm is the better choice where available.
    * - ``.dmg``
@@ -83,17 +80,6 @@ distribution it was built on.
 Each package must be built on the system it targets, because the binary
 links the libvips and LibRaw versions of the build host.
 
-Every installer also carries the built-in critic: the ``critic`` folder
-made by ``scripts/critic-libs.sh release`` (the ``picturesque-critic``
-helper, llama.cpp's libraries and its backends, about 80 MB on Linux),
-installed as ``/usr/lib/picturesque/critic`` (deb, rpm, AppImage),
-``Contents/MacOS/critic`` (dmg) or ``critic`` next to the executable
-(Windows; added by :repo:`src-tauri/tauri.critic.windows.conf.json` when
-the installers are built, because Tauri checks resources whenever the app
-compiles). The helper finds its libraries beside it, so the folder is
-self-contained. On Windows it runs on the CPU only for now. The release
-workflow checks that the deb contains it.
-
 Linux
 -----
 
@@ -103,17 +89,8 @@ Linux
    make dist-deb        # on Ubuntu
    make dist-appimage
 
-Each target first makes ``libonnxruntime.so`` (``scripts/ort-dylib.sh
-release``). The AppImage build runs linuxdeploy extracted
+The AppImage build runs linuxdeploy extracted
 (``APPIMAGE_EXTRACT_AND_RUN=1``) so no FUSE is needed.
-
-The executable does not link ONNX Runtime or Dawn: it loads
-``libonnxruntime.so`` the first time a model is needed, after checking that
-the processor has the instructions pyke's build uses
-(:doc:`/architecture/decisions/0015-onnx-runtime-loaded-at-first-use`). It
-looks next to itself (development builds) and in ``../lib/picturesque``
-(deb, rpm and AppImage); ``libonnxruntime.so`` finds Dawn beside it. The
-release workflow fails if the executable links either at load time.
 
 .. _development-packaging-check:
 
@@ -122,8 +99,8 @@ Checking an installer
 
 Verified for the rpm (Fedora 44): installing it into an empty Fedora root
 (``dnf --installroot … install Picturesque-*.rpm``) pulls in every
-dependency, and ``ldd`` there resolves every library, including Dawn from
-``/usr/lib/picturesque``. Installed in the devcontainer, the app starts and
+dependency, and ``ldd`` there resolves every library, including the libvips stack.
+Installed in the devcontainer, the app starts and
 shows its window under Xvfb; the AppImage does too.
 
 To start the app headless, run it on Xvfb and make sure it does not reach

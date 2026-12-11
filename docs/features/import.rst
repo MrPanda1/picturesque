@@ -45,7 +45,7 @@ through these steps, shown for each photo in **Activity → Photos**:
    * - Thumbnail
      - Its grid image has been rendered.
    * - Analyzed
-     - Background analysis (quality, similarity, AI models when downloaded)
+     - Background analysis (quality, similarity)
        has run; see :ref:`features-library-analysis`.
 
 A photo that fails says why (for example, a file that cannot be read) and
@@ -100,7 +100,7 @@ Working in the tray
 
 Picturesque puts an icon in the system tray. Its menu has a status line
 that names what the app is doing (for example *Importing 120 of 900*,
-*Analyzing 4 of 10*, *Exporting*, *Downloading a model*), **Show
+*Analyzing 4 of 10*, *Exporting*), **Show
 Picturesque** and **Quit**; the tooltip shows the same line and a left
 click brings the window back.
 

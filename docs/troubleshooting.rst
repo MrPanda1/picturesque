@@ -98,48 +98,6 @@ Series look wrong
    Series**, or correct single photos with **S** (split before)
    and **J** (join) (:doc:`/features/series`).
 
-AI features
------------
-
-A model download fails
-   Downloads need an internet connection to Hugging Face; a proxy is used
-   when set in the environment (``HTTPS_PROXY``). A download that does not
-   match its checksum is discarded with "download was corrupt"; press
-   **Retry**. Files already complete are kept.
-
-"AI analysis unavailable" or "AI features need a processor with AVX2"
-   The AI runtime is built for processors from 2013 on (Intel Haswell, AMD
-   Excavator and later), and this one lacks some of their instructions;
-   Settings → **AI acceleration** lists which. Picturesque starts and
-   works without AI: technical scores, series, culling and export are not
-   affected (:doc:`/architecture/decisions/0015-onnx-runtime-loaded-at-first-use`).
-   If the message says the library is missing instead, reinstall the
-   package.
-
-Analysis is slow or uses a lot of CPU
-   Analysis uses half the cores so the app stays responsive; with the
-   CLIP model a photo takes about a third of a second on a laptop CPU.
-   Photos on screen are analyzed first. A GPU provider may help
-   (:doc:`/features/ai`).
-
-"Models run on CPU" although I chose a GPU
-   The chosen provider could not start and models fell back to the CPU;
-   the reason is shown under **AI acceleration**. On Linux, WebGPU needs a
-   working Vulkan driver for your GPU (``vulkaninfo --summary`` should list
-   your GPU, not ``llvmpipe``); without one it runs on a slow software
-   driver. Choose **Automatic** (the CPU on Linux) if WebGPU misbehaves.
-
-Text search finds nothing
-   Search needs both CLIP models (image and text encoder) and the photos'
-   embeddings: wait until **Analyzing** in the toolbar has finished.
-   Unrelated photos are left out on purpose; try a more general
-   description, in English.
-
-Eyes are reported closed when they are not
-   Squinting, deep shadows, sunglasses and very small faces can mislead
-   the face mesh. Faces too small to judge are left undecided. Your own
-   decisions always win; choose the best photo yourself with **B**.
-
 Exporting and moving rejects
 ----------------------------
 

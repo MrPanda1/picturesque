@@ -25,35 +25,6 @@ needed. Outside it you need:
   On macOS: ``brew install vips libraw libheif`` and
   ``export LIBRARY_PATH=$(brew --prefix)/lib``.
 
-- Network access on the first build: ``ort`` downloads a prebuilt ONNX
-  Runtime for the target from ``cdn.pyke.io`` (checksummed) and caches it in
-  ``~/.cache/ort.pyke.io``. There are no prebuilt binaries for Intel macOS.
-
-- On Linux x86-64, ONNX Runtime is loaded at first use from
-  ``libonnxruntime.so``
-  (:doc:`/architecture/decisions/0015-onnx-runtime-loaded-at-first-use`):
-  ``make ort-dylib`` (``scripts/ort-dylib.sh``) links it from pyke's build
-  into ``target/debug``, with ``libwebgpu_dawn.so`` (the WebGPU provider)
-  beside it; ``ORT_PROFILE=release`` makes it for ``target/release``. The
-  Make targets that need it (``test``, ``build``, ``e2e``, ``dev-web``,
-  ``smoke`` and the Linux ``dist-*``) run it first; with plain ``cargo``,
-  run it once yourself. Without it, AI features say the library is
-  missing.
-
-- CMake, for llama.cpp, which the built-in critic's helper
-  (``crates/critic``,
-  :doc:`ADR-0016 </architecture/decisions/0016-local-vision-language-critic>`)
-  compiles from source. On Linux its Vulkan backend also needs ``glslc``,
-  the Vulkan headers and loader, and SPIRV-Headers (Ubuntu: ``glslc
-  libvulkan-dev spirv-headers``; Fedora: ``glslc vulkan-headers
-  vulkan-loader-devel spirv-headers-devel``), and ``patchelf`` to assemble
-  it. The first build of the
-  workspace compiles llama.cpp with every CPU variant: about 3½ minutes on
-  16 cores. ``make critic-libs`` (``scripts/critic-libs.sh``) puts the
-  helper with llama.cpp's libraries and backends in
-  ``target/<profile>/critic``, where the app looks for it; ``e2e``,
-  ``dev-web``, ``app-dev`` and the ``dist-*`` targets run it first.
-
 - On Windows (Git Bash, with the Visual Studio C++ build tools): run
   ``scripts/setup-windows-libvips.sh`` once. It downloads the official
   libvips build for Windows (with LibRaw and libheif, checksum checked)

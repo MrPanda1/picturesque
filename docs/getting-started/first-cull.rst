@@ -28,16 +28,7 @@ glance.
    The timeline with series, picks (green), rejects (dimmed) and the
    filters.
 
-2. Let the AI help (optional)
------------------------------
-
-Under **Settings → AI models**, download the CLIP image encoder
-and the face models. Picturesque then scores every photo in the
-background: how good it looks, whether eyes are closed, whether faces
-are sharp (:doc:`/features/ai`). Series pick their best photo with these
-signals, and **Best quality first** sorts the whole library by score.
-
-3. Pick and reject
+2. Pick and reject
 ------------------
 
 - **P** picks, **X** rejects, **U** unflags; **1** to **5** give stars.
@@ -52,11 +43,11 @@ Decisions are saved right away, and written to XMP sidecars so
 Lightroom, darktable and digiKam see them.
 
 .. figure:: /images/screenshots/loupe.webp
-   :alt: The loupe: a portrait rated five stars, with the pick, reject and star controls on top and the info panel explaining its score: best of its series of 6, eyes open, face in focus, sharp, well exposed, looks appealing.
+   :alt: The loupe: a portrait rated five stars, with the pick, reject and star controls on top and the info panel explaining its score: best of its series of 6, sharp, well exposed.
 
    The loupe, with the info panel (**I**) explaining the score.
 
-4. Compare close calls
+3. Compare close calls
 ----------------------
 
 Select a photo of a series and press **C**: the series opens side by side,
@@ -70,15 +61,13 @@ series' best.
 
    Compare: four frames of a series, best-ranked first.
 
-5. Narrow down
+4. Narrow down
 --------------
 
 The **Filters** panel narrows the timeline: only unflagged photos, three
-stars or more, a date, a place, a camera, sharp photos only, no closed
-eyes. The search box finds photos by description (*kids on the beach*)
-once the text model is downloaded (:ref:`features-ai-search`).
+stars or more, a date, a place, a camera, sharp photos only.
 
-6. Deliver and tidy up
+5. Deliver and tidy up
 ----------------------
 
 - **Export…** copies the picks to a folder, as originals or resized

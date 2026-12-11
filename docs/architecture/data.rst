@@ -69,14 +69,12 @@ task that introduces them. The rest is in the schema today
 
 ``scores`` (planned)
    Technical scores are stored as the ``technical`` analysis result
-   (:doc:`/reference/quality-scores`). AI scores (aesthetics, faces, eyes
-   closed) and the combined score will join them; values needed for
+   (:doc:`/reference/quality-scores`). The combined score will join them; values needed for
    filtering and sorting may be copied into columns (:issue:`38`).
 
-``embedding`` (planned)
-   CLIP image embedding and model version. Used for semantic search and
-   visual similarity. Until then, similarity uses a perceptual hash stored
-   as the ``similarity`` analysis result (:doc:`/reference/similarity`).
+``similarity`` analysis result
+   Series similarity uses a perceptual hash stored as the ``similarity``
+   analysis result (:doc:`/reference/similarity`).
 
 ``series_member`` / ``series_edit``
    Series are derived: ``series_member`` maps each photo in a series to the

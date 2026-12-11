@@ -89,11 +89,7 @@ Commands
 
    ``min_sharpness``, ``min_exposure`` and ``min_noise`` (0–1) keep photos
    whose technical score is at least that (:doc:`quality-scores`); photos
-   not analyzed yet never match. ``min_aesthetic`` (0–1) does the same for
-   the aesthetic score, ``min_critique`` (0–1) for the critique score
-   (photos without a critique never match), ``hide_closed_eyes: true`` hides photos where
-   someone important has closed eyes, and ``people`` keeps only photos with
-   (``true``) or without (``false``) faces. ``auto_picked: true`` keeps
+   not analyzed yet never match. ``auto_picked: true`` keeps
    auto-picked photos (:ref:`features-library-auto-pick`); with ``flags``,
    photos matching either. ``best_only: true`` hides photos that are
    in a series but not its best photo. ``photo_ids`` (at most 1000) limits
@@ -110,10 +106,8 @@ Commands
    ``has_raw``, ``has_image`` (both are ``true`` for a RAW+JPEG pair),
    ``file_name``, ``series_id`` (the first photo of its
    series, or ``null``), ``best_in_series``, ``series_size`` (0 when
-   in no series) and ``quality`` (the combined score,
-   :ref:`features-series-score`; ``null`` until analyzed), ``aesthetic``
-   (0–1 or ``null``), ``eyes_closed`` (``true``/``false``, ``null`` when
-   undecided), ``faces`` (count) and ``keeper`` (suggested by auto-pick;
+   in no series) ``quality`` (the combined score,
+   :ref:`features-series-score`; ``null`` until analyzed) and ``keeper`` (suggested by auto-pick;
    the photo shows as auto-picked while its ``flag`` is ``unflagged``).
    Facets include ``auto_picked``, the number of auto-picked photos.
 
@@ -124,21 +118,8 @@ Commands
    size, ``flag``, ``rating``, ``files`` (path, format, size) and
    ``quality`` (``sharpness``, ``exposure``, ``noise``, ``overall``,
    ``highlights_clipped``, ``shadows_clipped``; ``null`` until analyzed,
-   see :doc:`quality-scores`) and ``aesthetic`` (``score`` 0–1 and the
-   predictor's ``rating``, about 1–10; ``null`` until the CLIP model
-   analyzed the photo, see :ref:`features-ai-aesthetic`), ``taste`` (how
-   well the photo matches the user's picks, 0–1; ``null`` until enough
-   picks and rejects taught it, see :ref:`features-ai-taste`),
-   ``critique_score`` (0–1, ``null`` when there is none;
-   :ref:`features-ai-critique-score`) and ``faces``
-   (largest first; each with ``x``, ``y``, ``width``, ``height`` as
-   fractions of the photo, detector ``score``, ``eyes_closed`` —
-   ``true``, ``false`` or ``null`` when undecided — ``eye_openness`` and
-   ``sharpness`` 0–1; ``null`` until the face models analyzed the photo, see
-   :ref:`features-ai-faces`), ``score``, the combined quality 0–1
-   (:ref:`features-series-score`), and ``reasons``: why it scored so,
-   most important first, each ``{ "tone": "good" | "bad" | "info",
-   "text": "Eyes closed: the score is halved" }``. Unknown photos are ``not_found``.
+   see :doc:`quality-scores`), and ``score``, the combined quality 0–1
+   (:ref:`features-series-score`). Unknown photos are ``not_found``.
 
 ``set_decisions``
    ``{ "changes": [{ "photo_id": 7, "flag": "pick" }, { "photo_id": 8, "rating": 4 }] }``.
@@ -179,147 +160,12 @@ Commands
    photos (``few_photos``) last. ``focal_lengths`` (cameras only) counts
    photos per focal length in whole millimetres, most used first.
 
-``library_insights``
-   No arguments, read-only. What the stored critiques say together, with
-   recent ones weighted more (:doc:`/features/insights`). It calls no
-   model and works whether critiques are on or off:
-
-   .. code-block:: json
-
-      { "critiques": 240, "with_issues": 180, "min_critiques": 10,
-        "half_life_days": 365.0, "as_of": "2026-09-30",
-        "mean_rating": 6.1, "weighted_rating": 6.5,
-        "issues": [{ "issue": "noise", "count": 60, "share": 0.33, "weighted_share": 0.29,
-                     "examples": [412, 87, 1204] }],
-        "trend": [{ "quarter": "2026-Q2", "critiques": 40, "mean_rating": 6.3 }],
-        "advice": [{ "issue": "noise", "title": "...", "text": "...",
-                     "evidence": "Named in 35% of your recent critiques (14 photos); 2.4x as often (ISO 801-3200)",
-                     "examples": [412, 87] }],
-        "trend_slope": 0.4,
-        "habits": [{ "issue": "noise", "setting": "iso", "label": "ISO above 3200",
-                     "critiques": 25, "share": 0.6, "baseline": 0.29, "lift": 2.1 }] }
-
-   ``advice`` is the "What to work on" list (at most 5, most frequent
-   first; fields ``issue``, ``title``, ``text``, ``evidence``, ``examples``),
-   from fixed rules without a model. ``as_of`` is the newest capture date among critiqued photos (null
-   without dates). ``issues`` come most often flagged first; ``examples``
-   are photo ids, up to 6. ``trend`` is oldest quarter first;
-   ``trend_slope`` is rating points per year and null below three
-   quarters. ``setting`` is ``iso``, ``shutter``, ``aperture`` or
-   ``focal_length``; at most 10 ``habits``, highest ``lift`` first.
-
 ``reanalyze_photos``
    Optional ``{ "photo_ids": [7, 8] }``; without it, every photo. Marks
    the photos' analysis results stale so background analysis runs again
    (:ref:`features-library-reanalyze`), the given photos first. Stale
-   results stay in use until replaced. Returns ``{ "photos": 2,
-   "waiting_for_models": ["faces and closed eyes"] }``: how many of the
-   photos exist (unknown ids are ignored), and what is not analyzed until
-   its model is downloaded (as in ``analysis_status``).
-
-``taste_status``
-   No arguments. What the personal taste model learned
-   (:ref:`features-ai-taste`):
-
-   .. code-block:: json
-
-      { "picks": 42, "rejects": 118, "needed": 10, "learned": true,
-        "agreement": 0.87 }
-
-   ``picks`` and ``rejects`` count decided photos with a CLIP embedding;
-   ``needed`` of each are required before anything is learned.
-   ``agreement`` is the cross-validated chance that the model scores one
-   of the user's picks above one of their rejects (``null`` until
-   learned).
-
-``critic_status``
-   No arguments. Whether photo critiques can run
-   (:ref:`features-ai-critique`). While critiques are on, asks the server
-   for its models (5 s timeout):
-
-   .. code-block:: json
-
-      { "enabled": true, "backend": "server",
-        "server": "http://127.0.0.1:11434/v1", "local": true,
-        "reachable": true, "models": ["qwen3-vl:4b"], "model": "qwen3-vl:4b",
-        "model_installed": true, "problem": null,
-        "suggested": [{ "name": "qwen3-vl:2b", "size": 1900000000,
-                        "license": "Apache-2.0", "license_url": "…", "note": "…" }],
-        "default_rubric": "- Composition: …" }
-
-   With the ``builtin`` backend, ``reachable`` says whether the helper is
-   installed, ``model_installed`` whether the model is downloaded, and
-   ``model`` is ``"Qwen3-VL 4B (built-in)"``; the server is not asked.
-   ``local`` is ``false`` when the server is on another computer.
-   ``problem`` says what to do when the server is not running or lacks the
-   model.
-
-``get_critique``
-   ``{ "photo_id": 7 }``. The stored critique, or ``null``. One written by
-   another model or rubric is returned too, with ``outdated`` true.
-   Never contacts the server.
-
-``critique_photo``
-   ``{ "photo_id": 7, "refresh": false }``. Asks the model for a critique,
-   or returns the stored one unless ``refresh`` or it is ``outdated``. Can
-   take minutes on a CPU. Returns ``{ "model": "qwen3-vl:4b", "rating": 7.5, "score": 0.72,
-   "summary": "…", "strengths": ["…"], "weaknesses": ["…"],
-   "issues": ["exposure"], "potential": 8.0, "fixable": "easy",
-   "fix_steps": ["…"], "improvements": ["…"], "camera_tips": ["…"],
-   "outdated": false }`` (``rating`` 1–10, ``score`` the same as 0–1;
-   ``outdated`` true when another model or rubric than the current
-   settings wrote it). ``issues`` are the kinds of the weaknesses
-   (``exposure``, ``focus``, ``composition``, ``noise``, ``colour``,
-   ``horizon``, ``light``, ``timing``, ``other``); ``potential`` is the
-   rating (1–10, never below ``rating``) after the best editing of a RAW
-   file; ``fixable`` is ``not_needed``, ``easy``, ``needs_skill`` or
-   ``not_fixable``, advisory only. The fields from ``issues`` on are
-   empty, or ``null`` for ``potential`` and ``fixable``, in critiques
-   written before prompt version 4. ``invalid_arguments``
-   while critiques are off; ``internal`` with the reason when the server
-   fails or the reply is not a critique.
-
-``background_critique_status``
-   No arguments. The background critic (:ref:`features-ai-critique-background`):
-
-   .. code-block:: json
-
-      { "enabled": true, "running": true, "paused": null,
-        "critiqued": 1200, "stale": 40, "missing": 8160, "failed": 0,
-        "total": 9400, "seconds_per_photo": 11.2, "seconds_left": 88000 }
-
-   ``enabled`` means the background critic is on (and critiques are on).
-   ``running`` means it is writing a critique now. ``paused`` is the reason
-   it waits, for example for the import, analysis, battery power, or a model
-   that is not downloaded, or ``null``. ``critiqued`` counts photos, rejects
-   excluded, with a critique by the current model, rubric and prompt.
-   ``stale`` counts photos critiqued by another model, rubric or prompt,
-   to be redone. ``missing`` counts photos without a critique. ``total``
-   counts every photo except rejects; ``failed`` counts the photos skipped
-   because their critique failed, reset when the critic settings change or the app restarts
-   (:ref:`features-ai-critique-background`).
-   ``seconds_per_photo`` and ``seconds_left`` are ``null`` until a critique
-   was written in this session. The same object is sent as the
-   ``background_critique_progress`` event, whenever a critique finishes or
-   starts and when the pause reason changes.
-
-``report_activity``
-   No arguments. Returns ``null``. The UI calls it at most every 30 seconds
-   while the user is active; the ``when_idle`` critique intensity
-   (:ref:`reference-settings-critic`) depends on these calls.
-
-``ai_status``
-   No arguments. Where local AI models run (:doc:`/features/ai`):
-
-   .. code-block:: json
-
-      { "available": ["webgpu", "cpu"], "choice": "auto", "provider": "webgpu",
-        "problem": null }
-
-   ``available`` lists the providers of this build, preferred first.
-   ``provider`` is the one a tiny test model actually ran on (``null`` if
-   even the CPU failed); ``problem`` says why the chosen provider was not
-   used. The check runs once per choice.
+   results stay in use until replaced. Returns ``{ "photos": 2 }``: how many of the
+   photos exist (unknown ids are ignored).
 
 ``start_export``
    ``{ "destination": "/home/me/Export", "query": { "flags": ["pick"] },
@@ -351,41 +197,6 @@ Commands
    ``{ "batch": 4 }``. Moves the latest batch back; another batch is
    ``invalid_arguments``. Returns the same shape as ``move_rejects``.
 
-``similar_photos``
-   ``{ "photo_id": 7, "limit": 50 }`` (``limit`` 1–500, default 50). The
-   photos that look most like this one, most similar first, by CLIP
-   embedding (:ref:`features-ai-embeddings`):
-   ``[{ "photo_id": 12, "similarity": 0.93 }]``. Empty until the photo has
-   an embedding; unknown photos are ``not_found``.
-
-``search_photos``
-   ``{ "text": "dog on a beach", "limit": 200 }`` (``limit`` 1–1000,
-   default 200). Photos matching the description, best first, by CLIP
-   (:ref:`features-ai-search`): ``[{ "photo_id": 12, "similarity": 0.23 }]``.
-   Photos below a similarity of 0.17 are left out. Empty text, or a missing
-   CLIP model (the message says which), is ``invalid_arguments``.
-
-``list_models``
-   No arguments. The downloadable AI models (:doc:`/features/ai`), each a
-   ``ModelView``:
-
-   .. code-block:: json
-
-      { "id": "clip-image", "name": "CLIP ViT-L/14 image encoder (OpenAI)",
-        "purpose": "...", "version": 1, "license": "MIT",
-        "license_url": "https://...", "homepage": "https://...",
-        "size": 1216297719,
-        "state": "downloading", "downloaded": 12000000, "error": null }
-
-   ``state`` is ``not_installed``, ``downloading``, ``installed`` or
-   ``failed`` (with ``error``). Never uses the network.
-
-``install_model`` / ``cancel_model`` / ``remove_model``
-   ``{ "id": "clip-image" }``. Start a download in the background, stop
-   it, or delete the model's files; each returns the ``ModelView``.
-   Removing a model while it downloads is ``invalid_arguments``; unknown
-   models are ``not_found``.
-
 ``sidecar_status``
    No arguments. ``{ "pending": 0, "failed": 0, "error": null, "folder":
    "/home/me/Pictures/Clean" }``: photos whose XMP sidecar does not yet
@@ -396,14 +207,9 @@ Commands
 
 ``analysis_status``
    No arguments. ``{ "analyzed": 120, "total": 300, "running": true,
-   "paused": null, "waiting_for_models": ["AI scores and similar photos"],
-   "ai_unavailable": null }``: photos with every analysis done, all
+   "paused": null }``: photos with every analysis done, all
    photos, whether workers are busy, why analysis waits (a full disk), if
-   it does (:doc:`/architecture/decisions/0011-resumable-background-analysis`),
-   what is not analyzed until its AI model is downloaded (empty with every
-   model downloaded), and why AI analysis cannot run on this computer at
-   all, if so (a processor without AVX2,
-   :doc:`/architecture/decisions/0015-onnx-runtime-loaded-at-first-use`).
+   it does (:doc:`/architecture/decisions/0011-resumable-background-analysis`).
 
 ``prioritize_analysis``
    ``{ "photo_ids": [7, 8, 9] }``. Analyzes these photos next; the library
@@ -574,9 +380,6 @@ events from ``GET /api/events``.
 ``analysis_progress``
    The ``analysis_status``, sent after each analyzed photo.
 
-``background_critique_progress``
-   The ``background_critique_status`` object (see above).
-
 ``sidecar_progress``
    The ``sidecar_status``, sent when decisions change and after each
    batch of sidecars is written.
@@ -592,11 +395,6 @@ events from ``GET /api/events``.
 ``export_progress``
    An ``ExportStatus`` (see ``start_export``), sent about five times a
    second during an export and when it ends.
-
-``model_progress``
-   A ``ModelView`` (see ``list_models``), sent about four times a second
-   while a model downloads, and when a download ends or a model is
-   removed.
 
 Example:
 

@@ -13,7 +13,7 @@ Windows. It needs:
 
 - Fast thumbnails and previews for thousands of photos.
 - Correct EXIF orientation.
-- Pixel data at reduced resolution for technical analysis and AI models.
+- Pixel data at reduced resolution for technical analysis.
 - Broad RAW camera coverage. Most RAW files embed a large JPEG preview,
   which is good enough for culling and far faster than demosaicing.
 
@@ -96,7 +96,7 @@ Rationale
 
 Embedded-preview extraction makes RAW thumbnails as cheap as JPEG
 thumbnails, and the previews are mostly full resolution, so the loupe and
-the analysis models can use them too. libvips is the fastest option for
+the analysis can use them too. libvips is the fastest option for
 every other format. Both libraries are LGPL (LibRaw is LGPL-2.1 or CDDL),
 compatible with GPL-3.0. The official libvips Windows build already bundles
 LibRaw and libheif, which reduces bundling to adding libde265.

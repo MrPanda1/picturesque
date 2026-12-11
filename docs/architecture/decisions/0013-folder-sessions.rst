@@ -24,9 +24,9 @@ Constraints:
 - Culling in place must not copy photos, and must write decisions to XMP
   sidecars next to the originals so darktable, Lightroom and digiKam see
   them.
-- Analysis is expensive (minutes per thousand photos with AI models);
+- Analysis is expensive (minutes per thousand photos);
   reopening a folder should not start over.
-- Settings (AI models, ranking weights, colour labels, sidecar naming) are
+- Settings (ranking weights, colour labels, sidecar naming) are
   the user's, not a folder's.
 - Every use case reads ``library_root`` as the folder its photo paths are
   relative to, and background workers (import, thumbnails, analysis,

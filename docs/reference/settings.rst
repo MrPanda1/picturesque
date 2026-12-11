@@ -75,7 +75,7 @@ Existing sidecars are always updated where they are.
 When photos form a series (:doc:`/features/series`).
 
 :Type: object with ``max_gap_seconds`` and ``max_distance``
-:Default: ``{ "max_gap_seconds": 30, "max_distance": 16 }``
+:Default: ``{ "max_gap_seconds": 10, "max_distance": 16 }``
 :Values: ``max_gap_seconds``: the longest pause between consecutive shots
    of a series, 1–3600. ``max_distance``: the most perceptual-hash bits a
    photo may differ from the series' latest photos, 0–32; lower is
@@ -91,25 +91,12 @@ Changing it regroups series immediately.
 How much each score counts when choosing the best photo of a series
 (:doc:`/features/series`).
 
-:Type: object with ``sharpness``, ``exposure``, ``noise`` and ``aesthetic``
-:Default: ``{ "sharpness": 0.6, "exposure": 0.3, "noise": 0.1, "aesthetic": 0.4 }``
+:Type: object with ``sharpness``, ``exposure`` and ``noise``
+:Default: ``{ "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 }``
 :Values: numbers, zero or more, at least one of the technical weights above
-   zero. Only the ratios matter: ``{1, 0, 0, 0}`` ranks by sharpness alone.
-   ``aesthetic`` counts only once the CLIP model has analyzed the photos.
+   zero. Only the ratios matter: ``{1, 0, 0}`` ranks by sharpness alone.
 
 Changing it re-ranks series immediately.
-
-.. _reference-settings-ai:
-
-``ai``
-------
-
-Where local AI models run (:doc:`/features/ai`).
-
-:Type: object with ``provider``
-:Default: ``{ "provider": "auto" }``
-:Values: ``auto``, ``cpu``, ``directml``, ``coreml`` or ``webgpu``. A
-   provider the build lacks, or that fails to start, falls back to the CPU.
 
 .. _reference-settings-auto-pick:
 
@@ -125,63 +112,6 @@ Which photos the app marks as keepers
    0–1 (shown as a percentage in Settings).
 
 Changing it updates the suggestions immediately.
-
-.. _reference-settings-taste:
-
-``taste``
----------
-
-How much the user's own taste counts in the aesthetic score
-(:ref:`features-ai-taste`). In the app: **Settings → Your taste**, as a
-percentage.
-
-:Type: object with ``personal_weight``
-:Default: ``{ "personal_weight": 0.5 }``
-:Values: ``personal_weight``: the share of the personal score, 0–1. 0 uses
-   only the general aesthetic score, 1 only the personal one. Until enough
-   picks and rejects exist, the general score is used whatever the value.
-
-Changing it rescores photos immediately.
-
-.. _reference-settings-critic:
-
-``critic``
-----------
-
-Photo critiques from a local vision-language model
-(:ref:`features-ai-critique`). In the app: **Settings → AI critic**.
-
-:Type: object with ``enabled``, ``backend``, ``server``, ``model``,
-   ``preset``, ``rubric``, ``background``, ``intensity``,
-   ``score_weight`` and ``potential_weight``
-:Default: ``{ "enabled": false, "backend": "builtin", "server":
-   "http://127.0.0.1:11434/v1", "model": "qwen3-vl:4b", "preset":
-   "professional", "rubric": null,
-   "background": false, "intensity": "gentle", "score_weight": 0.25,
-   "potential_weight": 0.15 }``
-:Values: ``backend``: ``builtin`` (the downloaded Qwen3-VL model, run by
-   the app) or ``server``. ``server``: base address of an OpenAI-compatible
-   API, ``http://`` or ``https://``. ``model``: a model the server has
-   (``server`` only). ``preset``: who the critique is written for,
-   ``professional`` (strict; the original critic), ``amateur`` or
-   ``beginner`` (:ref:`features-ai-critique-presets`); settings saved
-   before presets existed load as ``professional``. Changing it marks
-   earlier critiques as outdated. ``rubric``: the custom rubric, what the
-   model judges, at most 4,000 characters; ``null`` or empty uses the
-   default rubric. It works with every preset.
-   ``background``: critique the whole library in the background, one
-   photo at a time, except rejects. Needs ``enabled`` (:ref:`features-ai-critique-background`).
-   ``intensity``: ``gentle`` (low priority and half the processor threads;
-   waits during imports and analysis and on battery, Linux only for now),
-   ``when_idle`` (full speed, only after three minutes without using the
-   app) or ``full`` (full speed whenever on). Changing it restarts the
-   built-in helper. ``score_weight``: the share of the critique score in the
-   aesthetic score, 0–1, shown as a percentage in Settings
-   (:ref:`features-ai-critique-score`). Critique scores count only while
-   ``enabled`` is true. ``potential_weight``: for RAW originals, how far
-   the critique rating moves toward the rating the critic says the photo
-   could reach after editing, 0–1 (shown as a percentage, step 5, in
-   Settings); 0 turns it off (:ref:`features-ai-critique-score`).
 
 .. _reference-settings-import:
 
@@ -276,20 +206,10 @@ API
 
       { "library_root": null, "path_template": "{year|Undated}/{date}/{name}.{ext}",
         "sidecar_naming": "file_extension",
-        "series": { "max_gap_seconds": 30, "max_distance": 16 },
-        "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1,
-                     "aesthetic": 0.4 },
-        "ai": { "provider": "auto" },
+        "series": { "max_gap_seconds": 10, "max_distance": 16 },
+        "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 },
         "import": { "rescan_minutes": 5 },
         "auto_pick": { "enabled": true, "min_quality": 0.5 },
-        "taste": { "personal_weight": 0.5 },
-        "critic": { "enabled": false, "backend": "builtin",
-                    "server": "http://127.0.0.1:11434/v1",
-                    "model": "qwen3-vl:4b",
-                    "preset": "professional", "rubric": null,
-                    "background": false, "intensity": "gentle",
-                    "score_weight": 0.25,
-                    "potential_weight": 0.15 },
         "onboarding": { "tour_done": false },
         "open_folder": null, "recent_folders": [],
         "labels": { "pick": "green", "auto_pick": "yellow" },

@@ -1,7 +1,7 @@
 ADR-0016: Photo Critiques from a Local Vision-Language Model Server
 ===================================================================
 
-:Status: Accepted
+:Status: Superseded. The fork removed AI per SRD §2.3 (commit 63a4a59).
 :Date: 2026-10-27
 
 Context

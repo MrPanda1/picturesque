@@ -31,22 +31,14 @@ What you need
 
 - A disk with room for your photos: imports **copy** photos into the
   library, so they take as much space again as the originals.
-- For the AI features, room for the models (about 1.7 GB for all of
-  them) and, on first use, an internet connection to download them. Every
-  other feature works offline from the start.
-- A 64-bit CPU. The AI features need one with AVX2: Intel Haswell, AMD
-  Excavator or newer (2013 and later; every Apple Silicon Mac). On Linux,
-  an older processor runs everything else and Settings says why AI is
-  unavailable; on Windows, older processors have not been checked yet.
-  AI analysis of a 10,000-photo
-  library takes about an hour on a laptop CPU in the background; a
-  supported GPU is faster (:doc:`/features/ai`).
+- Everything works offline.
+- A 64-bit CPU.
 
 Where Picturesque keeps its data
 --------------------------------
 
 Your photos go into the library folder you choose. The catalog,
-thumbnails and AI models live in the application's data and cache
+thumbnails live in the application's data and cache
 folders (:doc:`/reference/data-locations`). Removing the app does not
 touch your library.
 

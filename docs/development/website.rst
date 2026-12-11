@@ -41,8 +41,6 @@ The landing page
 
 - It follows the system's light or dark mode, and so do its screenshots
   (``*-light.webp`` and ``*-dark.webp``).
-- The AI critic section is text only (no screenshot yet); add one with
-  the other screenshots when it can be captured.
 - It loads nothing from other sites: no fonts, scripts or analytics, in
   line with an app that keeps photos private.
 - Claims about other products stay at the level of categories and say
@@ -67,8 +65,7 @@ It runs three steps (:repo:`scripts/screenshots`):
    of shifted crops a second apart, all but one blurred, with its trip's
    camera, lens, focal length, time and GPS position in the EXIF.
 2. It starts the dev server with an empty catalog
-   (``target/screenshots/data``; downloaded AI models are kept between
-   runs) and Vite.
+   (``target/screenshots/data``) and Vite.
 3. ``capture.mjs`` imports the card, waits for analysis, makes some
    decisions, and captures the library, the loupe, Compare, Statistics and
    Activity, then a folder session (the darktable note and **Copy

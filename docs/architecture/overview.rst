@@ -18,7 +18,6 @@ System context
        src[(Source folders)]
        clean[(Clean library<br/>photos + XMP sidecars)]
        catalog[(Catalog<br/>SQLite + caches)]
-       models[(AI models)]
      end
      other[Lightroom / darktable / digiKam]
 
@@ -26,7 +25,6 @@ System context
      app -- reads, never modifies --> src
      app -- copies, organizes --> clean
      app <--> catalog
-     app -- loads --> models
      other -- reads ratings/flags --> clean
 
 - **Source folders** are read-only inputs. Picturesque never modifies
@@ -39,10 +37,8 @@ System context
   ratings and pick/reject flags to other tools
   (:doc:`ADR-0009 </architecture/decisions/0009-xmp-sidecars-for-culling-decisions>`).
 - **Catalog** is the application's own state: photo records, metadata,
-  scores, series, decisions, thumbnails and embeddings
+  scores, series, decisions, thumbnails and perceptual hashes
   (:doc:`ADR-0004 </architecture/decisions/0004-sqlite-catalog>`).
-- **AI models** are ONNX files downloaded once and run on-device
-  (:doc:`ADR-0006 </architecture/decisions/0006-local-ai-with-onnx-runtime>`).
 
 Main workflows
 --------------
@@ -55,8 +51,7 @@ Import
 
 Analyze
    In the background: generate thumbnails and previews, compute technical
-   scores (sharpness, exposure), AI scores (aesthetics, faces and eyes) and
-   embeddings, group photos into series, and rank the best photo in each.
+   scores (sharpness, exposure, noise) and perceptual hashes, group photos into series, and rank the best photo in each.
 
 Cull
    Browse the timeline, where each series is drawn inside a frame and the
@@ -88,9 +83,6 @@ Technology
    * - Image decoding
      - libvips + LibRaw (proposed)
      - :doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`
-   * - AI inference
-     - ONNX Runtime via ``ort``
-     - :doc:`ADR-0006 </architecture/decisions/0006-local-ai-with-onnx-runtime>`
    * - Reverse geocoding
      - Offline GeoNames dataset
      - :doc:`ADR-0007 </architecture/decisions/0007-offline-reverse-geocoding>`
@@ -111,8 +103,7 @@ Quality priorities
    actions (moving rejects) require confirmation and can be undone.
 2. **Fast culling.** The grid and loupe stay responsive while analysis runs
    in the background.
-3. **Private and offline.** No network access is needed after models are
-   downloaded.
+3. **Private and offline.** No network access is needed.
 4. **Interoperable.** Decisions are readable by other photo tools.
 
 See :doc:`components` for the code structure and :doc:`data` for the data

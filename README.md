@@ -3,8 +3,8 @@
 Free, open-source photo culling for Linux, Windows and macOS.
 
 Picturesque groups your bursts, finds the sharpest frame and suggests the
-keepers, with AI that runs on your own computer. No subscription, no
-account, no uploads.
+keepers. It runs on your own computer. No subscription, no account, no
+uploads.
 
 **[Website](https://denyszorinets.github.io/picturesque/)** ·
 **[Download](https://github.com/denyszorinets/picturesque/releases/latest)** ·
@@ -20,21 +20,13 @@ account, no uploads.
   delete them after a verified copy, as you go or when the import is done.
   A tray icon shows the progress of long jobs.
 - **Series and best shots:** bursts grouped into series, each photo scored for
-  sharpness, exposure and noise (plus aesthetics and closed eyes with the
-  optional local models), the best frame marked and suggested as a keeper.
+  sharpness, exposure and noise, the best frame marked and suggested as a keeper.
 - **Culling:** pick, reject and rate from the keyboard, in the grid, the
   photo view or side by side in Compare; a ribbon shows the whole series
   and a switch puts the best frame beside the current one; every decision can
   be undone.
-- **Search and filters:** by flag, rating, camera, lens, place, date and
-  scores, or by describing a photo ("dog on a beach").
-- **AI critic (optional):** a local vision-language model critiques a photo
-  (rating, strengths, weaknesses, how to fix it, camera tips), in the photo
-  view or in the background across the library, with Professional, Amateur
-  and Beginner presets, with advice that fits the scene. The critique feeds
-  the aesthetic score.
-- **Insights:** recurring problems, rating trend by quarter and settings
-  habits across all your critiques.
+- **Filters:** by flag, rating, camera, lens, place, date and
+  scores.
 - **Statistics:** which cameras and lenses give you keepers, and the focal
   lengths you use.
 - **Interoperability:** decisions written to XMP sidecars for darktable,

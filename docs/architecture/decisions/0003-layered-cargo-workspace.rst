@@ -9,7 +9,7 @@ Context
 
 The backend combines pure logic that benefits from fast, exhaustive unit
 tests (path templates, series grouping, ranking) with heavy infrastructure
-(SQLite, native image libraries, ONNX Runtime, the Tauri framework). Native
+(SQLite, native image libraries, the Tauri framework). Native
 libraries are slow to compile and hard to install, and the Tauri shell
 cannot run in the development container. The project must keep logic
 testable without any of them, and must be able to swap infrastructure, for
@@ -27,7 +27,7 @@ Organize the backend as a Cargo workspace with one crate per layer:
    Use cases and the port traits they consume. Depends on ``core``.
 
 ``picturesque-infra``
-   Port implementations (SQLite, decoding, ``ort``, geocoder, XMP, file
+   Port implementations (SQLite, decoding, geocoder, XMP, file
    system). Depends on ``app`` and ``core``.
 
 ``picturesque-desktop`` and ``picturesque-devserver``

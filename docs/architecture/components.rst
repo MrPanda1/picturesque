@@ -11,7 +11,7 @@ inward toward the domain
      ui[ui/<br/>Svelte 5 + TypeScript]
      desktop[picturesque-desktop<br/>Tauri 2 shell]
      devserver[picturesque-devserver<br/>HTTP, development only]
-     infra[picturesque-infra<br/>SQLite, decoding, ort, geocoder, XMP, filesystem]
+     infra[picturesque-infra<br/>SQLite, decoding, geocoder, XMP, filesystem]
      app[picturesque-app<br/>use cases + ports]
      core[picturesque-core<br/>domain]
 
@@ -31,14 +31,13 @@ Crates
 ``picturesque-core``
    The domain, with no I/O. Photo and metadata types, content-hash identity,
    path-template rendering and filename sanitization, series grouping, score
-   combination and best-in-series ranking, and ``insights``, the weighted
-   aggregation of stored critiques. Depends only on small utility
+   combination and best-in-series ranking. Depends only on small utility
    crates.
 
 ``picturesque-app``
    Use cases (import, analyze, cull, export, settings) and the **ports** they
    need, defined as traits where they are consumed: catalog repositories,
-   file system, metadata reader, image decoder, inference engine, geocoder,
+   file system, metadata reader, image decoder, geocoder,
    sidecar writer, clock. Owns the command and event types exposed to the
    UI, so both transports share one definition. Depends on ``core``.
    ``sessions::Host`` runs the library or one folder culled in place at a
@@ -51,14 +50,11 @@ Crates
    photo's originals at once in ``immediately`` mode; the pipeline names no
    deletion logic
    (:doc:`ADR-0017 </architecture/decisions/0017-delete-originals-after-import>`).
-   ``insights`` maps stored critiques to ``core::insights`` for the
-   ``library_insights`` command, including its rule-based ``advice`` (:doc:`ADR-0016
-   </architecture/decisions/0016-local-vision-language-critic>`).
 
 ``picturesque-infra``
    Implementations of the ports: SQLite catalog (``rusqlite``), image
    decoding (:doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`),
-   ONNX inference (``ort``), offline geocoder, XMP reader and writer, file
+   offline geocoder, XMP reader and writer, file
    system and hashing. Native libraries and their types stay inside this
    crate. ``sessions::StandardSessions`` builds each session's context, shared by
    both entry points.
@@ -116,8 +112,8 @@ Boundaries
 
 - ``core`` never depends on ``app``, ``infra`` or any framework.
 - ``app`` depends on ``core`` and on its own port traits; it never names a
-  concrete database, decoder or model runtime.
-- Types from ``rusqlite``, ``ort``, libvips, LibRaw and Tauri do not appear
+  concrete database, decoder or other native library.
+- Types from ``rusqlite``, libvips, LibRaw and Tauri do not appear
   in ``app`` or ``core`` signatures.
 - The desktop shell and the dev server are thin: a command handler converts
   arguments, calls a use case, and converts the result.
@@ -138,7 +134,7 @@ processed one at a time; each photo is catalogued as soon as it is
 copied
 (:doc:`ADR-0012 </architecture/decisions/0012-continuous-import-pipeline>`).
 
-Photo analysis (scores, hashes, AI models) is a queue of analyzers run over
+Photo analysis (scores, hashes) is a queue of analyzers run over
 every photo's preview, with results stored per analyzer version; photos on
 screen go first
 (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`).

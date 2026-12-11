@@ -23,7 +23,6 @@ Guiding principle (SRD §15): **keep Picturesque's review capabilities, replace 
 | `crates/core` | Domain and pure logic. No I/O, no framework. |
 | `crates/app` | Use cases, `api::Api::call` command dispatch, port traits in `src/ports/`. Depends on `core` only. |
 | `crates/infra` | Port implementations: SQLite catalog (+ `catalog/migrations/`), decoding (libvips/LibRaw), folder watcher (`watcher.rs`, `notify`). Native types stay here. |
-| `crates/critic`, `crates/ort-dylib`, AI modules | **Slated for removal** (SRD §2.3). Don't extend them. |
 | `crates/devserver`, `src-tauri` | Thin entry points: HTTP (dev only) and Tauri IPC. |
 | `ui/` | Svelte 5 + TS + Vite. `src/lib/api` is the only backend access; `src/lib/api/generated` comes from ts-rs. |
 | `spikes/` | Throwaway experiments, excluded from the workspace. |
@@ -43,7 +42,7 @@ Key upstream pieces this fork builds on:
 4. **No duplicate prints after a crash.** Print and Reject are journaled operations in SQLite. On startup, reconcile the journal with the filesystem; when it's ambiguous, ask the operator rather than regenerate.
 5. **Grouping is display only.** An action on one photo never affects other photos in its series.
 6. **Originals are not modified.** Don't rewrite JPEG data or metadata. XMP sidecars are off for this workflow; if any remain, they move with their photo.
-7. **Offline, no telemetry.** No network access at all once the AI model downloads are removed.
+7. **Offline, no telemetry.** No network access at all. AI (critic, ONNX, CLIP, faces, taste, insights) was removed per SRD §2.3; don't bring any of it back.
 8. **Layers (ADR-0003).** `core` has no I/O. `app` uses port traits only; types from `rusqlite`, libvips, LibRaw, `notify` and Tauri never appear in `app` or `core` signatures. `src-tauri` and `devserver` hold no business logic.
 9. **One command API.** Every UI call goes through `Api::call`, reached only via `ui/src/lib/api`.
 10. **Generated code is never hand-edited.** `ui/src/lib/api/generated` is written by `cargo test` (ts-rs). Commit it and run `make bindings-check`.
@@ -59,7 +58,7 @@ Key upstream pieces this fork builds on:
 
 ## Commands
 
-The Makefile assumes a POSIX shell and Linux tooling (`ort-dylib`, `critic-libs` scripts). On Windows, prefer running cargo and npm directly:
+The Makefile assumes a POSIX shell. On Windows, prefer running cargo and npm directly:
 
 ```
 cargo test -p picturesque-core <filter>     # narrowest first; same for -app / -infra
@@ -71,14 +70,14 @@ make bindings-check                          # after changing any type that cros
 npx tauri build --bundles msi,nsis           # Windows installer
 ```
 
-Before declaring a change done, run fmt, clippy, the workspace tests and the UI checks. Once the AI crates are gone, simplify the Makefile to match.
+Before declaring a change done, run fmt, clippy, the workspace tests and the UI checks.
 
 ## Conventions
 
 - Rust: latest stable (`rust-toolchain.toml`), edition 2024. Follow the crate's existing error types; no `unwrap` outside tests. Table-driven tests. Keep files under ~400 lines.
 - Tests first for `core` logic and use cases. File-routing code (Print, Reject, Undo, recovery) gets tests for collisions, partial failure and interrupted operations, using the in-memory filesystem in `crates/app/src/testing.rs`.
 - Svelte 5 runes; shared state in `*.svelte.ts` modules with a sibling `*.test.ts`. Icons from `heroicons`. No CSS framework.
-- When removing AI code, delete it outright: no feature flags or stubs left "for later". Remove the related settings, UI, docs and dependencies in the same change.
+- When removing a feature, delete it outright: no feature flags or stubs left "for later". Remove the related settings, UI, docs and dependencies in the same change.
 - Update `docs/` in the same change as the behavior when the page still applies; delete pages for removed features.
 
 ## Git

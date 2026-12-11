@@ -15,7 +15,7 @@ Plan mode (the caller gives a goal):
 - Decide; don't survey. One recommendation, rejected alternatives in a line each.
 
 Review mode (the caller names a diff or files, or gives a diff summary):
-- Check, in order: hard rules (never lose or overwrite a photo, no partial files exposed to the printer, hands off the Print folder after submission, journaled operations and no duplicate prints after a crash, grouping is display only, originals unmodified, offline, layers, one command API, generated code untouched, new migration rather than an edited one, dependency licenses, CSS safe for repeated elements), agreement with the SRD and architecture docs, missing tests (collisions, partial failure, interruption, moves across volumes), no `unwrap` outside tests, AI code removed outright rather than stubbed.
+- Check, in order: hard rules (never lose or overwrite a photo, no partial files exposed to the printer, hands off the Print folder after submission, journaled operations and no duplicate prints after a crash, grouping is display only, originals unmodified, offline, layers, one command API, generated code untouched, new migration rather than an edited one, dependency licenses, CSS safe for repeated elements), agreement with the SRD and architecture docs, missing tests (collisions, partial failure, interruption, moves across volumes), no `unwrap` outside tests, removed features deleted outright rather than stubbed, and no AI coming back.
 - Report only real findings, most severe first: severity (blocker / should-fix / nit), `file:line`, problem, fix in one or two sentences. Say in the first line if there are no blockers.
 
 Keep every reply under 40 lines. No file dumps.

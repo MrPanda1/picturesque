@@ -14,7 +14,7 @@ What to export
 - **Picks** (default in the library): every photo flagged as a pick.
 - **Everything except rejects**: picks and unflagged photos.
 - **Photos in view**: the photos the timeline shows with the current
-  filters, or the results of a text search.
+  filters.
 - **Selected**: the photos selected in the timeline.
 
 Photos are exported in capture order.

@@ -21,9 +21,6 @@ Picturesque keeps three kinds of data
        (:doc:`/features/folders`)
      - Yes: the folder is read again when next opened, and decisions come
        back from its sidecars. Deleted on their own after 30 days unused.
-   * - AI models (``models/``)
-     - Application data folder (below)
-     - Yes, but they must be downloaded again (:doc:`/features/ai`).
    * - Thumbnails and previews
      - Application cache folder (below), in ``v1/grid`` (512 px),
        ``v1/preview`` (2048 px) and ``v1/full`` (photos zoomed to 100%)

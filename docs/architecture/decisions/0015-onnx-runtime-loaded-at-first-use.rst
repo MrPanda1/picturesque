@@ -1,7 +1,7 @@
 ADR-0015: ONNX Runtime Loaded at First Use on Linux
 ===================================================
 
-:Status: Accepted
+:Status: Superseded. The fork removed AI per SRD §2.3 (commit 63a4a59).
 :Date: 2026-10-21
 
 Context

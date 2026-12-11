@@ -8,11 +8,11 @@ Context
 -------
 
 Choosing good photos and series needs per-photo analysis: technical
-scores (:issue:`32`), perceptual hashes (:issue:`33`), and later AI models
-(:doc:`ADR-0006 <0006-local-ai-with-onnx-runtime>`). Analysis takes from
+scores (:issue:`32`), perceptual hashes (:issue:`33`), and, in upstream, AI models
+(:doc:`ADR-0006 <0006-local-ai-with-onnx-runtime>`, since removed). Analysis takes from
 milliseconds to seconds per photo, a library holds up to about 10,000
 photos, and the app may be closed at any time. Analyzers will gain new
-versions as algorithms and models improve.
+versions as algorithms improve.
 
 Decision
 --------

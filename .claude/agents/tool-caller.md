@@ -16,7 +16,7 @@ Capabilities
 - Mechanical edits: renames, import cleanups, fmt/clippy/eslint/prettier fixes, regenerate ts-rs bindings with `cargo test -p <crate>` (never hand-edit `ui/src/lib/api/generated`).
 
 Environment notes
-- Windows. The Makefile's `ort-dylib` and `critic-libs` steps are Linux shell scripts; run cargo and npm directly instead:
+- Windows. The Makefile assumes a POSIX shell; run cargo and npm directly instead:
   - `cargo fmt --all -- --check`
   - `cargo clippy --workspace --all-targets --all-features -- -D warnings`
   - `cargo test --workspace --all-targets` and `cargo test --workspace --doc`

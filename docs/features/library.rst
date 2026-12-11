@@ -155,8 +155,7 @@ ring). A photo is auto-picked when all of these hold:
 - it is the best photo of its series (:ref:`features-series`), or in no
   series;
 - its combined quality score (:ref:`features-series-score`) is at least
-  50% (:ref:`reference-settings-auto-pick`);
-- nobody important has closed eyes (:ref:`features-ai-faces`).
+  50% (:ref:`reference-settings-auto-pick`).
 
 A best photo you chose yourself (**B**) is always auto-picked. When you
 reject the best photo of a series, the next best one takes its place.
@@ -175,9 +174,6 @@ even when a change covered photos that had different ones.
 
 Filters
 -------
-
-The **search box** above the timeline finds photos by describing them
-(:ref:`features-ai-search`).
 
 The **Filters** panel beside the timeline (toggle it with the
 **Filters** button) narrows the timeline to matching photos:
@@ -210,8 +206,6 @@ The **Filters** panel beside the timeline (toggle it with the
      - Photos whose sharpness, exposure and/or low-noise score is at least
        25, 50 or 75% (:doc:`/reference/quality-scores`). Photos not analyzed
        yet are hidden while a quality filter is on.
-   * - Aesthetic, Critique score, Hide closed eyes, People
-     - AI signals, once the models have run (:ref:`features-ai-library`)
    * - Best of each series only
      - Hides photos that are in a series but are not its best photo
        (:ref:`features-series`); photos in no series stay.
@@ -235,7 +229,7 @@ The menu above the timeline orders it:
 - **Newest first** (default) and **Oldest first** group photos by day.
 - **Recently imported** lists the latest imports first.
 - **Best quality first** orders by the combined score
-  (:ref:`features-series-score`: technical, aesthetic and faces) and shows
+  (:ref:`features-series-score`) and shows
   each photo's score on its tile; photos not analyzed yet come last.
 
 The last two show one list without day headers. Sorting works with every
@@ -254,16 +248,7 @@ into :doc:`series </features/series>`. The loupe shows the scores under
 **Quality**. While it works, the progress ring at the top right shows
 **Analyzing 120 / 300** (:ref:`features-library-progress`). Photos on screen are analyzed first, so scrolling
 to a day gets its results within seconds. Analysis continues where it left
-off after the app restarts. With the CLIP model downloaded, analysis also
-computes image embeddings (:ref:`features-ai-embeddings`).
-
-AI analysis (aesthetic scores and similar photos, faces and closed eyes)
-needs its models, which are not bundled with the app
-(:ref:`features-ai-models`). Until they are downloaded, photos get only
-the other analyses, and the toolbar shows **AI analysis needs models**:
-click it to open Settings, where **AI models** downloads them. Photos are
-then analyzed with the new models automatically.
-
+off after the app restarts.
 .. _features-library-progress:
 
 Progress ring
@@ -298,7 +283,7 @@ Analyzing photos again
 ~~~~~~~~~~~~~~~~~~~~~~
 
 Each photo is analyzed once. To analyze photos again, for example after
-an analysis failed or after downloading a new model:
+an analysis failed:
 
 - select photos in the timeline and click **Re-analyze** above it, or
 - click **Re-analyze all photos** in **Settings → Analysis** (and confirm).
@@ -308,8 +293,7 @@ progress ring shows **Analyzing …** again. Until a photo's new results are
 ready, its earlier ones stay in use, so scores, series, auto-picks and
 quality filters keep working meanwhile; when the new results are stored,
 series and auto-picks are updated. Your decisions (picks, rejects,
-ratings, a best photo you chose) are never changed. If AI models are not
-downloaded yet, **Re-analyze all photos** says which analyses need them.
+ratings, a best photo you chose) are never changed.
 
 .. _features-library-sidecars:
 

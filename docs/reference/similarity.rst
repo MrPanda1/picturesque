@@ -45,7 +45,7 @@ Limits
 - The hash ignores colour; two layouts with similar brightness but
   different colours look alike.
 - It compares layout, not content: the same subject from a different
-  angle is not similar. AI embeddings (:issue:`43`) will cover that.
+  angle is not similar.
 - dHash, which compares neighbouring cells, was considered and dropped:
   it flips many bits in flat areas such as skies (resizing alone changed
   20 of 64 bits on a test scene).
