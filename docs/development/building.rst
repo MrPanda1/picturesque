@@ -4,7 +4,8 @@ Building and Testing
 Prerequisites
 -------------
 
-The app builds on Windows 10 or 11 only. You need:
+The app builds on Windows 10 or 11 only. :doc:`windows-setup` walks
+through setting up a machine step by step. You need:
 
 - Rust 1.99.0 with ``rustfmt`` and ``clippy``. :repo:`rust-toolchain.toml`
   pins the version, so ``rustup`` installs it automatically.
@@ -20,9 +21,9 @@ The app builds on Windows 10 or 11 only. You need:
   From Git Bash, run ``scripts/setup-windows-libvips.sh`` once. It downloads the official
   libvips build for Windows (with LibRaw and libheif, checksum checked)
   into ``target/libvips-windows``, prepares the import libraries the
-  build links and copies the DLLs to ``target/windows-runtime``. It prints
-  two ``export`` lines (the linker path and ``PATH``, so tests find the
-  DLLs); run them in the shell you build from.
+  build links (found by :repo:`crates/infra/build.rs`) and copies the
+  DLLs to ``target/windows-runtime``, which must be on ``PATH`` for the
+  app and the tests to start.
 
 After cloning, install the front-end dependencies once:
 
