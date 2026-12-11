@@ -137,3 +137,25 @@ test("compares the selected photos", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("compare")).toHaveCount(0);
 });
+
+test("builds a selection with Space and the arrows, then compares it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const timeline = page.getByTestId("timeline");
+  const tiles = timeline.locator("button.tile");
+  await expect(tiles.nth(2)).toBeVisible();
+  await tiles.nth(0).click();
+  // Space keeps the clicked photo; arrows then move without selecting.
+  await page.keyboard.press(" ");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press(" ");
+  await expect(page.getByTestId("selection-count")).toHaveText("2 selected");
+  await expect(tiles.nth(1)).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("c");
+  await expect(page.getByTestId("compare-pane")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("compare")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});

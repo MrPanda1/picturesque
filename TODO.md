@@ -29,8 +29,9 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Note: the docs build (`make docs-check`) has not run; no Sphinx here. Links were checked with a script.
 - [x] Run the infra and devserver tests on Windows (all pass; they caught a column-index bug left by the geocoder removal)
 - [x] Run the e2e suite on Windows (31 pass)
-- [ ] Try `npx tauri dev` on Windows by hand
-- [ ] Split `crates/app/src/pipeline.rs` (~1100 lines) and `pipeline/tests.rs` (~535) under the ~400-line guideline
+- [x] Try `npx tauri dev` on Windows by hand
+- [x] Windows setup guide (`docs/development/windows-setup.rst`)
+- [x] Split `crates/app/src/pipeline.rs` and its tests under the ~400-line guideline
 
 ## Phase 2 — Review interface
 
@@ -40,6 +41,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [ ] Show filename, position and the count of photos awaiting review
 - [ ] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
 - [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
+  - Note: Space toggles the focused photo in the selection (grid), so arrows and Space build a selection for C; keep it when P/X change meaning.
 - [x] Series grouping default threshold of 10 seconds (§5.1)
 - [ ] Check new arrivals don't jump the current position or break series (§4.3)
 

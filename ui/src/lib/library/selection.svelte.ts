@@ -2,7 +2,10 @@ import { SvelteSet } from "svelte/reactivity";
 
 /**
  * Which photos are selected, by position in the timeline list. Click selects
- * one, Shift extends a range from the anchor, Ctrl/Cmd toggles.
+ * one, Shift extends a range from the anchor, Ctrl/Cmd toggles. Space
+ * toggles the focused photo; after that, arrows move the focus without
+ * changing the selection, so arrows and Space build one. A click or
+ * Escape ends this.
  */
 export class Selection {
   /** Selected list indices. */
@@ -10,6 +13,8 @@ export class Selection {
   /** The photo keyboard actions apply to (and ranges extend from). */
   focus = $state<number | null>(null);
   private anchor: number | null = null;
+  /** Space was used: arrows move the focus only. */
+  private marking = false;
 
   has(index: number): boolean {
     return this.selected.has(index);
@@ -30,6 +35,7 @@ export class Selection {
       else this.selected.add(index);
       this.anchor = index;
     } else {
+      this.marking = false;
       this.selected.clear();
       this.selected.add(index);
       this.anchor = index;
@@ -37,16 +43,27 @@ export class Selection {
     this.focus = index;
   }
 
+  /** Space: adds the focused photo to the selection, or removes it. */
+  toggleFocus(): void {
+    if (this.focus === null) return;
+    // The first Space keeps a photo selected by a click or an arrow.
+    const only = this.selected.size === 1 && this.selected.has(this.focus);
+    if (this.marking || !only) this.click(this.focus, { toggle: true });
+    this.marking = true;
+  }
+
   /** Moves the focus (and a single selection) to `index`, within [0, count). */
   moveTo(index: number, count: number, extend = false): void {
     if (count === 0) return;
     const clamped = Math.max(0, Math.min(count - 1, index));
-    this.click(clamped, { shift: extend });
+    if (this.marking && !extend) this.focus = clamped;
+    else this.click(clamped, { shift: extend });
   }
 
   clear(): void {
     this.selected.clear();
     this.focus = null;
     this.anchor = null;
+    this.marking = false;
   }
 }

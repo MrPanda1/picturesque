@@ -61,6 +61,10 @@ Timeline
        day headers.
    * - Shift + arrow
      - Extend the selection
+   * - Space
+     - Add the photo to the selection, or remove it. After Space, the
+       arrows move without changing the selection, so arrows and Space
+       pick photos to compare with **C**. A click or Esc starts over.
    * - Home / End
      - First / last photo
    * - Enter

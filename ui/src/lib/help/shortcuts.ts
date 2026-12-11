@@ -36,6 +36,11 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: ["←", "→", "↑", "↓"], action: "Move through the photos" },
       { keys: ["Shift", "arrow"], action: "Extend the selection" },
+      {
+        keys: ["Space"],
+        action:
+          "Add the photo to the selection, or remove it; arrows then keep it",
+      },
       { keys: ["Home"], action: "First photo (End: last)" },
       { keys: ["Enter"], action: "Open the photo in the loupe" },
       { keys: ["Esc"], action: "Clear the selection" },

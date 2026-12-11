@@ -341,6 +341,9 @@
       if (e.key === "Enter" && selection.focus !== null) {
         open(selection.focus);
         used = true;
+      } else if (e.key === " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        selection.toggleFocus();
+        used = true;
       } else {
         used = navigate(e);
       }

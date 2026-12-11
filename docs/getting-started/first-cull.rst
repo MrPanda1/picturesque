@@ -28,8 +28,9 @@ glance.
 - **P** picks, **X** rejects, **U** unflags; **1** to **5** give stars.
   In the loupe, **↑** picks and **↓** rejects, next to **← →**.
 - In the loupe, the keys apply to the photo shown; in the timeline, to
-  every selected photo (select with **Shift+click**, **Ctrl+click** or
-  **Shift+arrows**).
+  every selected photo (select with **Shift+click**, **Ctrl+click**,
+  **Shift+arrows**, or **Space** on each photo while moving with the
+  arrows).
 - **Ctrl+Z** undoes.
 - **?** shows every shortcut (:doc:`/reference/keyboard-shortcuts`).
 
