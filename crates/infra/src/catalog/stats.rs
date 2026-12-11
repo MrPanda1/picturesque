@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use picturesque_app::library::{CameraKey, Counted};
 use picturesque_app::ports::catalog::CatalogError;
-use picturesque_app::stats::{CameraUsage, GearUsage, KeeperCounts, LensUsage};
+use picturesque_app::stats::{CameraUsage, GearUsage, LensUsage};
 use rusqlite::{Connection, Row};
 
 use super::query::FROM;
@@ -12,22 +12,8 @@ use super::{SqliteCatalog, storage};
 
 const CAMERA_SQL: &str = "p.camera_make IS NOT NULL OR p.camera_model IS NOT NULL";
 
-/// `count(*)` and decision counts of the grouped photos, as columns
-/// `n`, `picks`, `rejects`.
-fn counts_sql() -> String {
-    "count(*) AS n,
-     coalesce(sum(coalesce(d.flag, 'unflagged') = 'pick'), 0) AS picks,
-     coalesce(sum(coalesce(d.flag, 'unflagged') = 'reject'), 0) AS rejects"
-        .to_owned()
-}
-
-fn counts(row: &Row<'_>) -> rusqlite::Result<KeeperCounts> {
-    let get = |name: &str| row.get::<_, i64>(name).map(|n| n as usize);
-    Ok(KeeperCounts {
-        photos: get("n")?,
-        picks: get("picks")?,
-        rejects: get("rejects")?,
-    })
+fn photos(row: &Row<'_>) -> rusqlite::Result<usize> {
+    row.get::<_, i64>("n").map(|n| n as usize)
 }
 
 fn rows<T>(
@@ -50,9 +36,8 @@ fn camera_key(row: &Row<'_>) -> rusqlite::Result<CameraKey> {
 }
 
 fn gear_usage(conn: &Connection) -> Result<GearUsage, CatalogError> {
-    let counted = counts_sql();
     let all = conn
-        .query_row(&format!("SELECT {counted} {FROM}"), [], counts)
+        .query_row(&format!("SELECT count(*) AS n {FROM}"), [], photos)
         .map_err(storage)?;
 
     let mut focal: HashMap<CameraKey, Vec<Counted<u32>>> = HashMap::new();
@@ -81,34 +66,35 @@ fn gear_usage(conn: &Connection) -> Result<GearUsage, CatalogError> {
     let cameras = rows(
         conn,
         &format!(
-            "SELECT coalesce(p.camera_make, '') AS make, coalesce(p.camera_model, '') AS model, {counted}
+            "SELECT coalesce(p.camera_make, '') AS make, coalesce(p.camera_model, '') AS model,
+                    count(*) AS n
              {FROM} WHERE {CAMERA_SQL} GROUP BY make, model"
         ),
-        |r| Ok((camera_key(r)?, counts(r)?)),
+        |r| Ok((camera_key(r)?, photos(r)?)),
     )?
     .into_iter()
-    .map(|(key, counts)| CameraUsage {
+    .map(|(key, photos)| CameraUsage {
         focal_lengths: focal.remove(&key).unwrap_or_default(),
         key,
-        counts,
+        photos,
     })
     .collect();
 
     let lenses = rows(
         conn,
         &format!(
-            "SELECT p.lens AS lens, {counted} {FROM} WHERE p.lens IS NOT NULL GROUP BY p.lens"
+            "SELECT p.lens AS lens, count(*) AS n {FROM} WHERE p.lens IS NOT NULL GROUP BY p.lens"
         ),
         |r| {
             Ok(LensUsage {
                 lens: r.get("lens")?,
-                counts: counts(r)?,
+                photos: photos(r)?,
             })
         },
     )?;
 
     Ok(GearUsage {
-        all,
+        photos: all,
         cameras,
         lenses,
     })

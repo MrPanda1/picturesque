@@ -32,34 +32,13 @@
   const plural = (n: number, word: string) =>
     `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-  /** The most successful of a list, unless all have few photos. */
-  const leader = (gear: GearStats[]) =>
-    gear[0] && !gear[0].few_photos ? gear[0] : null;
-  const bestCamera = $derived(stats ? leader(stats.cameras) : null);
-  const bestLens = $derived(stats ? leader(stats.lenses) : null);
+  /** The most used camera and lens (lists come most used first). */
+  const topCamera = $derived(stats?.cameras[0] ?? null);
+  const topLens = $derived(stats?.lenses[0] ?? null);
   const withFocal = $derived(
     stats?.cameras.filter((c) => c.focal_lengths.length > 0) ?? [],
   );
 </script>
-
-{#snippet rate(g: GearStats)}
-  <div
-    class="rate"
-    title={`${percent(g.counts.picks, g.counts.photos)} picked`}
-  >
-    <div class="track" aria-hidden="true">
-      {#if g.counts.picks > 0}
-        <span
-          class="bar picked"
-          style:width={`${share(g.counts.picks, g.counts.photos)}%`}
-        ></span>
-      {/if}
-    </div>
-    <span class="value" data-testid="keeper-rate"
-      >{percent(g.counts.picks, g.counts.photos)}</span
-    >
-  </div>
-{/snippet}
 
 {#snippet table(gear: GearStats[], kind: string, testid: string)}
   <table data-testid={testid}>
@@ -67,26 +46,27 @@
       <tr>
         <th scope="col">{kind}</th>
         <th scope="col" class="num">Photos</th>
-        <th scope="col" class="rate-col">Keepers</th>
-        <th scope="col" class="num">Picked</th>
-        <th scope="col" class="num">Rejected</th>
+        <th scope="col" class="share-col">Share</th>
       </tr>
     </thead>
     <tbody>
-      {#each gear as g, i (g.label)}
-        {#if g.few_photos && (i === 0 || !gear[i - 1]!.few_photos)}
-          <tr class="divider">
-            <td colspan="5"
-              >Fewer than {stats!.min_photos} photos: too few to compare</td
-            >
-          </tr>
-        {/if}
-        <tr class:few={g.few_photos} data-testid="gear-row">
+      {#each gear as g (g.label)}
+        <tr data-testid="gear-row">
           <th scope="row" class="name">{g.label}</th>
-          <td class="num">{g.counts.photos.toLocaleString()}</td>
-          <td>{@render rate(g)}</td>
-          <td class="num">{g.counts.picks.toLocaleString()}</td>
-          <td class="num">{g.counts.rejects.toLocaleString()}</td>
+          <td class="num" data-testid="gear-photos"
+            >{g.photos.toLocaleString()}</td
+          >
+          <td>
+            <div class="share">
+              <span class="track" aria-hidden="true"
+                ><span
+                  class="bar"
+                  style:width={`${share(g.photos, stats!.photos)}%`}
+                ></span></span
+              >
+              <span class="value">{percent(g.photos, stats!.photos)}</span>
+            </div>
+          </td>
         </tr>
       {/each}
     </tbody>
@@ -101,7 +81,7 @@
       <p class="error-text" role="alert">{error}</p>
     {:else if !stats}
       <p class="muted">Loading…</p>
-    {:else if stats.all.photos === 0}
+    {:else if stats.photos === 0}
       <div class="empty" data-testid="stats-empty">
         <p class="muted">
           No photos yet. Statistics appear once the open folder has photos.
@@ -110,52 +90,32 @@
     {:else}
       <div class="tiles">
         <div class="tile">
-          <span class="label">Photos</span>
-          <span class="big">{stats.all.photos.toLocaleString()}</span>
-          <span class="muted">{plural(stats.all.rejects, "reject")}</span>
-        </div>
-        <div class="tile">
-          <span class="label">Keepers</span>
-          <span class="big" data-testid="overall-rate"
-            >{percent(stats.all.picks, stats.all.photos)}</span
+          <span class="label">Photos in Review</span>
+          <span class="big" data-testid="total-photos"
+            >{stats.photos.toLocaleString()}</span
           >
-          <span class="muted">{stats.all.picks.toLocaleString()} picked</span>
         </div>
         <div class="tile">
-          <span class="label">Most successful camera</span>
-          {#if bestCamera}
-            <span class="big name" data-testid="best-camera"
-              >{bestCamera.label}</span
+          <span class="label">Most used camera</span>
+          {#if topCamera}
+            <span class="big name" data-testid="top-camera"
+              >{topCamera.label}</span
             >
-            <span class="muted"
-              >{percent(bestCamera.counts.picks, bestCamera.counts.photos)} keepers
-              of {plural(bestCamera.counts.photos, "photo")}</span
-            >
+            <span class="muted">{plural(topCamera.photos, "photo")}</span>
           {:else}
-            <span class="muted">Not enough photos with camera information.</span
-            >
+            <span class="muted">No photos record their camera.</span>
           {/if}
         </div>
         <div class="tile">
-          <span class="label">Most successful lens</span>
-          {#if bestLens}
-            <span class="big name" data-testid="best-lens"
-              >{bestLens.label}</span
-            >
-            <span class="muted"
-              >{percent(bestLens.counts.picks, bestLens.counts.photos)} keepers of
-              {plural(bestLens.counts.photos, "photo")}</span
-            >
+          <span class="label">Most used lens</span>
+          {#if topLens}
+            <span class="big name" data-testid="top-lens">{topLens.label}</span>
+            <span class="muted">{plural(topLens.photos, "photo")}</span>
           {:else}
-            <span class="muted">Not enough photos with lens information.</span>
+            <span class="muted">No photos record their lens.</span>
           {/if}
         </div>
       </div>
-
-      <p class="muted note">
-        <strong>Keepers</strong> are photos you picked. Gear is ranked by the share
-        of its photos that are keepers.
-      </p>
 
       <section>
         <h3>Cameras</h3>
@@ -294,10 +254,6 @@
     font-size: 0.85rem;
   }
 
-  .note {
-    font-size: 0.85rem;
-  }
-
   section {
     min-width: 0;
     overflow-x: auto;
@@ -331,21 +287,11 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .rate-col {
+  .share-col {
     width: 32%;
   }
 
-  tr.few {
-    color: var(--muted);
-  }
-
-  tr.divider td {
-    padding-top: 0.9rem;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-
-  .rate {
+  .share {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -365,13 +311,7 @@
   .bar {
     display: block;
     height: 100%;
-  }
-
-  .bar:last-child {
     border-radius: 0 4px 4px 0;
-  }
-
-  .picked {
     background: var(--accent);
   }
 

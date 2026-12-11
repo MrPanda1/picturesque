@@ -1,10 +1,9 @@
 //! Reading a source photo before it is catalogued: metadata (with the
-//! JPEG filling in for an unreadable RAW), file sizes and any decision in
-//! an existing sidecar.
+//! JPEG filling in for an unreadable RAW) and file sizes. Sidecars are
+//! listed with the photo's files but never read.
 
 use std::path::{Path, PathBuf};
 
-use picturesque_core::decision::Decision;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::CaptureMetadata;
@@ -31,19 +30,15 @@ pub(super) struct ReadPhoto {
     /// Why it cannot be imported.
     pub reason: Option<String>,
     pub files: Vec<PlannedFile>,
-    /// A decision found in the photo's existing sidecar, applied on import.
-    pub decision: Option<Decision>,
 }
 
 /// What reading a source photo needs.
 pub(super) struct Readers<'a> {
     pub fs: &'a dyn crate::ports::fs::FileSystem,
     pub metadata: &'a dyn crate::ports::metadata::MetadataReader,
-    pub sidecars: &'a dyn crate::ports::sidecars::SidecarStore,
 }
 
-/// Reads a source photo's metadata, file sizes and existing sidecar
-/// decision. A photo whose files cannot be read gets a `reason`.
+/// Reads a source photo's metadata and file sizes. A photo whose files cannot be read gets a `reason`.
 pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
     let primary = source.primary();
     let mut reason = None;
@@ -82,14 +77,7 @@ pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
         });
     }
 
-    // Decisions recorded by other tools (or earlier Picturesque use).
-    let decision = source
-        .sidecars
-        .iter()
-        .find_map(|s| deps.sidecars.read(&s.path).ok().flatten());
-
     ReadPhoto {
-        decision,
         metadata,
         reason,
         files,

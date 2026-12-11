@@ -33,8 +33,8 @@ Commands
    .. code-block:: json
 
       { "from": "2026-10-01", "to": "2026-10-31", "camera": { "make": "Canon", "model": "Canon EOS R5" },
-        "lens": "RF50mm F1.2 L USM", "flags": ["pick", "unflagged"],
-        "min_rating": 3, "sort": "captured_desc", "limit": 200, "cursor": null }
+        "lens": "RF50mm F1.2 L USM", "best_only": true,
+        "sort": "captured_desc", "limit": 200, "cursor": null }
 
    ``sort`` is ``captured_desc`` (default), ``captured_asc``,
    ``imported_desc`` or ``quality_desc`` (combined score, best first;
@@ -61,7 +61,7 @@ Commands
 
    A ``PhotoSummary`` has ``id``, ``captured_at``, ``day``
    (``YYYY-MM-DD``, for grouping), ``camera``, ``lens``, ``city``,
-   ``country``, ``flag``, ``rating``, displayed ``width``/``height``,
+   ``country``, displayed ``width``/``height``,
    ``has_raw``, ``has_image`` (both are ``true`` for a RAW+JPEG pair),
    ``file_name``, ``series_id`` (the first photo of its
    series, or ``null``), ``best_in_series``, ``series_size`` (0 when
@@ -72,19 +72,11 @@ Commands
    ``{ "photo_id": 7 }``. A ``PhotoDetail``: capture time and UTC offset,
    camera, lens, ``iso``, ``aperture`` (``f/2.8``), ``shutter``
    (``1/250 s``), ``focal_length`` (``35 mm``), displayed
-   size, ``flag``, ``rating``, ``files`` (path, format, size) and
+   size, ``files`` (path, format, size) and
    ``quality`` (``sharpness``, ``exposure``, ``noise``, ``overall``,
    ``highlights_clipped``, ``shadows_clipped``; ``null`` until analyzed,
    see :doc:`quality-scores`), and ``score``, the combined quality 0–1
    (:ref:`features-series-score`). Unknown photos are ``not_found``.
-
-``set_decisions``
-   ``{ "changes": [{ "photo_id": 7, "flag": "pick" }, { "photo_id": 8, "rating": 4 }] }``.
-   Each change sets a photo's ``flag`` (``unflagged``, ``pick``,
-   ``reject``), ``rating`` (0–5), or both; omitted fields stay as they
-   are. Returns each photo's resulting ``{ "photo_id", "flag", "rating" }``.
-   All changes are validated first: an unknown photo (``not_found``) or a
-   rating above 5 (``invalid_arguments``) changes nothing.
 
 ``photo_facets``
    Optional ``{ "filter": PhotoQuery }``. With a filter, ``total``,
@@ -92,30 +84,25 @@ Commands
    (they drive the timeline layout); the option lists below always cover
    the whole folder. The values present in the folder with photo counts:
    ``days`` (newest first), ``cameras`` (with display labels; spellings
-   of one camera are one entry, keyed by the most used), ``lenses``,
-   ``flags``, ``ratings`` (counts for 0–5 stars), plus
+   of one camera are one entry, keyed by the most used), ``lenses``, plus
    ``total``, ``first_day`` and ``last_day``.
 
 ``library_stats``
-   No arguments. Keepers per camera and lens and focal lengths per camera
+   No arguments. Photos per camera and lens and focal lengths per camera
    (:doc:`/features/statistics`):
 
    .. code-block:: json
 
-      { "all": { "photos": 812, "picks": 184, "rejects": 230 },
-        "keeper_rate": 0.23,
+      { "photos": 812,
         "cameras": [{ "label": "Canon EOS R6", "camera": { "make": "Canon", "model": "Canon EOS R6" },
-                      "lens": null, "counts": { "photos": 500, "picks": 130, "rejects": 150 },
-                      "keeper_rate": 0.26, "few_photos": false,
+                      "lens": null, "photos": 500,
                       "focal_lengths": [{ "value": 35, "count": 210 }, { "value": 85, "count": 120 }] }],
-        "lenses": [{ "label": "RF35mm F1.8", "camera": null, "lens": "RF35mm F1.8", "...": "..." }],
-        "min_photos": 20 }
+        "lenses": [{ "label": "RF35mm F1.8", "camera": null, "lens": "RF35mm F1.8", "...": "..." }] }
 
-   A keeper is a picked photo; ``keeper_rate`` is keepers
-   per photo, 0–1. ``cameras`` and ``lenses`` come most successful first:
-   by keeper rate, then by photos, with gear of fewer than ``min_photos``
-   photos (``few_photos``) last. ``focal_lengths`` (cameras only) counts
-   photos per focal length in whole millimetres, most used first.
+   ``photos`` counts every photo in the folder, all awaiting review.
+   ``cameras`` and ``lenses`` come most used first, then by label.
+   ``focal_lengths`` (cameras only) counts photos per focal length in whole
+   millimetres, most used first.
 
 ``reanalyze_photos``
    Optional ``{ "photo_ids": [7, 8] }``; without it, every photo. Marks
@@ -124,19 +111,10 @@ Commands
    results stay in use until replaced. Returns ``{ "photos": 2 }``: how many of the
    photos exist (unknown ids are ignored).
 
-``plan_reject_move``
-   No arguments. ``{ "photos": 12, "files": 30, "bytes": 912345678,
-   "undo_batch": 3, "undo_photos": 8 }``: rejected photos not moved yet,
-   and the latest move that can be undone (:doc:`/features/rejects`).
-
-``move_rejects``
-   No arguments. Moves every rejected photo's files into ``_Rejected``.
-   Returns ``{ "batch": 4, "moved": 11, "failed": [{ "photo_id": 7,
-   "error": "..." }] }``; failed photos stayed where they were.
-
-``undo_reject_move``
-   ``{ "batch": 4 }``. Moves the latest batch back; another batch is
-   ``invalid_arguments``. Returns the same shape as ``move_rejects``.
+The upstream culling commands ``set_decisions``, ``plan_reject_move``,
+``move_rejects`` and ``undo_reject_move`` were removed
+(:doc:`/architecture/decisions/0019-no-culling-decisions`); calling them is
+``unknown_command``.
 
 ``analysis_status``
    No arguments. ``{ "analyzed": 120, "total": 300, "running": true,

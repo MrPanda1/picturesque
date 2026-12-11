@@ -3,9 +3,7 @@
   import * as api from "../api";
   import type { PhotoSummary } from "../api";
   import { CompareState } from "./compare-state.svelte";
-  import { flagForKey } from "./keys";
   import ComparePane from "./ComparePane.svelte";
-  import type { Culling } from "./culling.svelte";
 
   interface Props {
     /** The photos to compare, in order. */
@@ -14,12 +12,11 @@
     activeId?: number;
     /** Ranking scores by photo id, when comparing a series. */
     scores?: Record<number, number | null>;
-    culling: Culling;
     /** Closes the view; gets the photo that was active. */
     onclose: (activeId: number | undefined) => void;
   }
 
-  let { ids, activeId, scores = {}, culling, onclose }: Props = $props();
+  let { ids, activeId, scores = {}, onclose }: Props = $props();
 
   // The view is recreated for each comparison, so the initial props suffice.
   // svelte-ignore state_referenced_locally
@@ -40,14 +37,6 @@
 
   $effect(() => {
     void load();
-    return culling.subscribe((decisions) => {
-      const next = { ...photos };
-      for (const d of decisions) {
-        const p = next[d.photo_id];
-        if (p) next[d.photo_id] = { ...p, flag: d.flag, rating: d.rating };
-      }
-      photos = next;
-    });
   });
 
   const active = $derived(
@@ -67,13 +56,8 @@
 
   function onkeydown(e: KeyboardEvent) {
     const key = e.key.toLowerCase();
-    const mod = e.ctrlKey || e.metaKey;
-    const flag = flagForKey(e.key, "compare");
     let action: (() => unknown) | undefined;
-    if (mod && key === "z")
-      action = () => (e.shiftKey ? culling.redo() : culling.undo());
-    else if (mod && key === "y") action = () => culling.redo();
-    else if (mod || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     else if (e.shiftKey && compare.zoomed && e.key.startsWith("Arrow")) {
       const [dx, dy] = {
         ArrowLeft: [-PAN, 0],
@@ -92,9 +76,6 @@
     else if (key === "l") action = () => compare.togglePanes();
     else if (key === "z") action = () => compare.toggleZoom();
     else if (key === "b") action = chooseBest;
-    else if (flag && active) action = () => culling.flagPhotos([active], flag);
-    else if (/^[0-5]$/.test(e.key) && active)
-      action = () => culling.ratePhotos([active], Number(e.key));
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
@@ -153,12 +134,11 @@
       title="Zoom every photo to 100% (Z)"
       >{compare.zoomed ? "Fit" : "100%"}</button
     >
-    {#if error ?? culling.error}
-      <span class="error" role="alert">{error ?? culling.error}</span>
+    {#if error}
+      <span class="error" role="alert">{error}</span>
     {/if}
     <span class="keys"
-      >← → photo · P X U or ↑ ↓ pick/reject · 0–5 stars · B best · L layout · Z
-      zoom · Shift+arrows pan · Esc close</span
+      >← → photo · B best · L layout · Z zoom · Shift+arrows pan · Esc close</span
     >
     <button onclick={() => onclose(compare.activeId)} aria-label="Close compare"
       ><Icon name="x-mark" /></button

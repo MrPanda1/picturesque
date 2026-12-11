@@ -5,7 +5,6 @@ mod migrations;
 mod photos;
 mod pipeline;
 mod query;
-mod rejects;
 mod series;
 mod settings;
 mod stats;

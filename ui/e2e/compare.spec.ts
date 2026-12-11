@@ -72,18 +72,18 @@ test("compares a series side by side with the keyboard", async ({
   );
   await page.screenshot({ path: test.info().outputPath("compare-4up.png") });
 
-  // 2-up, move to the next photo, reject it and rate it.
+  // 2-up; End and Home move between photos.
   await page.keyboard.press("l");
   await expect(panes).toHaveCount(2);
+  const position = view.getByTestId("compare-position");
   await page.keyboard.press("End");
-  const active = view.locator('[data-active="true"]');
-  const activeId = Number(await active.getAttribute("data-photo-id"));
-  await page.keyboard.press("x");
-  await page.keyboard.press("3");
-  await expect(active).toContainText("Rejected");
-  await expect(active.getByLabel("3 stars")).toBeVisible();
-  // The best photo can be chosen from compare too.
+  await expect(position).toHaveText(/^3 \/ 3$/);
+  // The best photo can be chosen from compare.
   await page.keyboard.press("Home");
+  await expect(position).toHaveText(/^1 \/ 3$/);
+  const best = await view
+    .locator('[data-active="true"]')
+    .getAttribute("data-photo-id");
   await page.keyboard.press("b");
   await expect(
     view.locator('[data-active="true"]').getByTestId("compare-best"),
@@ -107,21 +107,15 @@ test("compares a series side by side with the keyboard", async ({
   expect(first![0]).toBeGreaterThan(0);
   await page.screenshot({ path: test.info().outputPath("compare-zoomed.png") });
 
-  // Esc leaves zoom, then compare; the decisions show in the grid.
+  // Esc leaves zoom, then compare; the best photo shows in the grid.
   await page.keyboard.press("Escape");
   await expect(zoomed).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(view).toHaveCount(0);
   await expect(
-    timeline.locator(`[data-photo-id="${activeId}"]`).locator(".badge.reject"),
+    timeline.locator(`[data-photo-id="${best}"]`).getByTestId("best-mark"),
   ).toBeVisible();
-  // Ctrl+Z works from the grid for changes made in compare.
-  await page.keyboard.press("Control+z");
-  await page.keyboard.press("Control+z");
-  await expect(
-    timeline.locator(`[data-photo-id="${activeId}"]`).locator(".badge.reject"),
-  ).toHaveCount(0);
-  await call(request, "choose_best", { photo_id: ids[0], best: false });
+  await call(request, "choose_best", { photo_id: Number(best), best: false });
 });
 
 test("compares the selected photos", async ({ page }) => {

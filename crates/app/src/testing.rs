@@ -319,7 +319,6 @@ use crate::settings::tests::MemorySettings;
 #[derive(Default)]
 pub struct MemoryCatalog {
     pub photos: Mutex<Vec<Photo>>,
-    pub decisions: Mutex<HashMap<PhotoId, picturesque_core::decision::Decision>>,
     /// (photo, analyzer) → (version, result).
     pub analysis: Mutex<HashMap<(PhotoId, String), (u32, serde_json::Value)>>,
     /// Results marked for analysis again.
@@ -327,10 +326,8 @@ pub struct MemoryCatalog {
     pub series_edits: Mutex<HashMap<PhotoId, picturesque_core::series::SeriesEdit>>,
     pub series: Mutex<Vec<crate::ports::catalog::StoredSeries>>,
     pub best_choices: Mutex<Vec<PhotoId>>,
-    /// Combined scores and AI signals.
+    /// Combined scores.
     pub scores: Mutex<HashMap<PhotoId, crate::ports::catalog::PhotoScore>>,
-    /// Photos moved to the rejected folder → batch.
-    pub reject_moves: Mutex<HashMap<PhotoId, i64>>,
     /// Writes of photos and analysis fail as if the disk were full.
     pub full: std::sync::atomic::AtomicBool,
 }
@@ -346,19 +343,6 @@ impl MemoryCatalog {
 }
 
 impl MemoryCatalog {
-    fn flagged(&self, flag: picturesque_core::decision::Flag) -> Vec<PhotoId> {
-        let mut ids: Vec<PhotoId> = self
-            .decisions
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(_, d)| d.flag == flag)
-            .map(|(id, _)| *id)
-            .collect();
-        ids.sort();
-        ids
-    }
-
     fn is_analyzed(&self, id: PhotoId, analyzer: AnalyzerId) -> bool {
         self.analysis
             .lock()
@@ -442,26 +426,22 @@ impl PhotoCatalog for MemoryCatalog {
         Ok(())
     }
 
-    /// Only the flag and photo-id filters, newest (or oldest) first, in one
-    /// page;
+    /// Only the photo-id filter, newest (or oldest) first, in one page;
     /// queries are tested in full against SQLite.
     fn query(
         &self,
         query: &crate::library::PhotoQuery,
     ) -> Result<crate::library::PhotoPage, CatalogError> {
-        let decisions = self.decisions.lock().unwrap().clone();
         let mut photos: Vec<Photo> = self
             .photos
             .lock()
             .unwrap()
             .iter()
             .filter(|p| {
-                let flag = decisions.get(&p.id).map(|d| d.flag).unwrap_or_default();
-                query.flags.as_ref().is_none_or(|f| f.contains(&flag))
-                    && query
-                        .photo_ids
-                        .as_ref()
-                        .is_none_or(|ids| ids.contains(&p.id.0))
+                query
+                    .photo_ids
+                    .as_ref()
+                    .is_none_or(|ids| ids.contains(&p.id.0))
             })
             .cloned()
             .collect();
@@ -474,26 +454,21 @@ impl PhotoCatalog for MemoryCatalog {
         }
         let summaries: Vec<crate::library::PhotoSummary> = photos
             .iter()
-            .map(|p| {
-                let d = decisions.get(&p.id).copied().unwrap_or_default();
-                crate::library::PhotoSummary {
-                    id: p.id.0,
-                    captured_at: None,
-                    day: None,
-                    camera: None,
-                    lens: None,
-                    flag: d.flag,
-                    rating: d.rating.stars(),
-                    width: None,
-                    height: None,
-                    has_raw: p.assets.raw().is_some(),
-                    has_image: p.assets.image().is_some(),
-                    file_name: String::new(),
-                    series_id: None,
-                    best_in_series: false,
-                    series_size: 0,
-                    quality: None,
-                }
+            .map(|p| crate::library::PhotoSummary {
+                id: p.id.0,
+                captured_at: None,
+                day: None,
+                camera: None,
+                lens: None,
+                width: None,
+                height: None,
+                has_raw: p.assets.raw().is_some(),
+                has_image: p.assets.image().is_some(),
+                file_name: String::new(),
+                series_id: None,
+                best_in_series: false,
+                series_size: 0,
+                quality: None,
             })
             .collect();
         let total = summaries.len();
@@ -519,31 +494,8 @@ impl PhotoCatalog for MemoryCatalog {
         ))
     }
 
-    fn decision(&self, id: PhotoId) -> Result<picturesque_core::decision::Decision, CatalogError> {
-        Ok(self
-            .decisions
-            .lock()
-            .unwrap()
-            .get(&id)
-            .copied()
-            .unwrap_or_default())
-    }
-
-    fn set_decision(
-        &self,
-        id: PhotoId,
-        decision: picturesque_core::decision::Decision,
-    ) -> Result<(), CatalogError> {
-        if !self.photos.lock().unwrap().iter().any(|p| p.id == id) {
-            return Err(CatalogError::Storage(format!("no photo {}", id.0)));
-        }
-        self.decisions.lock().unwrap().insert(id, decision);
-        Ok(())
-    }
-
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.photos.lock().unwrap().retain(|p| p.id != id);
-        self.decisions.lock().unwrap().remove(&id);
         Ok(())
     }
 
@@ -737,63 +689,6 @@ impl PhotoCatalog for MemoryCatalog {
         Ok(())
     }
 
-    fn rejected_photos(&self) -> Result<Vec<PhotoId>, CatalogError> {
-        Ok(self.flagged(picturesque_core::decision::Flag::Reject))
-    }
-
-    fn picked_photos(&self) -> Result<Vec<PhotoId>, CatalogError> {
-        Ok(self.flagged(picturesque_core::decision::Flag::Pick))
-    }
-
-    fn move_assets(&self, id: PhotoId, moves: &[(PathBuf, PathBuf)]) -> Result<(), CatalogError> {
-        let mut photos = self.photos.lock().unwrap();
-        let photo = photos
-            .iter_mut()
-            .find(|p| p.id == id)
-            .ok_or_else(|| CatalogError::Storage("no photo".into()))?;
-        let mut assets: Vec<picturesque_core::photo::Asset> = photo.assets.clone().into();
-        for (old, new) in moves {
-            let asset = assets
-                .iter_mut()
-                .find(|a| &a.path == old)
-                .ok_or_else(|| CatalogError::Storage(format!("no asset {}", old.display())))?;
-            asset.path = new.clone();
-        }
-        photo.assets = picturesque_core::photo::PhotoAssets::new(assets)
-            .map_err(|e| CatalogError::Storage(e.to_string()))?;
-        Ok(())
-    }
-
-    fn record_reject_move(&self, batch: i64, ids: &[PhotoId]) -> Result<(), CatalogError> {
-        let mut moves = self.reject_moves.lock().unwrap();
-        for id in ids {
-            moves.insert(*id, batch);
-        }
-        Ok(())
-    }
-
-    fn last_reject_move(&self) -> Result<Option<(i64, Vec<PhotoId>)>, CatalogError> {
-        let moves = self.reject_moves.lock().unwrap();
-        let Some(batch) = moves.values().max().copied() else {
-            return Ok(None);
-        };
-        let mut ids: Vec<PhotoId> = moves
-            .iter()
-            .filter(|(_, b)| **b == batch)
-            .map(|(id, _)| *id)
-            .collect();
-        ids.sort();
-        Ok(Some((batch, ids)))
-    }
-
-    fn forget_reject_move(&self, ids: &[PhotoId]) -> Result<(), CatalogError> {
-        let mut moves = self.reject_moves.lock().unwrap();
-        for id in ids {
-            moves.remove(id);
-        }
-        Ok(())
-    }
-
     fn replace_scores(
         &self,
         scores: &[crate::ports::catalog::PhotoScore],
@@ -894,16 +789,6 @@ impl crate::ports::pixels::PixelLoader for FakePixels {
     }
 }
 
-/// Sidecars kept in memory: path → decision.
-#[derive(Default)]
-pub struct MemorySidecars(pub Mutex<HashMap<PathBuf, picturesque_core::decision::Decision>>);
-
-impl crate::ports::sidecars::SidecarStore for MemorySidecars {
-    fn read(&self, path: &Path) -> Result<Option<picturesque_core::decision::Decision>, String> {
-        Ok(self.0.lock().unwrap().get(path).copied())
-    }
-}
-
 /// Everything a test needs, with handles to inspect afterwards.
 pub struct TestWorld {
     pub fs: Arc<MemFs>,
@@ -912,7 +797,6 @@ pub struct TestWorld {
     pub metadata: Arc<FakeMetadata>,
     pub events: Arc<RecordedEvents>,
     pub decoder: Arc<FakeDecoder>,
-    pub sidecars: Arc<MemorySidecars>,
     pub pixels: Arc<FakePixels>,
     pub pipeline: Arc<MemoryPipelineStore>,
     pub watcher: Arc<FakeWatcher>,
@@ -972,7 +856,6 @@ impl TestWorld {
         let _ = decoder.fs.set(Arc::clone(&fs));
         Self {
             decoder: Arc::new(decoder),
-            sidecars: Arc::default(),
             pixels: Arc::default(),
             fs,
             settings: Arc::default(),
@@ -993,7 +876,6 @@ impl TestWorld {
                 settings: self.settings.clone(),
                 fs: self.fs.clone(),
                 metadata: self.metadata.clone(),
-                sidecars: self.sidecars.clone(),
                 events: self.events.clone(),
                 watcher: self.watcher.clone(),
             },
@@ -1009,7 +891,6 @@ impl TestWorld {
             events: self.events.clone(),
             decoder: self.decoder.clone(),
             cache_dir: PathBuf::from("/cache"),
-            sidecars: self.sidecars.clone(),
             pixels: self.pixels.clone(),
             analyzers: Vec::new(),
             pipeline_store: self.pipeline.clone(),

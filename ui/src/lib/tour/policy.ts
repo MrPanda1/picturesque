@@ -1,4 +1,4 @@
-/** What decides whether the culling tour shows (it also needs photos on
+/** What decides whether the review tour shows (it also needs photos on
  * screen, which the library checks). */
 export interface TourState {
   /** Whether the tour was seen; null until settings are loaded. */

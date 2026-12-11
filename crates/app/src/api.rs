@@ -17,9 +17,7 @@ use crate::analysis::technical::{QualityView, TechnicalAnalyzer};
 use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs, ReanalyzeArgs, ReanalyzeResult};
 use crate::hooks::EventHooks;
 use crate::info;
-use crate::library::{
-    DecisionView, FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery, SetDecisionsArgs,
-};
+use crate::library::{FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery};
 use crate::pipeline::{
     ImportPipeline, JobsArgs, LogArgs, PipelineDeps, PipelineError, RetryArgs, ScanArgs,
     SourceWatchArgs,
@@ -33,8 +31,6 @@ use crate::ports::pipeline::LogLevel;
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
-use crate::ports::sidecars::SidecarStore;
-use crate::rejects::{RejectsError, RejectsService, UndoRejectMoveArgs};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
 use crate::thumbnails::{ImageSize, ThumbnailError, ThumbnailService};
@@ -95,7 +91,6 @@ pub struct AppContext {
     pub decoder: Arc<dyn ImageDecoder>,
     /// Folder for cached thumbnails and previews.
     pub cache_dir: PathBuf,
-    pub sidecars: Arc<dyn SidecarStore>,
     pub pixels: Arc<dyn PixelLoader>,
     /// Analyses run in the background over every photo.
     pub analyzers: Vec<Arc<dyn Analyzer>>,
@@ -127,7 +122,6 @@ pub struct Api {
     catalog: Arc<dyn PhotoCatalog>,
     analysis: Arc<AnalysisService>,
     series: Arc<SeriesService>,
-    rejects: RejectsService,
     pipeline: Arc<ImportPipeline>,
 }
 
@@ -170,7 +164,6 @@ impl Api {
             settings: Arc::clone(&ctx.settings_store),
             fs: Arc::clone(&ctx.fs),
             metadata: Arc::clone(&ctx.metadata),
-            sidecars: Arc::clone(&ctx.sidecars),
             events: Arc::clone(&events) as Arc<dyn EventSink>,
             watcher: Arc::clone(&ctx.watcher),
         }));
@@ -187,18 +180,11 @@ impl Api {
                 series.notify();
             });
         }
-        let catalog = Arc::clone(&ctx.catalog);
-        let rejects = RejectsService::new(
-            Arc::clone(&catalog),
-            Arc::clone(&ctx.fs),
-            Arc::clone(&ctx.settings_store),
-        );
         Ok(Self {
             pipeline,
-            rejects,
             settings: SettingsService::new(ctx.settings_store),
             thumbnails,
-            catalog,
+            catalog: ctx.catalog,
             analysis,
             series,
         })
@@ -218,7 +204,6 @@ impl Api {
             id,
             scores: current(TechnicalAnalyzer::ID)
                 .and_then(|r| serde_json::from_value(r.clone()).ok()),
-            rejected: false,
         });
         Ok(Analyzed { quality, score })
     }
@@ -321,55 +306,6 @@ impl Api {
             })
     }
 
-    /// Applies decision changes. Everything is validated first, so an
-    /// invalid change (bad rating, unknown photo) changes nothing.
-    fn set_decisions(
-        &self,
-        changes: &[crate::library::DecisionChange],
-    ) -> Result<Vec<DecisionView>, ApiError> {
-        use picturesque_core::decision::{Decision, Rating};
-        let mut planned = Vec::with_capacity(changes.len());
-        for change in changes {
-            let id = PhotoId(change.photo_id);
-            if self.catalog.photo(id).map_err(catalog_error)?.is_none() {
-                return Err(ApiError::new(
-                    ApiErrorCode::NotFound,
-                    format!("There is no photo {}.", change.photo_id),
-                ));
-            }
-            let current = self.catalog.decision(id).map_err(catalog_error)?;
-            let rating = match change.rating {
-                Some(stars) => Rating::new(stars).ok_or_else(|| {
-                    ApiError::new(
-                        ApiErrorCode::InvalidArguments,
-                        format!("A rating must be 0-5, got {stars}."),
-                    )
-                })?,
-                None => current.rating,
-            };
-            planned.push((
-                id,
-                Decision {
-                    flag: change.flag.unwrap_or(current.flag),
-                    rating,
-                },
-            ));
-        }
-        planned
-            .into_iter()
-            .map(|(id, decision)| {
-                self.catalog
-                    .set_decision(id, decision)
-                    .map_err(catalog_error)?;
-                Ok(DecisionView {
-                    photo_id: id.0,
-                    flag: decision.flag,
-                    rating: decision.rating.stars(),
-                })
-            })
-            .collect()
-    }
-
     fn require_photo(&self, photo_id: i64) -> Result<(), ApiError> {
         match self
             .catalog
@@ -431,19 +367,11 @@ impl Api {
                             format!("There is no photo {photo_id}."),
                         )
                     })?;
-                let decision = self.catalog.decision(id).map_err(catalog_error)?;
-                let mut detail = PhotoDetail::new(&photo, decision);
+                let mut detail = PhotoDetail::new(&photo);
                 let analyzed = self.analyzed(id)?;
                 detail.quality = analyzed.quality;
                 detail.score = analyzed.score;
                 respond(detail)
-            }
-            "set_decisions" => {
-                let SetDecisionsArgs { changes } = parse_args(command, args)?;
-                let decisions = self.set_decisions(&changes)?;
-                // Rejected photos are never chosen as best.
-                self.series.notify();
-                respond(decisions)
             }
             "photo_facets" => {
                 let FacetsArgs { filter } = if args.is_null() {
@@ -550,18 +478,6 @@ impl Api {
                     .map_err(pipeline_error)?;
                 respond(self.pipeline.status())
             }
-            "plan_reject_move" => {
-                no_args(command, &args)?;
-                respond(self.rejects.plan().map_err(rejects_error)?)
-            }
-            "move_rejects" => {
-                no_args(command, &args)?;
-                respond(self.rejects.move_rejects().map_err(rejects_error)?)
-            }
-            "undo_reject_move" => {
-                let UndoRejectMoveArgs { batch } = parse_args(command, args)?;
-                respond(self.rejects.undo(batch).map_err(rejects_error)?)
-            }
             "analysis_status" => {
                 no_args(command, &args)?;
                 respond(self.analysis.status())
@@ -626,13 +542,6 @@ fn pipeline_error(e: PipelineError) -> ApiError {
     match e {
         PipelineError::Invalid(_) => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
         PipelineError::Catalog(e) => catalog_error(e),
-    }
-}
-
-fn rejects_error(e: RejectsError) -> ApiError {
-    match e {
-        RejectsError::Invalid(_) => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
-        RejectsError::Catalog(e) => catalog_error(e),
     }
 }
 
@@ -781,75 +690,16 @@ mod tests {
         assert_eq!(err.code, ApiErrorCode::InvalidArguments);
     }
 
-    mod decisions {
-        use picturesque_core::hash::ContentHash;
-        use picturesque_core::media::MediaFormat;
-        use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets};
-        use serde_json::json;
-
-        use crate::api::{Api, ApiErrorCode};
-        use crate::ports::catalog::PhotoCatalog;
-        use crate::testing::{FakeMetadata, MemFs, TestWorld};
-
-        fn api_with_photos(n: u8) -> (Api, TestWorld) {
-            let world = TestWorld::new(MemFs::new(), FakeMetadata::default());
-            for i in 0..n {
-                world
-                    .catalog
-                    .insert_photo(&NewPhoto {
-                        metadata: Default::default(),
-                        assets: PhotoAssets::new(vec![Asset {
-                            format: MediaFormat::Jpeg,
-                            path: format!("{i}.jpg").into(),
-                            size: 1,
-                            hash: ContentHash::from_bytes([i; 32]),
-                        }])
-                        .unwrap(),
-                    })
-                    .unwrap();
-            }
-            (Api::new(world.context()).unwrap(), world)
-        }
-
-        #[test]
-        fn sets_flags_and_ratings_independently() {
-            let (api, _w) = api_with_photos(2);
-
-            api.call(
-                "set_decisions",
-                json!({ "changes": [{ "photo_id": 1, "rating": 4 }] }),
-            )
-            .unwrap();
-            let result = api
-                .call("set_decisions", json!({ "changes": [{ "photo_id": 1, "flag": "pick" }, { "photo_id": 2, "flag": "reject" }] }))
-                .unwrap();
-
-            assert_eq!(
-                result,
-                json!([{ "photo_id": 1, "flag": "pick", "rating": 4 }, { "photo_id": 2, "flag": "reject", "rating": 0 }])
-            );
-        }
-
-        #[test]
-        fn an_invalid_change_changes_nothing() {
-            let (api, world) = api_with_photos(2);
-
-            let bad_rating = api
-                .call("set_decisions", json!({ "changes": [{ "photo_id": 1, "flag": "pick" }, { "photo_id": 2, "rating": 9 }] }))
-                .unwrap_err();
-            let missing = api
-                .call("set_decisions", json!({ "changes": [{ "photo_id": 1, "flag": "pick" }, { "photo_id": 99, "flag": "pick" }] }))
-                .unwrap_err();
-
-            assert_eq!(bad_rating.code, ApiErrorCode::InvalidArguments);
-            assert_eq!(missing.code, ApiErrorCode::NotFound);
-            assert_eq!(
-                world
-                    .catalog
-                    .decision(picturesque_core::photo::PhotoId(1))
-                    .unwrap(),
-                Default::default()
-            );
+    #[test]
+    fn removed_culling_commands_are_unknown() {
+        for command in [
+            "set_decisions",
+            "plan_reject_move",
+            "move_rejects",
+            "undo_reject_move",
+        ] {
+            let err = api().call(command, json!({})).unwrap_err();
+            assert_eq!(err.code, ApiErrorCode::UnknownCommand, "{command}");
         }
     }
 }

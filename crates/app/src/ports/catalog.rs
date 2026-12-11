@@ -2,9 +2,7 @@
 
 use std::collections::HashSet;
 use std::fmt;
-use std::path::PathBuf;
 
-use picturesque_core::decision::Decision;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::photo::{NewPhoto, Photo, PhotoId};
 use picturesque_core::ranking::Ranked;
@@ -91,13 +89,8 @@ pub trait PhotoCatalog: Send + Sync {
     /// layout); the option lists always cover the whole library.
     fn facets(&self, filter: Option<&PhotoQuery>) -> Result<PhotoFacets, CatalogError>;
 
-    /// Photos per camera, lens and camera focal length, by decision.
+    /// Photos per camera, lens and camera focal length.
     fn gear_usage(&self) -> Result<crate::stats::GearUsage, CatalogError>;
-
-    /// A photo's decision; the default when none was made.
-    fn decision(&self, id: PhotoId) -> Result<Decision, CatalogError>;
-
-    fn set_decision(&self, id: PhotoId, decision: Decision) -> Result<(), CatalogError>;
 
     /// Removes a photo and everything known about it (its files are
     /// already gone).
@@ -165,26 +158,7 @@ pub trait PhotoCatalog: Send + Sync {
     /// Records (as the latest choice) or removes a best-photo choice.
     fn set_best_choice(&self, id: PhotoId, chosen: bool) -> Result<(), CatalogError>;
 
-    /// Photos flagged as rejected.
-    fn rejected_photos(&self) -> Result<Vec<PhotoId>, CatalogError>;
-
-    /// Photos flagged as picks (by the user, not auto-pick).
-    fn picked_photos(&self) -> Result<Vec<PhotoId>, CatalogError>;
-
-    /// Changes the paths of a photo's assets (`old` → `new`, relative to
-    /// the library), all or none.
-    fn move_assets(&self, id: PhotoId, moves: &[(PathBuf, PathBuf)]) -> Result<(), CatalogError>;
-
-    /// Records that `ids` were moved to the rejected folder in `batch`.
-    fn record_reject_move(&self, batch: i64, ids: &[PhotoId]) -> Result<(), CatalogError>;
-
-    /// The latest batch of moved rejects and its photos.
-    fn last_reject_move(&self) -> Result<Option<(i64, Vec<PhotoId>)>, CatalogError>;
-
-    /// Forgets that `ids` were moved (after moving them back).
-    fn forget_reject_move(&self, ids: &[PhotoId]) -> Result<(), CatalogError>;
-
-    /// Sets the combined scores and AI signals of photos; other photos'
+    /// Sets the combined scores of photos; other photos'
     /// are removed.
     fn replace_scores(&self, scores: &[PhotoScore]) -> Result<(), CatalogError>;
 

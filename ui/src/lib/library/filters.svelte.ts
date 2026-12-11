@@ -1,7 +1,5 @@
 import { SvelteSet } from "svelte/reactivity";
-import type { CameraKey, PhotoQuery, PhotoSort, PhotoSummary } from "../api";
-
-type Flag = PhotoSummary["flag"];
+import type { CameraKey, PhotoQuery, PhotoSort } from "../api";
 
 /** An active filter shown as a removable chip. */
 export interface Chip {
@@ -10,12 +8,6 @@ export interface Chip {
 }
 
 const STORAGE_KEY = "picturesque.library.filters";
-const FLAG_LABELS: Record<Flag, string> = {
-  pick: "Picks",
-  unflagged: "Unflagged",
-  reject: "Rejects",
-};
-
 /** A technical score that can be filtered on. */
 export type Score = "sharpness" | "exposure" | "noise";
 
@@ -28,8 +20,6 @@ export const SCORE_LABELS: Record<Score, string> = {
 interface Saved {
   from: string;
   to: string;
-  flags: Flag[];
-  minRating: number;
   camera: CameraKey | null;
   lens: string | null;
   minScores: Record<Score, number>;
@@ -48,8 +38,6 @@ const NO_SCORES: Record<Score, number> = {
 export class Filters {
   from = $state("");
   to = $state("");
-  flags = $state<Flag[]>([]);
-  minRating = $state(0);
   camera = $state<CameraKey | null>(null);
   cameraLabel = $state("");
   lens = $state<string | null>(null);
@@ -77,8 +65,6 @@ export class Filters {
       if (saved) {
         this.from = saved.from ?? "";
         this.to = saved.to ?? "";
-        this.flags = saved.flags ?? [];
-        this.minRating = saved.minRating ?? 0;
         this.camera = saved.camera ?? null;
         this.lens = saved.lens ?? null;
         this.minScores = { ...NO_SCORES, ...saved.minScores };
@@ -96,8 +82,6 @@ export class Filters {
     const q: PhotoQuery = {};
     if (this.from) q.from = this.from;
     if (this.to) q.to = this.to;
-    if (this.flags.length > 0) q.flags = [...this.flags];
-    if (this.minRating > 0) q.min_rating = this.minRating;
     if (this.camera) q.camera = { ...this.camera };
     if (this.lens) q.lens = this.lens;
     if (this.minScores.sharpness > 0)
@@ -129,17 +113,6 @@ export class Filters {
             : `Until ${this.to}`;
       chips.push({ label, clear: () => ((this.from = ""), (this.to = "")) });
     }
-    for (const flag of this.flags) {
-      chips.push({
-        label: FLAG_LABELS[flag],
-        clear: () => this.toggleFlag(flag),
-      });
-    }
-    if (this.minRating > 0)
-      chips.push({
-        label: `${"★".repeat(this.minRating)} or more`,
-        clear: () => (this.minRating = 0),
-      });
     if (this.camera)
       chips.push({
         label: this.cameraLabel || this.camera.model,
@@ -160,12 +133,6 @@ export class Filters {
     return chips;
   }
 
-  toggleFlag(flag: Flag): void {
-    this.flags = this.flags.includes(flag)
-      ? this.flags.filter((f) => f !== flag)
-      : [...this.flags, flag];
-  }
-
   /** Expands a stacked series, or stacks it again. */
   toggleExpanded(seriesId: number): void {
     if (!this.expanded.delete(seriesId)) this.expanded.add(seriesId);
@@ -174,8 +141,6 @@ export class Filters {
   clear(): void {
     this.from = "";
     this.to = "";
-    this.flags = [];
-    this.minRating = 0;
     this.camera = null;
     this.lens = null;
     this.minScores = { ...NO_SCORES };
@@ -187,8 +152,6 @@ export class Filters {
     const saved: Saved = {
       from: this.from,
       to: this.to,
-      flags: this.flags,
-      minRating: this.minRating,
       camera: this.camera,
       lens: this.lens,
       minScores: this.minScores,

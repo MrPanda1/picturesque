@@ -4,7 +4,6 @@ use std::time::Instant;
 use chrono::NaiveDateTime;
 use picturesque_app::library::{CameraKey, PhotoQuery, PhotoSort};
 use picturesque_app::ports::catalog::{PhotoCatalog, PhotoScore};
-use picturesque_core::decision::{Decision, Flag, Rating};
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{Camera, CaptureMetadata, CaptureTime, Orientation};
@@ -226,108 +225,6 @@ fn filters_combine() {
 }
 
 #[test]
-fn flag_and_rating_filters_use_decisions() {
-    let c = sample();
-    c.set_decision(
-        PhotoId(1),
-        Decision {
-            flag: Flag::Pick,
-            rating: Rating::new(4).unwrap(),
-        },
-    )
-    .unwrap();
-    c.set_decision(
-        PhotoId(2),
-        Decision {
-            flag: Flag::Reject,
-            rating: Rating::default(),
-        },
-    )
-    .unwrap();
-    c.set_decision(
-        PhotoId(3),
-        Decision {
-            flag: Flag::Unflagged,
-            rating: Rating::new(2).unwrap(),
-        },
-    )
-    .unwrap();
-
-    assert_eq!(
-        ids(
-            &c,
-            PhotoQuery {
-                flags: Some(vec![Flag::Pick]),
-                ..Default::default()
-            }
-        ),
-        [1]
-    );
-    assert_eq!(
-        ids(
-            &c,
-            PhotoQuery {
-                flags: Some(vec![Flag::Unflagged]),
-                ..Default::default()
-            }
-        ),
-        [3, 5, 6, 4]
-    );
-    assert_eq!(
-        ids(
-            &c,
-            PhotoQuery {
-                flags: Some(vec![Flag::Pick, Flag::Reject]),
-                ..Default::default()
-            }
-        ),
-        [1, 2]
-    );
-    assert_eq!(
-        ids(
-            &c,
-            PhotoQuery {
-                min_rating: Some(2),
-                ..Default::default()
-            }
-        ),
-        [1, 3]
-    );
-    assert_eq!(c.decision(PhotoId(1)).unwrap().rating.stars(), 4);
-    assert_eq!(c.decision(PhotoId(6)).unwrap(), Decision::default());
-}
-
-#[test]
-fn decisions_update_in_place_and_need_an_existing_photo() {
-    let c = sample();
-    c.set_decision(
-        PhotoId(1),
-        Decision {
-            flag: Flag::Pick,
-            rating: Rating::new(1).unwrap(),
-        },
-    )
-    .unwrap();
-    c.set_decision(
-        PhotoId(1),
-        Decision {
-            flag: Flag::Reject,
-            rating: Rating::new(3).unwrap(),
-        },
-    )
-    .unwrap();
-
-    assert_eq!(
-        c.decision(PhotoId(1)).unwrap(),
-        Decision {
-            flag: Flag::Reject,
-            rating: Rating::new(3).unwrap()
-        }
-    );
-    assert!(c.set_decision(PhotoId(99), Decision::default()).is_err());
-}
-
-#[test]
 fn summaries_carry_what_the_grid_needs() {
     let c = sample();
     c.set_dimensions(PhotoId(2), 6000, 4000).unwrap();
@@ -377,14 +274,6 @@ fn display_size_follows_orientation() {
 #[test]
 fn facets_list_values_with_counts() {
     let c = sample();
-    c.set_decision(
-        PhotoId(1),
-        Decision {
-            flag: Flag::Pick,
-            rating: Rating::new(5).unwrap(),
-        },
-    )
-    .unwrap();
 
     let f = c.facets(None).unwrap();
 
@@ -403,14 +292,6 @@ fn facets_list_values_with_counts() {
     assert_eq!(f.cameras[0].value.label, "Canon EOS R5");
     assert_eq!(f.cameras[0].count, 4);
     assert_eq!(f.lenses[0].value, "RF50");
-    assert_eq!(
-        f.flags
-            .iter()
-            .map(|x| (x.flag, x.count))
-            .collect::<Vec<_>>(),
-        [(Flag::Pick, 1), (Flag::Unflagged, 5)]
-    );
-    assert_eq!(f.ratings, [5, 0, 0, 0, 0, 1]);
 }
 
 #[test]
@@ -458,16 +339,6 @@ fn queries_over_ten_thousand_photos_are_fast() {
                 },
             },
         );
-        if n % 7 == 0 {
-            c.set_decision(
-                PhotoId(n as i64 + 1),
-                Decision {
-                    flag: Flag::Pick,
-                    rating: Rating::new((n % 6) as u8).unwrap(),
-                },
-            )
-            .unwrap();
-        }
     }
     for n in 0..10_000u64 {
         let score = ((n * 7919) % 1000) as f64 / 1000.0;
@@ -507,8 +378,8 @@ fn queries_over_ten_thousand_photos_are_fast() {
             ..Default::default()
         },
         PhotoQuery {
-            flags: Some(vec![Flag::Pick]),
-            min_rating: Some(3),
+            collapse_series: Some(true),
+            min_exposure: Some(0.5),
             ..Default::default()
         },
         PhotoQuery {
@@ -552,7 +423,7 @@ fn queries_over_ten_thousand_photos_are_fast() {
     let facets = best(&|| {
         c.facets(None).unwrap();
         c.facets(Some(&PhotoQuery {
-            flags: Some(vec![Flag::Pick]),
+            min_sharpness: Some(0.5),
             ..Default::default()
         }))
         .unwrap();
@@ -727,25 +598,6 @@ fn rankings_best_photos_and_choices_round_trip() {
     assert_eq!(c.best_choices().unwrap(), [p1, p2]);
     c.set_best_choice(p1, false).unwrap();
     assert_eq!(c.best_choices().unwrap(), [p2]);
-
-    c.set_decision(
-        p3,
-        Decision {
-            flag: Flag::Reject,
-            rating: Rating::new(0).unwrap(),
-        },
-    )
-    .unwrap();
-    c.set_decision(
-        p1,
-        Decision {
-            flag: Flag::Pick,
-            rating: Rating::new(0).unwrap(),
-        },
-    )
-    .unwrap();
-    assert_eq!(c.rejected_photos().unwrap(), [p3]);
-    assert_eq!(c.picked_photos().unwrap(), [p1]);
 }
 
 #[test]
@@ -814,20 +666,12 @@ fn collapsing_series_shows_the_best_matching_photo_of_each() {
 
     // When the best photo does not match the filters, the next matching
     // member stands in for its series.
-    c.set_decision(
-        PhotoId(2),
-        Decision {
-            flag: Flag::Pick,
-            rating: Rating::new(0).unwrap(),
-        },
-    )
-    .unwrap();
     assert_eq!(
         ids(PhotoQuery {
-            flags: Some(vec![Flag::Pick]),
+            photo_ids: Some(vec![2, 3]),
             ..collapsed.clone()
         }),
-        [2]
+        [2, 3]
     );
 }
 

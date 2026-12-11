@@ -1,6 +1,4 @@
 import type { AnalysisStatus } from "./generated/AnalysisStatus";
-import type { RejectMovePlan } from "./generated/RejectMovePlan";
-import type { RejectMoveResult } from "./generated/RejectMoveResult";
 import type { AppEvent } from "./generated/AppEvent";
 import type { AppInfo } from "./generated/AppInfo";
 import type { ImportSource } from "./generated/ImportSource";
@@ -9,8 +7,6 @@ import type { JobView } from "./generated/JobView";
 import type { LogArgs } from "./generated/LogArgs";
 import type { LogEntry } from "./generated/LogEntry";
 import type { PipelineStatus } from "./generated/PipelineStatus";
-import type { DecisionChange } from "./generated/DecisionChange";
-import type { DecisionView } from "./generated/DecisionView";
 import type { PhotoDetail } from "./generated/PhotoDetail";
 import type { LibraryStats } from "./generated/LibraryStats";
 import type { PhotoFacets } from "./generated/PhotoFacets";
@@ -26,11 +22,8 @@ import { selectTransport, type ImageSize, type PairView } from "./transport";
 export { ApiError } from "./error";
 export type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 export type { GearStats } from "./generated/GearStats";
-export type { KeeperCounts } from "./generated/KeeperCounts";
 export type { LibraryStats } from "./generated/LibraryStats";
 export type { AnalysisStatus } from "./generated/AnalysisStatus";
-export type { RejectMovePlan } from "./generated/RejectMovePlan";
-export type { RejectMoveResult } from "./generated/RejectMoveResult";
 export type { AppEvent } from "./generated/AppEvent";
 export type { AppInfo } from "./generated/AppInfo";
 export type { ImportSource } from "./generated/ImportSource";
@@ -41,8 +34,6 @@ export type { LogEntry } from "./generated/LogEntry";
 export type { LogLevel } from "./generated/LogLevel";
 export type { PipelineStatus } from "./generated/PipelineStatus";
 export type { ImportSettings } from "./generated/ImportSettings";
-export type { DecisionChange } from "./generated/DecisionChange";
-export type { DecisionView } from "./generated/DecisionView";
 export type { PhotoDetail } from "./generated/PhotoDetail";
 export type { PhotoFacets } from "./generated/PhotoFacets";
 export type { PhotoPage } from "./generated/PhotoPage";
@@ -177,16 +168,9 @@ export function photoFacets(filter?: PhotoQuery): Promise<PhotoFacets> {
   );
 }
 
-/** Keepers per camera and lens, and focal lengths per camera. */
+/** Photos per camera and lens, and focal lengths per camera. */
 export function libraryStats(): Promise<LibraryStats> {
   return transport.call<LibraryStats>("library_stats");
-}
-
-/** Changes photos' flags and/or ratings; returns the resulting decisions. */
-export function setDecisions(
-  changes: DecisionChange[],
-): Promise<DecisionView[]> {
-  return transport.call<DecisionView[]>("set_decisions", { changes });
 }
 
 /**
@@ -239,19 +223,4 @@ export function chooseBest(
     photo_id: photoId,
     best,
   });
-}
-
-/** How many rejected photos `moveRejects` would move, and what can be undone. */
-export function planRejectMove(): Promise<RejectMovePlan> {
-  return transport.call<RejectMovePlan>("plan_reject_move");
-}
-
-/** Moves rejected photos into the library's `_Rejected` folder. */
-export function moveRejects(): Promise<RejectMoveResult> {
-  return transport.call<RejectMoveResult>("move_rejects");
-}
-
-/** Moves the latest batch of moved rejects back. */
-export function undoRejectMove(batch: number): Promise<RejectMoveResult> {
-  return transport.call<RejectMoveResult>("undo_reject_move", { batch });
 }

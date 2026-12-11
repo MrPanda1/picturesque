@@ -9,20 +9,8 @@
 
   let { filters, facets }: Props = $props();
 
-  const FLAGS = [
-    { flag: "pick", label: "Picks" },
-    { flag: "unflagged", label: "Unflagged" },
-    { flag: "reject", label: "Rejects" },
-  ] as const;
-
   const SCORES = Object.entries(SCORE_LABELS) as [Score, string][];
   const STEPS = [0, 0.25, 0.5, 0.75];
-
-  const flagCount = (flag: string) =>
-    facets.flags.find((f) => f.flag === flag)?.count ?? 0;
-  /** Photos with at least `stars` stars. */
-  const atLeast = (stars: number) =>
-    facets.ratings.slice(stars).reduce((a, b) => a + b, 0);
 
   /** Cameras shown before "All N cameras" (the most used first). */
   const CAMERAS_SHOWN = 6;
@@ -46,40 +34,6 @@
 </script>
 
 <div class="panel" data-testid="filter-panel">
-  <section>
-    <h3>Flag</h3>
-    <div class="toggles">
-      {#each FLAGS as { flag, label } (flag)}
-        <button
-          class:on={filters.flags.includes(flag)}
-          aria-pressed={filters.flags.includes(flag)}
-          onclick={() => filters.toggleFlag(flag)}
-        >
-          {label} <span class="count">{flagCount(flag)}</span>
-        </button>
-      {/each}
-    </div>
-  </section>
-
-  <section>
-    <h3>Rating</h3>
-    <div class="toggles" role="radiogroup" aria-label="Minimum rating">
-      {#each [0, 1, 2, 3, 4, 5] as stars (stars)}
-        <button
-          role="radio"
-          aria-checked={filters.minRating === stars}
-          class:on={filters.minRating === stars}
-          onclick={() => (filters.minRating = stars)}
-          title={stars === 0
-            ? "Any rating"
-            : `${stars} stars or more (${atLeast(stars)})`}
-        >
-          {stars === 0 ? "Any" : `${stars}★+`}
-        </button>
-      {/each}
-    </div>
-  </section>
-
   {#if facets.cameras.length > 0}
     <section data-testid="filter-cameras">
       <h3>Camera</h3>

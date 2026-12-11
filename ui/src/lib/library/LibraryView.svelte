@@ -2,13 +2,10 @@
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import { AnalysisProgress } from "./analysis.svelte";
-  import { flagForKey } from "./keys";
   import Compare from "./Compare.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import Tour from "../tour/Tour.svelte";
-  import { CULLING_TOUR } from "../tour/steps";
-  import RejectsMove from "./RejectsMove.svelte";
-  import { Culling } from "./culling.svelte";
+  import { REVIEW_TOUR } from "../tour/steps";
   import FilterPanel from "./FilterPanel.svelte";
   import { Filters } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
@@ -22,7 +19,7 @@
     onactivity?: () => void;
     /** Asks for a folder to open. */
     onopenfolder?: () => void;
-    /** Whether to show the culling tour (once photos are on screen). */
+    /** Whether to show the review tour (once photos are on screen). */
     tour?: boolean;
     /** Called when the tour is finished or skipped. */
     ontourend?: () => void;
@@ -75,16 +72,6 @@
   /** Index of the photo open in the loupe. */
   let loupe = $state<number | null>(null);
   let layout = $state<Layout>();
-  const culling = $derived(new Culling(api, store));
-  // Flag and rating counts follow decisions.
-  // A decision changes the counts; under a filter on decisions (flags,
-  // rating) it also changes which photos match.
-  $effect(() =>
-    culling.subscribe(() => {
-      const byDecision = filters.flags.length > 0 || filters.minRating > 0;
-      void (byDecision ? store.refresh() : store.refreshFacets());
-    }),
-  );
 
   const ARROWS: Record<string, Direction> = {
     ArrowLeft: "left",
@@ -93,84 +80,11 @@
     ArrowDown: "down",
   };
 
-  /** The photos a culling key applies to: the loupe photo, else the selection. */
+  /** The photos a key applies to: the loupe photo, else the selection. */
   function targets(): number[] {
     if (loupe !== null) return [loupe];
     if (selection.size > 0) return [...selection.selected];
     return selection.focus === null ? [] : [selection.focus];
-  }
-
-  const AUTO_ADVANCE_KEY = "picturesque.autoAdvance";
-  /** In the loupe, move to the next photo after every decision. */
-  let autoAdvance = $state(
-    (() => {
-      try {
-        return localStorage.getItem(AUTO_ADVANCE_KEY) === "true";
-      } catch {
-        return false;
-      }
-    })(),
-  );
-  $effect(() => {
-    try {
-      localStorage.setItem(AUTO_ADVANCE_KEY, String(autoAdvance));
-    } catch {
-      // A convenience only.
-    }
-  });
-
-  /** After a decision: the next photo in the loupe, or the next tile when
-   * one photo is selected. */
-  function advance() {
-    const total = store.total;
-    if (loupe !== null) {
-      if (loupe + 1 < total) {
-        loupe += 1;
-        selection.click(loupe);
-        void store.ensureLoaded(loupe);
-      }
-      return;
-    }
-    if (selection.size <= 1 && selection.focus !== null) {
-      const to = Math.min(selection.focus + 1, total - 1);
-      void store.ensureLoaded(to);
-      selection.moveTo(to, total);
-    }
-  }
-
-  function decide(change: () => Promise<unknown>, next: boolean) {
-    void change();
-    if (next) advance();
-  }
-
-  /** Handles culling keys; returns whether the key was used. */
-  function cull(e: KeyboardEvent): boolean {
-    const mod = e.ctrlKey || e.metaKey;
-    const key = e.key.toLowerCase();
-    if (mod && key === "z") {
-      void (e.shiftKey ? culling.redo() : culling.undo());
-      return true;
-    }
-    if (mod && key === "y") {
-      void culling.redo();
-      return true;
-    }
-    if (mod || e.altKey) return false;
-    // Shift moves on after the decision; in the loupe, so does
-    // Auto-advance.
-    const next = e.shiftKey || (loupe !== null && autoAdvance);
-    const flag = flagForKey(e.key, loupe === null ? "grid" : "loupe");
-    if (flag) {
-      const photos = targets();
-      decide(() => culling.flag(photos, flag), next);
-      return true;
-    }
-    if (/^[0-5]$/.test(e.key)) {
-      const photos = targets();
-      decide(() => culling.rate(photos, Number(e.key)), next);
-      return true;
-    }
-    return false;
   }
 
   /** Moves through the grid; returns whether the key was used. */
@@ -309,9 +223,9 @@
     // The library is hidden while the Import tab is shown; the compare
     // view handles its own keys.
     if (!section?.offsetParent || compare) return;
-    let used = cull(e);
+    let used = false;
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
-    if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
       void seriesAction();
       used = true;
     }
@@ -464,36 +378,12 @@
           disabled={selectedIds.length === 0}
           title="Analyze the selected photos again (quality, series, faces and AI scores)"
         />
-        <RejectsMove
-          rejected={store.facets.flags.find((f) => f.flag === "reject")
-            ?.count ?? 0}
-          onmoved={() => void store.refresh()}
-        />
       </div>
-      <!-- Status and history stay together at the right, even when the bar wraps. -->
+      <!-- Status stays at the right, even when the bar wraps. -->
       <div class="trailing">
         {#if seriesError}
           <span class="error-text" role="alert">{seriesError}</span>
         {/if}
-        {#if culling.error}
-          <span class="error-text" role="alert">{culling.error}</span>
-        {/if}
-        <div class="group history" role="group" aria-label="History">
-          <button
-            class="small"
-            onclick={() => culling.undo()}
-            disabled={!culling.canUndo}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"><Icon name="arrow-uturn-left" /></button
-          >
-          <button
-            class="small"
-            onclick={() => culling.redo()}
-            disabled={!culling.canRedo}
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"><Icon name="arrow-uturn-right" /></button
-          >
-        </div>
       </div>
     </div>
     <div class="body">
@@ -531,14 +421,13 @@
       </div>
     </div>
     {#if tour && store.total > 0 && loupe === null && !compare}
-      <Tour steps={CULLING_TOUR} onend={() => ontourend?.()} />
+      <Tour steps={REVIEW_TOUR} onend={() => ontourend?.()} />
     {/if}
     {#if compare}
       <Compare
         ids={compare.ids}
         activeId={compare.activeId}
         scores={compare.scores}
-        {culling}
         onclose={closeCompare}
       />
     {/if}
@@ -552,15 +441,6 @@
           selection.click(i);
         }}
         onclose={() => (loupe = null)}
-        onflag={(flag) => {
-          const photos = targets();
-          decide(() => culling.flag(photos, flag), autoAdvance);
-        }}
-        onrate={(rating) => {
-          const photos = targets();
-          decide(() => culling.rate(photos, rating), autoAdvance);
-        }}
-        bind:autoAdvance
       />
     {/if}
   {/if}
@@ -587,22 +467,6 @@
     display: flex;
     align-items: center;
     gap: 0.35rem;
-  }
-
-  /* Undo and Redo read as one control. */
-  .history {
-    gap: 0;
-  }
-
-  .history > :first-child {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-
-  .history > :last-child {
-    margin-left: -1px;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
   }
 
   .trailing {
@@ -675,10 +539,6 @@
   .link {
     text-decoration: underline;
     text-underline-offset: 2px;
-  }
-
-  .history .small {
-    padding: 0.2rem 0.55rem;
   }
 
   .no-match {

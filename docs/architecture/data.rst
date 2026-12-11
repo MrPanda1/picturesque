@@ -17,7 +17,7 @@ Picturesque keeps three kinds of data:
      - Settings, and any older library catalog (not shown)
    * - Session catalogs
      - ``sessions/<hash>.sqlite`` in the app data directory, one per folder
-       culled in place
+       reviewed in place
      - The same as the catalog, for that folder; settings stay in
        ``catalog.sqlite``
        (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`)
@@ -25,9 +25,9 @@ Picturesque keeps three kinds of data:
      - App cache directory, shared by folder sessions
      - Thumbnails and previews, by content hash (always rebuildable)
 
-The session catalog is the only source of truth for decisions: sidecars
-are not written. On import, existing sidecar values are read into it
-(:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
+Sidecars are neither written nor read; they are listed as files of their
+photo. There are no culling decisions: every photo is awaiting review until
+it is printed or rejected (:doc:`ADR-0019 </architecture/decisions/0019-no-culling-decisions>`).
 
 Catalog entities
 ----------------
@@ -45,7 +45,6 @@ task that introduces them. The rest is in the schema today
      PHOTO ||--o| EMBEDDING : has
      PHOTO ||--o| SERIES_MEMBER : "member of"
      PHOTO ||--o| SERIES_EDIT : "corrected by"
-     PHOTO ||--o| DECISION : has
      IMPORT_SOURCE ||--o{ IMPORT_JOB : "photos found"
      IMPORT_JOB }o--o| PHOTO : "becomes"
 
@@ -84,9 +83,9 @@ task that introduces them. The rest is in the schema today
    their rank, score and whether they are the best photo (ranked or chosen);
    ``best_choice`` keeps the user's choices in order.
 
-``decision``
-   Pick, reject or unflagged; star rating; timestamp of the
-   last change and of the last sidecar write.
+``decision``, ``reject_move``
+   Left from upstream culling and no longer read or written (:doc:`ADR-0019 </architecture/decisions/0019-no-culling-decisions>`).
+   Shipped migrations are never edited, so the tables stay.
 
 ``import_source`` / ``import_job`` / ``pipeline_log``
    The continuous import pipeline
@@ -135,13 +134,13 @@ how many have run. Each migration runs in its own transaction.
        dropped in 13)
    * - 4
      - ``0004_decisions.sql``
-     - ``decision`` (flag, rating, when the sidecar was last written);
-       indexes for browsing by date, camera, lens and place
+     - ``decision`` (flag, rating, when the sidecar was last written; no
+       longer used); indexes for browsing by date, camera, lens and place
    * - 5
      - ``0005_sidecars.sql``
      - ``decision.revision`` / ``sidecar_revision`` (a sidecar is up to
        date when it reflects the latest revision); ``import_photo.decision``
-       (decisions read from existing sidecars)
+       (decisions read from existing sidecars; no longer used)
    * - 6
      - ``0006_analysis.sql``
      - ``analysis`` (result per photo and analyzer, with version)
@@ -162,7 +161,8 @@ how many have run. Each migration runs in its own transaction.
        filters and badges)
    * - 11
      - ``0011_reject_moves.sql``
-     - ``reject_move`` (photos moved to ``_Rejected``, by batch, for undo)
+     - ``reject_move`` (photos moved to ``_Rejected``, by batch, for undo;
+       no longer used)
    * - 12
      - ``0012_import_pipeline.sql``
      - ``import_source``, ``import_job``, ``pipeline_log``
@@ -201,8 +201,6 @@ Conventions:
 - Asset paths are relative to the Clean library root and always use
   ``/``, so a library on an external drive reads the same on every
   operating system.
-- A photo without a ``decision`` row is unflagged and unrated; queries
-  use ``LEFT JOIN`` with defaults.
 - Browsing queries page with keyset cursors on
   ``(captured_local, id)``; over 10,000 photos a filtered page takes well
   under 50 ms (tested).
@@ -227,4 +225,3 @@ Data flow
      rec --> thumbs[Thumbnails] --> analyze[Scores + hashes]
      analyze --> series[Group series] --> rank[Rank best]
      rank --> ui[Timeline UI]
-     ui --> decide[Decisions]

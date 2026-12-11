@@ -13,8 +13,6 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     day: null,
     camera: null,
     lens: null,
-    flag: "unflagged",
-    rating: 0,
     width: null,
     height: null,
     has_raw: false,
@@ -28,7 +26,7 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
   };
 }
 
-function ring(p: PhotoSummary): string | null {
+function show(p: PhotoSummary) {
   render(Tile, {
     photo: p,
     size: 200,
@@ -37,16 +35,17 @@ function ring(p: PhotoSummary): string | null {
     onclick: () => {},
     ondblclick: () => {},
   });
-  return screen.queryByTestId("tile-ring")?.getAttribute("data-ring") ?? null;
 }
 
-describe("Tile ring", () => {
-  it("rings picks green", () => {
-    expect(ring(photo({ flag: "pick" }))).toBe("pick");
+describe("Tile badges", () => {
+  it("marks the best photo of a series", () => {
+    show(photo({ best_in_series: true, series_id: 1, series_size: 3 }));
+    expect(screen.getByTestId("best-mark")).toBeInTheDocument();
   });
 
-  it("leaves other photos without a ring", () => {
-    expect(ring(photo())).toBeNull();
+  it("leaves other photos unmarked", () => {
+    show(photo());
+    expect(screen.queryByTestId("best-mark")).toBeNull();
   });
 });
 

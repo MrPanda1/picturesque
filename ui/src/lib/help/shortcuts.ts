@@ -17,21 +17,6 @@ export interface ShortcutGroup {
  */
 export const SHORTCUTS: ShortcutGroup[] = [
   {
-    title: "Culling",
-    note: "On the selected photos, or the photo in the loupe.",
-    items: [
-      { keys: ["P"], action: "Pick" },
-      { keys: ["X"], action: "Reject" },
-      { keys: ["U"], action: "Unflag" },
-      { keys: ["↑", "↓"], action: "Pick, reject (loupe and compare)" },
-      { keys: ["1–5"], action: "Rate 1 to 5 stars" },
-      { keys: ["0"], action: "Clear the rating" },
-      { keys: ["Shift", "key"], action: "Decide, then go to the next photo" },
-      { keys: ["Ctrl", "Z"], action: "Undo" },
-      { keys: ["Ctrl", "Shift", "Z"], action: "Redo (also Ctrl+Y)" },
-    ],
-  },
-  {
     title: "Moving around",
     items: [
       { keys: ["←", "→", "↑", "↓"], action: "Move through the photos" },
@@ -72,8 +57,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["L"], action: "Show 2 or 4 photos" },
       { keys: ["Z"], action: "Zoom all photos together" },
       { keys: ["Shift", "arrow"], action: "Pan while zoomed" },
-      { keys: ["P", "X", "B"], action: "Pick, reject, or choose the best" },
-      { keys: ["↑", "↓"], action: "Pick or reject" },
+      { keys: ["B"], action: "Choose the best photo of the series" },
       { keys: ["Esc"], action: "Back to the timeline" },
     ],
   },
@@ -87,7 +71,10 @@ const DOCS = "https://denyszorinets.github.io/picturesque/docs";
 
 /** Guides opened in the browser from Help. */
 export const GUIDES: { label: string; url: string }[] = [
-  { label: "Your first cull", url: `${DOCS}/getting-started/first-cull.html` },
+  {
+    label: "Your first review",
+    url: `${DOCS}/getting-started/first-cull.html`,
+  },
   { label: "Documentation", url: `${DOCS}/` },
   {
     label: "Report a problem",

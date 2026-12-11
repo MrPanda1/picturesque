@@ -3,7 +3,8 @@
 //! The open folder (ADR-0013) is the one *source*. Scanning it records
 //! every photo it holds as a *job*; a worker takes the jobs one at a time:
 //!
-//! 1. **read**: metadata and an existing sidecar decision;
+//! 1. **read**: metadata and file sizes (sidecars are kept with the
+//!    photo, never read);
 //! 2. **duplicate check**: a photo whose RAW or image is already in the
 //!    catalog is skipped;
 //! 3. **catalogued**: the photo is catalogued where it is, in the open
@@ -31,7 +32,6 @@ use crate::ports::fs::FileSystem;
 use crate::ports::metadata::MetadataReader;
 use crate::ports::pipeline::{JobFile, JobStage, LogLevel, PipelineStore};
 use crate::ports::settings::SettingsStore;
-use crate::ports::sidecars::SidecarStore;
 use crate::ports::watcher::FolderWatcher;
 
 mod process;
@@ -61,7 +61,6 @@ pub struct PipelineDeps {
     pub settings: Arc<dyn SettingsStore>,
     pub fs: Arc<dyn FileSystem>,
     pub metadata: Arc<dyn MetadataReader>,
-    pub sidecars: Arc<dyn SidecarStore>,
     pub events: Arc<dyn EventSink>,
     pub watcher: Arc<dyn FolderWatcher>,
 }

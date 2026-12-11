@@ -11,6 +11,10 @@ is known from the number of photos per day, only the rows on screen (and
 a margin around them) are drawn, and photo details are loaded page by
 page as you scroll. New photos appear as the folder's watcher finds them.
 
+There are no picks, rejects or star ratings: every photo stays in the
+folder, awaiting review, until it is printed or rejected
+(:doc:`/architecture/decisions/0019-no-culling-decisions`).
+
 Tiles
 -----
 
@@ -20,9 +24,6 @@ Each tile shows the whole photo (never cropped), with:
   shows the camera's JPEG, or the RAW if
   :ref:`pair_view <reference-settings-pair-view>` says so. A RAW that
   cannot be rendered falls back to its JPEG.
-- a green check mark for picks and a red cross for rejects (rejected
-  photos are dimmed and greyed),
-- its star rating,
 - a green border and a star on the best photo of a series; the photos of a
   series are framed together (:ref:`features-series`).
 
@@ -74,18 +75,8 @@ focus.
      - Show or hide the information panel
    * - R
      - Switch between the RAW and the JPEG of a RAW+JPEG pair
-   * - P, X, U, 0 – 5
-     - Pick, reject, unflag, rate (:ref:`features-library-culling`)
-   * - Shift+P, Shift+X, Shift+U
-     - Decide, then show the next photo
    * - Esc
      - Leave 100% zoom, then close the loupe
-
-The bar at the top of the loupe shows the photo's decision and does the
-same with the mouse: **Pick**, **Reject**, **Unflag** and the stars
-(click the current rating again to clear it). With **Auto-advance** ticked,
-every decision (button or key) moves on to the next photo, so you can go
-through a shoot with P and X alone; the choice is remembered.
 
 The information panel shows when and where the photo was taken (with the
 UTC offset when known), camera, lens, exposure (aperture, shutter speed,
@@ -95,7 +86,7 @@ timeline.
 
 For a photo in a :doc:`series </features/series>`, a **ribbon** along the
 bottom shows every photo of the series in capture order, with the shown one
-outlined, the best marked *Best*, picks ticked and rejects dimmed, and
+outlined, the best marked *Best*, and
 "3 of 7" saying where you are. Click a frame to open that photo (frames of
 photos hidden by a filter or by stacked series are greyed out and cannot be
 opened from here). **Compare with best** (or **V**) shows the series' best
@@ -123,26 +114,6 @@ is shown through the preview the camera stores inside it, so it often
 looks much like the JPEG. If a file cannot be rendered, the loupe says so
 and offers the other one.
 
-.. _features-library-culling:
-
-Culling
--------
-
-Mark photos as **picks** or **rejects** and give them **star ratings**
-with the keyboard (:doc:`/reference/keyboard-shortcuts`): P, X and U for
-pick, reject and unflag, 1–5 for stars and 0 to clear. In the timeline the
-keys apply to every selected photo; in the loupe, to the photo shown.
-Picked photos have a green ring in the timeline. Hold
-**Shift** (Shift+P, Shift+X, Shift+U) to move on to the next photo
-afterwards, in the loupe or with one photo selected in the timeline.
-In the loupe and in compare, **↑** picks and **↓** rejects too (with
-**Shift** to move on), so a whole cull fits on the arrow keys.
-
-Decisions are saved immediately. **Undo** and **Redo** (the two arrow
-buttons at the right of the toolbar, or Ctrl+Z / Ctrl+Shift+Z) step back and forward through the
-last 200 changes; undoing restores each photo's previous flag and rating,
-even when a change covered photos that had different ones.
-
 Filters
 -------
 
@@ -154,13 +125,6 @@ The **Filters** panel beside the timeline (toggle it with the
 
    * - Filter
      - Shows
-   * - Flag
-     - Picks, unflagged and/or rejects (any of the chosen ones). A
-       decision under a
-       Flag or Rating filter updates the view right away, so a photo you
-       reject leaves a *Picks* view.
-   * - Rating
-     - Photos with at least the chosen number of stars
    * - Camera
      - Photos taken with that camera: one button per camera, with its
        photo count, the most used first (the six most used, then **All N
@@ -179,16 +143,13 @@ The **Filters** panel beside the timeline (toggle it with the
      - Hides photos that are in a series but are not its best photo
        (:ref:`features-series`); photos in no series stay.
 
-Filters combine: *Picks* with *3★+* shows picked photos of
-three stars or more. Every option shows how many photos
+Filters combine: a camera and a date range show that camera's photos
+from those days. Every option shows how many photos
 in the folder have it. Active filters appear as chips above the
 timeline; remove one with its cross, or all with **Clear all**. Filters are
 kept while the app is open.
 
-The timeline, day headers and counts all reflect the filters. A photo you
-change while filtering (for example rejecting it while showing only
-picks) stays in view until the filters change, so it does not jump away
-mid-cull.
+The timeline, day headers and counts all reflect the filters.
 
 Sorting
 -------
@@ -263,5 +224,4 @@ The photos go back into the queue, the selected ones first, and the
 progress ring shows **Analyzing …** again. Until a photo's new results are
 ready, its earlier ones stay in use, so scores, series and
 quality filters keep working meanwhile; when the new results are stored,
-series are updated. Your decisions (picks, rejects,
-ratings, a best photo you chose) are never changed.
+series are updated. A best photo you chose is never changed.

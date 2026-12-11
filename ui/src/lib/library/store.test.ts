@@ -9,8 +9,6 @@ function photo(id: number): PhotoSummary {
     day: null,
     camera: null,
     lens: null,
-    flag: "unflagged",
-    rating: 0,
     width: null,
     height: null,
     has_raw: false,
@@ -31,8 +29,6 @@ function facets(total: number): PhotoFacets {
     days: [{ value: "2026-10-12", count: total }],
     cameras: [],
     lenses: [],
-    flags: [],
-    ratings: [0, 0, 0, 0, 0, 0],
   };
 }
 
@@ -124,12 +120,12 @@ describe("LibraryStore", () => {
     const store = new LibraryStore(api);
 
     await store.setFilter(
-      { min_rating: 2 },
+      { min_sharpness: 0.5 },
       { ids: [9, 7, 2, 5], label: "Matching “dog”" },
     );
 
     expect(api.queryPhotos).toHaveBeenCalledWith({
-      min_rating: 2,
+      min_sharpness: 0.5,
       photo_ids: [9, 7, 2, 5],
       limit: 1000,
     });
@@ -188,13 +184,13 @@ describe("LibraryStore filters", () => {
     const api = backend(700);
     const store = new LibraryStore(api);
 
-    await store.setFilter({ flags: ["pick"] });
+    await store.setFilter({ best_only: true });
     await store.ensureLoaded(400);
 
-    expect(api.photoFacets).toHaveBeenCalledWith({ flags: ["pick"] });
+    expect(api.photoFacets).toHaveBeenCalledWith({ best_only: true });
     for (const [q] of (api.queryPhotos as ReturnType<typeof vi.fn>).mock
       .calls) {
-      expect(q.flags).toEqual(["pick"]);
+      expect(q.best_only).toBe(true);
     }
   });
 });

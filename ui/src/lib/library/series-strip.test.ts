@@ -7,7 +7,6 @@ function photo(id: number, over: Partial<PhotoSummary> = {}): PhotoSummary {
     id,
     file_name: `IMG_${id}.JPG`,
     series_id: 1,
-    flag: "unflagged",
     ...over,
   } as PhotoSummary;
 }

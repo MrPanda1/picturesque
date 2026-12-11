@@ -25,3 +25,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0016-local-vision-language-critic
    0017-delete-originals-after-import
    0018-review-folder-only
+   0019-no-culling-decisions

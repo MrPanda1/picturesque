@@ -59,14 +59,6 @@ Series look wrong
    Series**, or correct single photos with **S** (split before)
    and **J** (join) (:doc:`/features/series`).
 
-Moving rejects
----------------
-
-A photo could not be moved to ``_Rejected``
-   Usually a file of the same name is already there. The photo stays in
-   place untouched; rename or remove the other file and move again
-   (:doc:`/features/rejects`).
-
 Still stuck?
 ------------
 

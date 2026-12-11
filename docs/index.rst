@@ -1,7 +1,7 @@
 Picturesque
 ===========
 
-Picturesque is an open-source desktop application for culling photos. It
+Picturesque is an open-source desktop application for reviewing photos. It
 reviews the photos of a folder where they are, groups shots into series, and highlights the best photos using technical
 analysis.
 

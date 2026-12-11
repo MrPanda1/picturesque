@@ -313,23 +313,6 @@ fn the_best_photo_is_ranked_from_technical_scores() {
 }
 
 #[test]
-fn rejecting_the_best_photo_moves_the_choice() {
-    let (world, api, ids) = setup(&[0, 1]);
-    set_scores(&world, ids[0], 2_000.0, 1.0);
-    set_scores(&world, ids[1], 8_000.0, 1.0);
-    api.recompute_series().unwrap();
-
-    api.call(
-        "set_decisions",
-        json!({ "changes": [{ "photo_id": ids[1], "flag": "reject" }] }),
-    )
-    .unwrap();
-    api.recompute_series().unwrap();
-
-    assert_eq!(best_of(&api, ids[0]), (json!(ids[0]), json!(false)));
-}
-
-#[test]
 fn the_users_choice_wins_and_survives_reanalysis_until_withdrawn() {
     let (world, api, ids) = setup(&[0, 1, 2]);
     set_scores(&world, ids[0], 8_000.0, 1.0);

@@ -199,18 +199,6 @@ impl PhotoCatalog for SqliteCatalog {
         self.load_gear_usage()
     }
 
-    fn decision(&self, id: PhotoId) -> Result<picturesque_core::decision::Decision, CatalogError> {
-        self.load_decision(id)
-    }
-
-    fn set_decision(
-        &self,
-        id: PhotoId,
-        decision: picturesque_core::decision::Decision,
-    ) -> Result<(), CatalogError> {
-        self.store_decision(id, decision)
-    }
-
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.conn()
             .execute("DELETE FROM photo WHERE id = ?1", [id.0])
@@ -312,34 +300,6 @@ impl PhotoCatalog for SqliteCatalog {
 
     fn set_best_choice(&self, id: PhotoId, chosen: bool) -> Result<(), CatalogError> {
         self.save_best_choice(id, chosen)
-    }
-
-    fn rejected_photos(&self) -> Result<Vec<PhotoId>, CatalogError> {
-        self.load_flagged("reject")
-    }
-
-    fn picked_photos(&self) -> Result<Vec<PhotoId>, CatalogError> {
-        self.load_flagged("pick")
-    }
-
-    fn move_assets(
-        &self,
-        id: PhotoId,
-        moves: &[(std::path::PathBuf, std::path::PathBuf)],
-    ) -> Result<(), CatalogError> {
-        self.update_asset_paths(id, moves)
-    }
-
-    fn record_reject_move(&self, batch: i64, ids: &[PhotoId]) -> Result<(), CatalogError> {
-        self.save_reject_move(batch, ids)
-    }
-
-    fn last_reject_move(&self) -> Result<Option<(i64, Vec<PhotoId>)>, CatalogError> {
-        self.load_last_reject_move()
-    }
-
-    fn forget_reject_move(&self, ids: &[PhotoId]) -> Result<(), CatalogError> {
-        self.delete_reject_move(ids)
     }
 
     fn replace_scores(

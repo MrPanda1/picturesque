@@ -2,13 +2,13 @@
 //! (`docs/features/series.rst`).
 //!
 //! Series are recomputed from scratch (capture times, perceptual hashes,
-//! technical scores, decisions, the user's edits and choices, settings),
+//! technical scores, the user's edits and choices, settings),
 //! together with every photo's combined quality score, whenever an input
 //! changes: right away after an edit, a choice or a settings change, and
-//! debounced while analysis, imports and culling change data. With 10,000
+//! debounced while analysis and imports change data. With 10,000
 //! photos a run takes milliseconds.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -200,11 +200,9 @@ impl SeriesService {
             .into_iter()
             .filter_map(|(id, result)| Some((id, serde_json::from_value(result).ok()?)))
             .collect();
-        let rejected: HashSet<PhotoId> = self.catalog.rejected_photos()?.into_iter().collect();
         let candidate = |id: PhotoId| Candidate {
             id,
             scores: scores.get(&id).copied(),
-            rejected: rejected.contains(&id),
         };
         let choices = self.catalog.best_choices()?;
         let weights = settings.ranking.weights();

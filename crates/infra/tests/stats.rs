@@ -1,8 +1,7 @@
 use std::path::PathBuf;
 
 use picturesque_app::ports::catalog::PhotoCatalog;
-use picturesque_app::stats::{KeeperCounts, summarize};
-use picturesque_core::decision::{Decision, Flag};
+use picturesque_app::stats::summarize;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
 use picturesque_core::metadata::{Camera, CaptureMetadata, Exposure};
@@ -40,73 +39,42 @@ fn insert(
     .unwrap()
 }
 
-fn flag(c: &SqliteCatalog, id: PhotoId, flag: Flag) {
-    c.set_decision(
-        id,
-        Decision {
-            flag,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-}
-
-fn counts(photos: usize, picks: usize, rejects: usize) -> KeeperCounts {
-    KeeperCounts {
-        photos,
-        picks,
-        rejects,
-    }
-}
-
 #[test]
-fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
+fn counts_photos_per_camera_and_lens_and_focal_lengths_per_camera() {
     let c = SqliteCatalog::open_in_memory().unwrap();
-    let picked = insert(&c, 1, R5, Some("RF50"), Some(50.0));
+    insert(&c, 1, R5, Some("RF50"), Some(50.0));
     insert(&c, 2, R5, Some("RF24-70"), Some(24.0));
-    let rejected = insert(&c, 3, R5, Some("RF24-70"), Some(24.4));
+    insert(&c, 3, R5, Some("RF24-70"), Some(24.4));
     insert(&c, 4, R5, Some("RF50"), Some(50.0));
-    let phone = insert(&c, 5, PHONE, None, Some(6.86));
-    // Neither camera nor lens: only in the totals.
+    insert(&c, 7, R5, Some("RF50"), None);
+    insert(&c, 5, PHONE, None, Some(6.86));
+    // Neither camera nor lens: only in the total.
     insert(&c, 6, None, None, None);
-    flag(&c, picked, Flag::Pick);
-    flag(&c, rejected, Flag::Reject);
-    flag(&c, phone, Flag::Pick);
 
     let usage = c.gear_usage().unwrap();
-    assert_eq!(usage.all, counts(6, 2, 1));
+    assert_eq!(usage.photos, 7);
 
     let stats = summarize(usage);
-    let cameras: Vec<(&str, KeeperCounts)> = stats
+    let cameras: Vec<(&str, usize)> = stats
         .cameras
         .iter()
-        .map(|g| (g.label.as_str(), g.counts))
+        .map(|g| (g.label.as_str(), g.photos))
         .collect();
-    // Both have few photos; the phone kept everything.
-    assert_eq!(
-        cameras,
-        [
-            ("Apple iPhone 15 Pro", counts(1, 1, 0)),
-            ("Canon EOS R5", counts(4, 1, 1)),
-        ]
-    );
-    let focal: Vec<(u32, usize)> = stats.cameras[1]
+    assert_eq!(cameras, [("Canon EOS R5", 5), ("Apple iPhone 15 Pro", 1)]);
+    let focal: Vec<(u32, usize)> = stats.cameras[0]
         .focal_lengths
         .iter()
         .map(|f| (f.value, f.count))
         .collect();
     assert_eq!(focal, [(24, 2), (50, 2)]);
-    assert_eq!(stats.cameras[0].focal_lengths[0].value, 7);
+    assert_eq!(stats.cameras[1].focal_lengths[0].value, 7);
 
-    let lenses: Vec<(&str, KeeperCounts)> = stats
+    let lenses: Vec<(&str, usize)> = stats
         .lenses
         .iter()
-        .map(|g| (g.label.as_str(), g.counts))
+        .map(|g| (g.label.as_str(), g.photos))
         .collect();
-    assert_eq!(
-        lenses,
-        [("RF50", counts(2, 1, 0)), ("RF24-70", counts(2, 0, 1)),]
-    );
+    assert_eq!(lenses, [("RF50", 3), ("RF24-70", 2)]);
     assert!(stats.lenses.iter().all(|l| l.focal_lengths.is_empty()));
 }
 
@@ -114,7 +82,6 @@ fn counts_keepers_per_camera_and_lens_and_focal_lengths_per_camera() {
 fn an_empty_library_has_no_gear() {
     let c = SqliteCatalog::open_in_memory().unwrap();
     let stats = summarize(c.gear_usage().unwrap());
-    assert_eq!(stats.all, KeeperCounts::default());
-    assert_eq!(stats.keeper_rate, 0.0);
+    assert_eq!(stats.photos, 0);
     assert!(stats.cameras.is_empty() && stats.lenses.is_empty());
 }

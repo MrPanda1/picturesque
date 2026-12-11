@@ -39,7 +39,7 @@
   $effect(() => {
     if (settings) pairSetting.view = settings.pair_view;
   });
-  /** The culling tour, asked for again from Settings. */
+  /** The review tour, asked for again from Settings. */
   let replayTour = $state(false);
   const tour = $derived(
     tourWanted({

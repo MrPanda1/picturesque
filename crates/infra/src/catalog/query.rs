@@ -1,16 +1,13 @@
-//! Browsing queries and decisions on SQLite.
+//! Browsing queries on SQLite.
 
 use picturesque_app::analysis::technical::TechnicalAnalyzer;
 use picturesque_app::library::{
-    CameraFacet, CameraKey, Counted, FlagCount, PhotoFacets, PhotoPage, PhotoQuery, PhotoSort,
-    PhotoSummary,
+    CameraFacet, CameraKey, Counted, PhotoFacets, PhotoPage, PhotoQuery, PhotoSort, PhotoSummary,
 };
 use picturesque_app::ports::catalog::CatalogError;
-use picturesque_core::decision::{Decision, Flag, Rating};
 use picturesque_core::metadata::{Camera, Orientation};
-use picturesque_core::photo::PhotoId;
 use rusqlite::types::Value;
-use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
+use rusqlite::{Connection, params_from_iter};
 
 use super::{SqliteCatalog, storage};
 
@@ -62,12 +59,12 @@ fn filters(
         Some(camera) => camera_spellings(conn, camera)?,
         None => Vec::new(),
     };
-    let (mut clauses, mut values) = photo_filters(query, &spellings, "p", "d");
+    let (mut clauses, mut values) = photo_filters(query, &spellings, "p");
     if query.collapse_series == Some(true) {
         // Hide a series member when a better-placed member of the same
         // series also matches: the best photo (chosen or ranked) first, then
         // by rank. Expanded series stay whole.
-        let (inner, inner_values) = photo_filters(query, &spellings, "p2", "d2");
+        let (inner, inner_values) = photo_filters(query, &spellings, "p2");
         let expanded = query.expanded_series.as_deref().unwrap_or_default();
         let mut clause = String::from(
             "NOT EXISTS (SELECT 1 FROM series_member me
@@ -75,7 +72,6 @@ fn filters(
                      AND ((o.best IS NOT NULL AND me.best IS NULL)
                           OR ((o.best IS NULL) = (me.best IS NULL) AND o.rank < me.rank))
                  JOIN photo p2 ON p2.id = o.photo_id
-                 LEFT JOIN decision d2 ON d2.photo_id = p2.id
                  WHERE me.photo_id = p.id",
         );
         if !expanded.is_empty() {
@@ -96,19 +92,14 @@ fn filters(
     Ok((clauses, values))
 }
 
-/// SQL for the photo filters of `query`, for the photo table aliased `p`
-/// and the decision table aliased `d`. `spellings` are the stored makes and
+/// SQL for the photo filters of `query`, for the photo table aliased `p`.
+/// `spellings` are the stored makes and
 /// models of the camera filtered by (`camera_spellings`).
-fn photo_filters(
-    query: &PhotoQuery,
-    spellings: &[Spelling],
-    p: &str,
-    d: &str,
-) -> (Vec<String>, Vec<Value>) {
+fn photo_filters(query: &PhotoQuery, spellings: &[Spelling], p: &str) -> (Vec<String>, Vec<Value>) {
     let mut clauses = Vec::new();
     let mut values = Vec::new();
     let mut add = |clause: &str, vals: Vec<Value>| {
-        clauses.push(realias(&realias(clause, "p", p), "d", d));
+        clauses.push(realias(clause, "p", p));
         values.extend(vals);
     };
     if let Some(from) = &query.from {
@@ -142,17 +133,6 @@ fn photo_filters(
     if let Some(lens) = &query.lens {
         add("p.lens = ?", vec![Value::Text(lens.clone())]);
     }
-    let flags = query.flags.as_ref().filter(|f| !f.is_empty());
-    if let Some(flags) = flags {
-        let marks = vec!["?"; flags.len()].join(", ");
-        add(
-            &format!("coalesce(d.flag, 'unflagged') IN ({marks})"),
-            flags
-                .iter()
-                .map(|f| Value::Text(f.as_str().to_owned()))
-                .collect(),
-        );
-    }
     for (field, min) in [
         ("sharpness", query.min_sharpness),
         ("exposure", query.min_exposure),
@@ -176,12 +156,6 @@ fn photo_filters(
         add(
             &format!("p.id IN ({marks})"),
             ids.iter().map(|id| Value::Integer(*id)).collect(),
-        );
-    }
-    if let Some(min) = query.min_rating {
-        add(
-            "coalesce(d.rating, 0) >= ?",
-            vec![Value::Integer(i64::from(min))],
         );
     }
     (clauses, values)
@@ -346,7 +320,7 @@ fn order_by(sort: PhotoSort) -> String {
     }
 }
 
-pub(super) const FROM: &str = "FROM photo p LEFT JOIN decision d ON d.photo_id = p.id";
+pub(super) const FROM: &str = "FROM photo p";
 
 fn where_sql(clauses: &[String]) -> String {
     if clauses.is_empty() {
@@ -387,7 +361,7 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
     );
     let sql = format!(
         "SELECT p.id, p.captured_local, p.camera_make, p.camera_model, p.lens,
-                coalesce(d.flag, 'unflagged'), coalesce(d.rating, 0), p.width, p.height, p.orientation,
+                p.width, p.height, p.orientation,
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'raw'),
                 (SELECT a.path FROM asset a WHERE a.photo_id = p.id AND a.role <> 'sidecar'
                  ORDER BY a.role = 'raw' LIMIT 1),
@@ -396,7 +370,6 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 {QUALITY_SQL} AS quality,
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image')
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
-                LEFT JOIN decision d ON d.photo_id = p.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
          ORDER BY {}",
         order_by(sort)
@@ -407,16 +380,15 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
             let local: Option<String> = row.get(1)?;
             let make: Option<String> = row.get(2)?;
             let model: Option<String> = row.get(3)?;
-            let flag: String = row.get(5)?;
-            let (w, h): (Option<u32>, Option<u32>) = (row.get(7)?, row.get(8)?);
-            let orientation = Orientation::from_exif(row.get(9)?);
+            let (w, h): (Option<u32>, Option<u32>) = (row.get(5)?, row.get(6)?);
+            let orientation = Orientation::from_exif(row.get(7)?);
             let (width, height) = if orientation.swaps_dimensions() {
                 (h, w)
             } else {
                 (w, h)
             };
-            let path: String = row.get::<_, Option<String>>(11)?.unwrap_or_default();
-            let quality: Option<f64> = row.get(15)?;
+            let path: String = row.get::<_, Option<String>>(9)?.unwrap_or_default();
+            let quality: Option<f64> = row.get(13)?;
             let summary = PhotoSummary {
                 id: row.get(0)?,
                 day: local.as_ref().map(|l| l[..10.min(l.len())].to_owned()),
@@ -425,16 +397,14 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                     Camera::new(make.unwrap_or_default(), model.unwrap_or_default()).display_name()
                 }),
                 lens: row.get(4)?,
-                flag: Flag::from_name(&flag).unwrap_or_default(),
-                rating: row.get(6)?,
                 width,
                 height,
-                has_raw: row.get(10)?,
-                has_image: row.get(16)?,
+                has_raw: row.get(8)?,
+                has_image: row.get(14)?,
                 file_name: path.rsplit('/').next().unwrap_or_default().to_owned(),
-                series_id: row.get(12)?,
-                best_in_series: row.get::<_, Option<bool>>(13)?.unwrap_or(false),
-                series_size: row.get::<_, u32>(14)?,
+                series_id: row.get(10)?,
+                best_in_series: row.get::<_, Option<bool>>(11)?.unwrap_or(false),
+                series_size: row.get::<_, u32>(12)?,
                 quality: quality.map(|q| q as f32),
             };
             // The exact stored score, for the cursor.
@@ -561,39 +531,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         "SELECT lens, count(*) AS n FROM photo WHERE lens IS NOT NULL GROUP BY lens ORDER BY n DESC, lens",
         |r| r.get("lens"),
     )?;
-    let mut flags = Vec::new();
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT coalesce(d.flag, 'unflagged') AS f, count(*) {FROM} GROUP BY f ORDER BY f"
-        ))
-        .map_err(storage)?;
-    for row in stmt
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
-        .map_err(storage)?
-    {
-        let (f, n) = row.map_err(storage)?;
-        if let Some(flag) = Flag::from_name(&f) {
-            flags.push(FlagCount {
-                flag,
-                count: n as usize,
-            });
-        }
-    }
-    let mut ratings = vec![0usize; 6];
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT coalesce(d.rating, 0) AS r, count(*) {FROM} GROUP BY r"
-        ))
-        .map_err(storage)?;
-    for row in stmt
-        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
-        .map_err(storage)?
-    {
-        let (r, n) = row.map_err(storage)?;
-        if let Some(slot) = ratings.get_mut(r as usize) {
-            *slot = n as usize;
-        }
-    }
     Ok(PhotoFacets {
         total: total as usize,
         first_day: first,
@@ -601,8 +538,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         days,
         cameras,
         lenses,
-        flags,
-        ratings,
     })
 }
 
@@ -616,44 +551,6 @@ impl SqliteCatalog {
         filter: Option<&PhotoQuery>,
     ) -> Result<PhotoFacets, CatalogError> {
         facets(&self.conn(), filter)
-    }
-
-    pub(super) fn load_decision(&self, id: PhotoId) -> Result<Decision, CatalogError> {
-        let row: Option<(String, u8)> = self
-            .conn()
-            .query_row(
-                "SELECT flag, rating FROM decision WHERE photo_id = ?1",
-                [id.0],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()
-            .map_err(storage)?;
-        Ok(row
-            .map(|(flag, rating)| Decision {
-                flag: Flag::from_name(&flag).unwrap_or_default(),
-                rating: Rating::new(rating).unwrap_or_default(),
-            })
-            .unwrap_or_default())
-    }
-
-    pub(super) fn store_decision(
-        &self,
-        id: PhotoId,
-        decision: Decision,
-    ) -> Result<(), CatalogError> {
-        self.conn()
-            .execute(
-                "INSERT INTO decision (photo_id, flag, rating) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (photo_id) DO UPDATE SET flag = excluded.flag, rating = excluded.rating,
-                     revision = revision + 1,
-                     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
-                params![id.0, decision.flag.as_str(), decision.rating.stars()],
-            )
-            .map_err(|e| match e.sqlite_error_code() {
-                Some(rusqlite::ErrorCode::ConstraintViolation) => CatalogError::Storage(format!("no photo {}", id.0)),
-                _ => storage(e),
-            })?;
-        Ok(())
     }
 }
 

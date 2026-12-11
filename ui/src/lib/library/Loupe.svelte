@@ -14,33 +14,17 @@
   import { joinPath } from "../path";
   import type { LibraryStore } from "./store.svelte";
 
-  type Flag = "pick" | "reject" | "unflagged";
-
   interface Props {
     store: LibraryStore;
     /** Index of the shown photo in the timeline list. */
     index: number;
     onnavigate: (index: number) => void;
     onclose: () => void;
-    /** Flags or rates the shown photo (the same as the P/X/U and 0–5 keys). */
-    onflag?: (flag: Flag) => void;
-    onrate?: (rating: number) => void;
-    /** Move to the next photo after every decision. */
-    autoAdvance?: boolean;
     /** The open folder, to show files in the file manager. */
     folder?: string | null;
   }
 
-  let {
-    store,
-    index,
-    onnavigate,
-    onclose,
-    onflag,
-    onrate,
-    autoAdvance = $bindable(false),
-    folder = null,
-  }: Props = $props();
+  let { store, index, onnavigate, onclose, folder = null }: Props = $props();
 
   /** Runs a toolbar action and gives the keyboard back to the shortcuts. */
   function act(e: Event, action: () => void) {
@@ -63,8 +47,8 @@
   // The photo's series: the ribbon, and what to compare with.
   const strip = new SeriesStrip();
   $effect(() => {
-    // Decisions change what the ribbon shows (rejects, picks, the best).
-    void [photo?.id, photo?.flag, photo?.best_in_series, photo?.series_id];
+    // A new best photo changes what the ribbon shows.
+    void [photo?.id, photo?.best_in_series, photo?.series_id];
     void strip.load(photo);
   });
   const inSeries = $derived(!!photo && strip.position(photo.id) !== null);
@@ -371,59 +355,6 @@
         ><Icon name="x-mark" /></button
       >
     </div>
-
-    {#if photo}
-      <div class="toolbar cull" role="group" aria-label="Decision">
-        <button
-          class="pick"
-          aria-pressed={photo.flag === "pick"}
-          title="Pick (P)"
-          onclick={(e) => act(e, () => onflag?.("pick"))}
-          data-testid="loupe-pick"><Icon name="check" /> Pick</button
-        >
-        <button
-          class="reject"
-          aria-pressed={photo.flag === "reject"}
-          title="Reject (X)"
-          onclick={(e) => act(e, () => onflag?.("reject"))}
-          data-testid="loupe-reject"><Icon name="x-mark" /> Reject</button
-        >
-        <button
-          title="Unflag (U)"
-          disabled={photo.flag === "unflagged"}
-          onclick={(e) => act(e, () => onflag?.("unflagged"))}
-          data-testid="loupe-unflag">Unflag</button
-        >
-        <span class="stars" data-testid="loupe-stars">
-          {#each [1, 2, 3, 4, 5] as n (n)}
-            <button
-              class="star"
-              class:on={photo.rating >= n}
-              aria-label={`${n} star${n === 1 ? "" : "s"}`}
-              aria-pressed={photo.rating === n}
-              title={photo.rating === n
-                ? `Clear rating (0)`
-                : `${n} star${n === 1 ? "" : "s"} (${n})`}
-              onclick={(e) =>
-                act(e, () => onrate?.(photo.rating === n ? 0 : n))}
-              ><Icon name="star" /></button
-            >
-          {/each}
-        </span>
-        <label
-          class="advance"
-          title="Go to the next photo after every decision (or hold Shift: Shift+P, Shift+X)"
-        >
-          <input
-            type="checkbox"
-            bind:checked={autoAdvance}
-            onchange={(e) => e.currentTarget.blur()}
-            data-testid="loupe-auto-advance"
-          />
-          Auto-advance
-        </label>
-      </div>
-    {/if}
   </div>
 
   {#if showInfo}
@@ -503,8 +434,7 @@
         <p class="error-text">{detailError}</p>
       {/if}
       <p class="keys muted">
-        ← → move · P or ↑ pick · X or ↓ reject · U unflag · 0–5 stars ·
-        Shift+key decides and moves on · Z zoom · I info{photo && isPair(photo)
+        ← → move · Z zoom · I info{photo && isPair(photo)
           ? " · R RAW or JPEG"
           : ""} · Esc close
       </p>
@@ -666,54 +596,6 @@
     font-weight: 700;
     color: #b5b5ae;
     padding: 0 0.3rem;
-  }
-
-  .toolbar.cull {
-    top: 1rem;
-    bottom: auto;
-  }
-
-  .cull .pick[aria-pressed="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .cull .reject[aria-pressed="true"] {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: #fff;
-  }
-
-  .cull .stars {
-    display: flex;
-  }
-
-  .cull .star {
-    border: none;
-    padding: 0.2rem 0.2rem;
-    color: #6b6b66;
-    --icon-size: 1.15rem;
-  }
-
-  .cull .star:hover:not(.on) {
-    color: #9a9a94;
-  }
-
-  .cull .star.on {
-    color: #f2c94c;
-  }
-
-  .cull .star[aria-pressed="true"] {
-    background: transparent;
-  }
-
-  .advance {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    margin-left: 0.4rem;
-    white-space: nowrap;
   }
 
   .info {

@@ -66,7 +66,6 @@ impl ImportPipeline {
         let readers = Readers {
             fs: self.deps.fs.as_ref(),
             metadata: self.deps.metadata.as_ref(),
-            sidecars: self.deps.sidecars.as_ref(),
         };
         let mut photo = read_one(&readers, &source);
         if let Some(reason) = &photo.reason {
@@ -188,9 +187,6 @@ impl ImportPipeline {
             Err(CatalogError::Full) => return Some(CATALOG_FULL),
             Err(e) => return fail(e.to_string()),
         };
-        if let Some(decision) = photo.decision {
-            let _ = self.deps.catalog.set_decision(photo_id, decision);
-        }
         if let Some(sizes) = self.media_sizes.lock().expect("sizes lock").as_mut() {
             sizes.extend(files.iter().map(|(f, _)| f.size));
         }
@@ -225,7 +221,13 @@ fn sidecars_next_to(fs: &dyn FileSystem, files: &[JobFile]) -> Vec<crate::scan::
             format!("{base}.XMP"),
         ] {
             let path = dir.join(candidate);
-            if found.iter().any(|f| f.path == path) {
+            // `.xmp` and `.XMP` are one file on Windows.
+            let same = |f: &crate::scan::SourceFile| {
+                f.path
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case(&path.to_string_lossy())
+            };
+            if found.iter().any(same) {
                 continue;
             }
             if let Ok(stamp) = fs.stamp(&path) {

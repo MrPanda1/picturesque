@@ -13,11 +13,7 @@ from?: string,
 /**
  * Last capture day included, `YYYY-MM-DD`.
  */
-to?: string, camera?: CameraKey, lens?: string, 
-/**
- * Photos with any of these flags.
- */
-flags?: Array<"unflagged" | "pick" | "reject">, min_rating?: number, sort?: PhotoSort, 
+to?: string, camera?: CameraKey, lens?: string, sort?: PhotoSort, 
 /**
  * From a previous page's `next_cursor`.
  */

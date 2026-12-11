@@ -50,8 +50,7 @@ Each series has a **best photo**, ranked from the technical scores
   may be "sharp"; the crispest one still wins.
 - The weights default to 0.6 (sharpness), 0.3 (exposure), 0.1 (noise) and can be changed in **Settings → Series**
   (:ref:`reference-settings-ranking`). Only their ratios matter.
-- **Rejected** photos rank last, and photos not analyzed yet just before
-  them.
+- Photos not analyzed yet rank last.
 - Ties go to the earlier photo, so the ranking never changes by itself.
 
 Whether this matches your own choices can be measured on a shoot of yours
@@ -61,8 +60,7 @@ You can **choose the best photo** yourself. Your choice wins over the
 ranking and is kept when photos are re-analyzed; if a series contains
 several photos you chose (after joining series), the latest choice wins.
 Withdrawing a choice returns the series to the ranking. The best photo is
-recomputed when scores arrive, when you reject a photo and when the
-weights change.
+recomputed when scores arrive and when the weights change.
 
 .. _features-series-score:
 
@@ -97,8 +95,7 @@ In the Library timeline:
 
 - The photos of a series sit inside a **frame**. When a series continues
   on the next row, the frame's edge there is dashed and open.
-- The best photo has a **green border** and a star badge. Rejected
-  photos stay dimmed.
+- The best photo has a **green border** and a star badge.
 - The loupe shows a ribbon of the whole series and can show the best photo
   beside the current one (**V**, :ref:`features-library-loupe`).
 - Press **C** to compare the photos of the selected photo's series side by
@@ -115,4 +112,4 @@ In the Library timeline:
 
 The grid updates by itself whenever series or their best photos change:
 during analysis (at least every five seconds while photos are being
-analyzed), after new photos, culling and corrections.
+analyzed), after new photos and corrections.

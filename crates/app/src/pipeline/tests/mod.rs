@@ -87,13 +87,6 @@ pub(super) fn in_place_world() -> TestWorld {
         failing: Vec::new(),
     };
     let world = TestWorld::new(fs, metadata);
-    world.sidecars.0.lock().unwrap().insert(
-        "/shoot/IMG_1.CR3.xmp".into(),
-        picturesque_core::decision::Decision {
-            flag: picturesque_core::decision::Flag::Reject,
-            rating: picturesque_core::decision::Rating::new(2).unwrap(),
-        },
-    );
     world
         .settings
         .save_settings(&Settings {

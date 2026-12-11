@@ -51,7 +51,7 @@ recognized:
   ``IMG_0042``.
 - ``IMG_0042.CR3.xmp`` (darktable style) belongs to that exact file.
 
-Picturesque reads them, for the starting decision, but never writes or
+Picturesque lists them among the photo's files but never reads, writes or
 rewrites one. A sidecar that stays next to its photo moves with it.
 
 Identity

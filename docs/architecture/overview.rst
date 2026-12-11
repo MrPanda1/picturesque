@@ -2,7 +2,7 @@ Overview
 ========
 
 Picturesque is a desktop application that reviews the photos of one folder
-where they are and helps the user cull them: it groups shots into series, scores
+where they are and helps the user review them: it groups shots into series, scores
 each photo, and highlights the best ones. Everything runs locally; no photo
 or metadata leaves the machine.
 
@@ -20,15 +20,16 @@ System context
      end
 
      user --> app
-     app -- reads; moves rejects on request --> folder
+     app -- reads --> folder
      app <--> catalog
 
 - **Review folder** holds the photos. Picturesque catalogs them where they
-  are and never copies, renames or deletes them; it moves rejects only on
-  request. Existing XMP sidecars are read, never written
-  (:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
+  are and never copies, renames, moves or deletes them. XMP sidecars are
+  neither read nor written
+  (:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`,
+  :doc:`ADR-0019 </architecture/decisions/0019-no-culling-decisions>`).
 - **Catalog** is the application's own state: photo records, metadata,
-  scores, series, decisions, thumbnails and perceptual hashes
+  scores, series, thumbnails and perceptual hashes
   (:doc:`ADR-0004 </architecture/decisions/0004-sqlite-catalog>`).
 
 Main workflows
@@ -43,13 +44,11 @@ Analyze
    In the background: generate thumbnails and previews, compute technical
    scores (sharpness, exposure, noise) and perceptual hashes, group photos into series, and rank the best photo in each.
 
-Cull
+Review
    Browse the timeline, where each series is drawn inside a frame and the
-   best photo has a green border; pick, reject and rate with the keyboard;
-   filter by metadata and scores. Decisions are stored in the catalog.
-
-Output
-   Move rejects out of the way.
+   best photo has a green border; compare photos and filter by metadata and
+   scores. Every photo stays in the folder, awaiting review, until it is
+   printed or rejected (planned; :doc:`ADR-0019 </architecture/decisions/0019-no-culling-decisions>`).
 
 Technology
 ----------
@@ -79,9 +78,8 @@ Technology
 Quality priorities
 ------------------
 
-1. **Never lose a photo.** Photos are never deleted or overwritten; moving
-   rejects requires confirmation and can be undone.
-2. **Fast culling.** The grid and loupe stay responsive while analysis runs
+1. **Never lose a photo.** Photos are never deleted or overwritten.
+2. **Fast review.** The grid and loupe stay responsive while analysis runs
    in the background.
 3. **Private and offline.** No network access is needed.
 

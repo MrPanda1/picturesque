@@ -1,5 +1,5 @@
 //! Cataloguing a folder in place with every real adapter: std file
-//! system, SQLite catalog, EXIF reader, XMP sidecars and file watching.
+//! system, SQLite catalog, EXIF reader and file watching.
 
 mod support;
 
@@ -36,7 +36,6 @@ fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderW
         metadata: Arc::new(ExifMetadataReader),
         events: Arc::new(NoEvents),
         decoder: Arc::new(VipsDecoder),
-        sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
         pixels: Arc::new(picturesque_infra::images::VipsPixels),
         analyzers: Vec::new(),
         cache_dir: cache.to_path_buf(),
@@ -291,7 +290,7 @@ fn catalogues_real_files_in_place() {
 }
 
 #[test]
-fn decisions_in_sidecars_are_read_on_import() {
+fn sidecars_stay_with_their_photo_and_are_not_read() {
     let dir = tempfile::tempdir().unwrap();
     let src = dir.path().join("src");
     std::fs::create_dir_all(&src).unwrap();
@@ -299,18 +298,25 @@ fn decisions_in_sidecars_are_read_on_import() {
     std::fs::write(
         src.join("IMG_7.JPG.xmp"),
         r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:darktable="http://darktable.sf.net/"
- xmp:Rating="2" darktable:xmp_version="5"/></rdf:RDF></x:xmpmeta>"#,
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="2"/></rdf:RDF></x:xmpmeta>"#,
     )
     .unwrap();
-    lisbon_photo(&src.join("IMG_8.JPG"), "2026:05:05 10:00:01");
     let catalog = Arc::new(SqliteCatalog::open_in_memory().unwrap());
     open(&catalog, &src);
     let api = api(&catalog, &dir.path().join("cache"));
-    assert_eq!(api.run_imports(), 2);
+    assert_eq!(api.run_imports(), 1);
 
-    // The darktable rating came in with the photo.
-    let page = call(&api, "query_photos", json!({ "sort": "captured_asc" }));
-    assert_eq!(page["photos"][0]["rating"], 2);
-    assert_eq!(page["photos"][1]["rating"], 0);
+    // The sidecar is one of the photo's files (it moves with the photo),
+    // and nothing from it is shown.
+    let page = call(&api, "query_photos", Value::Null);
+    let id = page["photos"][0]["id"].clone();
+    assert!(page["photos"][0].get("rating").is_none());
+    let detail = call(&api, "get_photo", json!({ "photo_id": id }));
+    let formats: Vec<&str> = detail["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["format"].as_str().unwrap())
+        .collect();
+    assert_eq!(formats, ["jpeg", "xmp"]);
 }

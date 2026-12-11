@@ -28,7 +28,6 @@ fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
         metadata: Arc::new(ExifMetadataReader),
         events: Arc::new(NoEvents),
         decoder: Arc::new(VipsDecoder),
-        sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
         pixels: Arc::new(VipsPixels),
         analyzers: picturesque_app::analysis::default_analyzers(),
         cache_dir,

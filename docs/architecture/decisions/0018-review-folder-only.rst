@@ -6,7 +6,8 @@ ADR-0018: Review Folder Only: No Library, No Import Copy
    :doc:`ADR-0014 <0014-optional-source-deletion>` and
    :doc:`ADR-0017 <0017-delete-originals-after-import>`, and amends
    :doc:`ADR-0012 <0012-continuous-import-pipeline>` and
-   :doc:`ADR-0013 <0013-folder-sessions>`
+   :doc:`ADR-0013 <0013-folder-sessions>`; amended by
+   :doc:`ADR-0019 <0019-no-culling-decisions>`
 :Date: 2026-12-11
 
 Context
@@ -49,7 +50,9 @@ Decision
   back is catalogued again.
 - **Rejects** still move into ``_Rejected`` inside the folder, as before.
   The SRD's immediate move to an external Reject folder, and Print, are
-  separate, upcoming decisions.
+  separate, upcoming decisions. *Amended by*
+  :doc:`ADR-0019 <0019-no-culling-decisions>`: the deferred reject move was
+  removed with all culling decisions.
 
 Consequences
 ------------
@@ -58,7 +61,5 @@ Consequences
   feature. The hard rules of the fork (never lose or overwrite a photo;
   verify the destination before an original leaves Review) take over for
   Print and Reject routing, and need their own ADR.
-- Decisions are kept only in the catalog, so deleting a folder catalog
-  loses them (:doc:`/reference/data-locations`).
 - The catalog tables for import sources and jobs stay, as the pipeline
   still uses them for the one watched folder.

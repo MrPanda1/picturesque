@@ -21,17 +21,12 @@ describe("Filters", () => {
     const f = new Filters(memoryStorage());
     f.from = "2026-10-01";
     f.to = "2026-10-31";
-    f.toggleFlag("pick");
-    f.toggleFlag("unflagged");
-    f.minRating = 3;
     f.camera = { make: "Canon", model: "Canon EOS R5" };
     f.lens = "RF50";
 
     expect(f.toQuery()).toEqual({
       from: "2026-10-01",
       to: "2026-10-31",
-      flags: ["pick", "unflagged"],
-      min_rating: 3,
       camera: { make: "Canon", model: "Canon EOS R5" },
       lens: "RF50",
     });
@@ -40,41 +35,23 @@ describe("Filters", () => {
   it("shows a chip per filter that clears it", () => {
     const f = new Filters(memoryStorage());
     f.from = "2026-10-01";
-    f.toggleFlag("reject");
-    f.minRating = 2;
+    f.lens = "RF50";
 
-    expect(f.chips.map((c) => c.label)).toEqual([
-      "From 2026-10-01",
-      "Rejects",
-      "★★ or more",
-    ]);
+    expect(f.chips.map((c) => c.label)).toEqual(["From 2026-10-01", "RF50"]);
     f.chips[1]!.clear();
-    expect(f.flags).toEqual([]);
-    f.chips[0]!.clear();
-    expect(f.toQuery()).toEqual({ min_rating: 2 });
-  });
-
-  it("toggles flags and clears everything", () => {
-    const f = new Filters(memoryStorage());
-    f.toggleFlag("pick");
-    f.toggleFlag("pick");
-    expect(f.flags).toEqual([]);
-    f.toggleFlag("reject");
-    f.lens = "x";
+    expect(f.lens).toBeNull();
     f.clear();
     expect(f.active).toBe(false);
   });
 
-  it("keeps filters for the session", () => {
+  it("keeps filters for the session and ignores removed ones", () => {
     const storage = memoryStorage();
-    const first = new Filters(storage);
-    first.toggleFlag("pick");
-    first.minRating = 4;
-    first.save();
+    storage.setItem(
+      "picturesque.library.filters",
+      JSON.stringify({ lens: "RF50", flags: ["pick"], minRating: 4 }),
+    );
 
-    const second = new Filters(storage);
-
-    expect(second.toQuery()).toEqual({ flags: ["pick"], min_rating: 4 });
+    expect(new Filters(storage).toQuery()).toEqual({ lens: "RF50" });
   });
 
   it("ignores unreadable saved filters", () => {

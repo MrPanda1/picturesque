@@ -42,11 +42,6 @@ pub struct PhotoQuery {
     pub camera: Option<CameraKey>,
     #[ts(optional)]
     pub lens: Option<String>,
-    /// Photos with any of these flags.
-    #[ts(optional, type = "Array<\"unflagged\" | \"pick\" | \"reject\">")]
-    pub flags: Option<Vec<picturesque_core::decision::Flag>>,
-    #[ts(optional)]
-    pub min_rating: Option<u8>,
     #[ts(optional)]
     pub sort: Option<PhotoSort>,
     /// From a previous page's `next_cursor`.
@@ -81,7 +76,7 @@ pub const DEFAULT_PAGE: u32 = 200;
 pub const MAX_PAGE: u32 = 1000;
 
 impl PhotoQuery {
-    /// Validates dates, rating and page size; the message is for users.
+    /// Validates dates, scores and page size; the message is for users.
     pub fn validate(&self) -> Result<(), String> {
         for (name, value) in [("from", &self.from), ("to", &self.to)] {
             if let Some(v) = value
@@ -91,9 +86,6 @@ impl PhotoQuery {
                     "`{name}` must be a date like 2026-10-12, got `{v}`."
                 ));
             }
-        }
-        if self.min_rating.is_some_and(|r| r > 5) {
-            return Err("`min_rating` must be 0-5.".into());
         }
         if self.limit.is_some_and(|l| l == 0 || l > MAX_PAGE) {
             return Err(format!("`limit` must be 1-{MAX_PAGE}."));
@@ -134,9 +126,6 @@ pub struct PhotoSummary {
     pub day: Option<String>,
     pub camera: Option<String>,
     pub lens: Option<String>,
-    #[ts(type = "\"unflagged\" | \"pick\" | \"reject\"")]
-    pub flag: picturesque_core::decision::Flag,
-    pub rating: u8,
     /// Size as displayed (after orientation), when known.
     pub width: Option<u32>,
     pub height: Option<u32>,
@@ -184,15 +173,6 @@ pub struct CameraFacet {
     pub label: String,
 }
 
-/// How many photos have a flag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct FlagCount {
-    #[ts(type = "\"unflagged\" | \"pick\" | \"reject\"")]
-    pub flag: picturesque_core::decision::Flag,
-    pub count: usize,
-}
-
 /// Values present in the library, for building filters.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -204,9 +184,6 @@ pub struct PhotoFacets {
     pub days: Vec<Counted<String>>,
     pub cameras: Vec<Counted<CameraFacet>>,
     pub lenses: Vec<Counted<String>>,
-    pub flags: Vec<FlagCount>,
-    /// Photos per star rating, index 0–5.
-    pub ratings: Vec<usize>,
 }
 
 /// One file of a photo, for the info panel.
@@ -245,9 +222,6 @@ pub struct PhotoDetail {
     /// Size as displayed (after orientation).
     pub width: Option<u32>,
     pub height: Option<u32>,
-    #[ts(type = "\"unflagged\" | \"pick\" | \"reject\"")]
-    pub flag: picturesque_core::decision::Flag,
-    pub rating: u8,
     pub files: Vec<PhotoFileView>,
     /// Technical scores, once analyzed.
     pub quality: Option<crate::analysis::technical::QualityView>,
@@ -275,38 +249,6 @@ pub struct FacetsArgs {
     pub filter: Option<PhotoQuery>,
 }
 
-/// A change to one photo's decision; absent fields stay as they are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct DecisionChange {
-    #[ts(type = "number")]
-    pub photo_id: i64,
-    #[ts(optional, type = "\"unflagged\" | \"pick\" | \"reject\"")]
-    pub flag: Option<picturesque_core::decision::Flag>,
-    #[ts(optional)]
-    pub rating: Option<u8>,
-}
-
-/// Arguments of `set_decisions`.
-#[derive(Debug, Clone, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct SetDecisionsArgs {
-    pub changes: Vec<DecisionChange>,
-}
-
-/// A photo's decision after a change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct DecisionView {
-    #[ts(type = "number")]
-    pub photo_id: i64,
-    #[ts(type = "\"unflagged\" | \"pick\" | \"reject\"")]
-    pub flag: picturesque_core::decision::Flag,
-    pub rating: u8,
-}
-
 /// Formats an exposure time: `1/250 s` for fractions of a second, `2 s`,
 /// `2.5 s` or `30 s` otherwise.
 pub fn format_shutter(numerator: u32, denominator: u32) -> String {
@@ -331,10 +273,7 @@ fn format_number(value: f32) -> String {
 }
 
 impl PhotoDetail {
-    pub fn new(
-        photo: &picturesque_core::photo::Photo,
-        decision: picturesque_core::decision::Decision,
-    ) -> Self {
+    pub fn new(photo: &picturesque_core::photo::Photo) -> Self {
         let m = &photo.metadata;
         let (width, height) = m
             .display_dimensions()
@@ -364,8 +303,6 @@ impl PhotoDetail {
             longitude: m.gps.map(|g| g.longitude()),
             width,
             height,
-            flag: decision.flag,
-            rating: decision.rating.stars(),
             quality: None,
             score: None,
             files: photo
@@ -391,7 +328,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn validates_dates_rating_and_limit() {
+    fn validates_dates_scores_and_limit() {
         assert!(PhotoQuery::default().validate().is_ok());
         let q = |f: fn(&mut PhotoQuery)| {
             let mut q = PhotoQuery::default();
@@ -408,7 +345,6 @@ mod tests {
                 .unwrap_err()
                 .contains("to")
         );
-        assert!(q(|q| q.min_rating = Some(6)).is_err());
         assert!(q(|q| q.limit = Some(0)).is_err());
         assert!(q(|q| q.limit = Some(1001)).is_err());
         assert!(q(|q| q.limit = Some(1000)).is_ok());
@@ -423,10 +359,13 @@ mod tests {
     fn rejects_unknown_query_fields() {
         assert!(serde_json::from_str::<PhotoQuery>(r#"{"colour":"red"}"#).is_err());
         let q: PhotoQuery = serde_json::from_str(
-            r#"{"flags":["pick"],"camera":{"make":"Canon","model":"EOS R5"}}"#,
+            r#"{"best_only":true,"camera":{"make":"Canon","model":"EOS R5"}}"#,
         )
         .unwrap();
-        assert_eq!(q.flags.unwrap(), [picturesque_core::decision::Flag::Pick]);
+        assert_eq!(q.best_only, Some(true));
+        // Removed filters are unknown fields now.
+        assert!(serde_json::from_str::<PhotoQuery>(r#"{"flags":["pick"]}"#).is_err());
+        assert!(serde_json::from_str::<PhotoQuery>(r#"{"min_rating":3}"#).is_err());
     }
 
     #[test]
@@ -442,7 +381,6 @@ mod tests {
     #[test]
     fn builds_details_from_a_photo() {
         use chrono::{FixedOffset, NaiveDateTime};
-        use picturesque_core::decision::{Decision, Flag, Rating};
         use picturesque_core::hash::ContentHash;
         use picturesque_core::media::MediaFormat;
         use picturesque_core::metadata::*;
@@ -480,13 +418,7 @@ mod tests {
             .unwrap(),
         };
 
-        let d = PhotoDetail::new(
-            &photo,
-            Decision {
-                flag: Flag::Pick,
-                rating: Rating::new(4).unwrap(),
-            },
-        );
+        let d = PhotoDetail::new(&photo);
 
         assert_eq!(d.captured_at.as_deref(), Some("2026-10-12T14:30:05"));
         assert_eq!(d.utc_offset.as_deref(), Some("+01:00"));
@@ -495,6 +427,5 @@ mod tests {
         assert_eq!(d.focal_length.as_deref(), Some("35 mm"));
         assert_eq!((d.width, d.height), (Some(4000), Some(6000)));
         assert_eq!(d.files[0].path, "2026/IMG_1.CR3");
-        assert_eq!((d.flag, d.rating), (Flag::Pick, 4));
     }
 }

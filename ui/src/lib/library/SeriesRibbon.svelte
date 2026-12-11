@@ -39,7 +39,6 @@
       <button
         class="frame"
         class:current={p.id === currentId}
-        class:rejected={p.flag === "reject"}
         aria-current={p.id === currentId}
         disabled={!open}
         title={open
@@ -55,8 +54,6 @@
         {#if p.id === bestId}<span
             class="badge"
             data-testid="series-ribbon-best">Best</span
-          >{/if}
-        {#if p.flag === "pick"}<span class="mark pick" aria-label="Pick">✓</span
           >{/if}
       </button>
     {/each}
@@ -115,10 +112,6 @@
     border-color: #fff;
   }
 
-  .frame.rejected img {
-    opacity: 0.35;
-  }
-
   img {
     width: 100%;
     height: 100%;
@@ -136,14 +129,5 @@
     color: var(--accent-fg);
     font-size: 0.65rem;
     font-weight: 700;
-  }
-
-  .mark {
-    position: absolute;
-    right: 3px;
-    bottom: 2px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #8ee3ad;
   }
 </style>

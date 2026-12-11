@@ -13,7 +13,7 @@
   interface Props {
     /** Called whenever settings are loaded or saved. */
     onchange?: (settings: Settings) => void;
-    /** Shows the culling tour again. */
+    /** Shows the review tour again. */
     ontour?: () => void;
   }
 
@@ -102,7 +102,7 @@
     <span class="title-actions">
       {#if ontour}
         <button class="small" onclick={ontour} data-testid="open-tour"
-          >Show the culling tour</button
+          >Show the review tour</button
         >
       {/if}
     </span>

@@ -34,8 +34,6 @@ vi.mock("./lib/api", async (importOriginal) => {
         days: [],
         cameras: [],
         lenses: [],
-        flags: [],
-        ratings: [0, 0, 0, 0, 0, 0],
       }),
     queryPhotos: () =>
       Promise.resolve({ photos: [], next_cursor: null, total: 0 }),

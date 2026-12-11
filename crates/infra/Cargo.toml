@@ -19,7 +19,6 @@ kamadak-exif.workspace = true
 rawler.workspace = true
 imagesize.workspace = true
 blake3.workspace = true
-quick-xml.workspace = true
 ts-rs.workspace = true
 fs4.workspace = true
 notify.workspace = true

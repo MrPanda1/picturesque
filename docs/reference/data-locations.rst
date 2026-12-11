@@ -15,13 +15,13 @@ Picturesque keeps three kinds of data
      - No: these are your photos.
    * - Catalog (``catalog.sqlite``)
      - Application data folder (below)
-     - No: it holds metadata, decisions and file history.
+     - No: it holds settings and the recent folders.
    * - Folder catalogs (``sessions/*.sqlite``)
      - Application data folder (below), one per folder reviewed
        (:doc:`/features/folders`)
-     - Decisions are kept only here, so deleting one loses them (the
-       folder is read again when next opened; decisions in existing
-       sidecars come back). Deleted on their own after 30 days unused.
+     - Yes, but the series corrections and best photos you chose are kept
+       only here (the folder is read and analyzed again when next opened).
+       Deleted on their own after 30 days unused.
    * - Thumbnails and previews
      - Application cache folder (below), in ``v1/grid`` (512 px),
        ``v1/preview`` (2048 px) and ``v1/full`` (photos zoomed to 100%)

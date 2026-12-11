@@ -90,7 +90,6 @@
 <div
   class="pane"
   class:active
-  class:rejected={photo?.flag === "reject"}
   data-testid="compare-pane"
   data-photo-id={photo?.id}
   data-active={active}
@@ -148,24 +147,10 @@
           >{Math.round(score * 100)}%</span
         >
       {/if}
-      {#if photo.rating > 0}<span
-          class="stars"
-          role="img"
-          aria-label={`${photo.rating} stars`}
-          >{#each { length: photo.rating }, i (i)}<Icon
-              name="star"
-            />{/each}</span
-        >{/if}
       {#if isPair(photo)}<span
           class="badge"
           title={`Showing the ${viewLabel(photo, pairSetting.view)}; Settings choose which file of a pair is shown`}
           data-testid="compare-pair">RAW+{viewLabel(photo, "image")}</span
-        >{/if}
-      {#if photo.flag === "pick"}<span class="badge pick"
-          ><Icon name="check" /> Pick</span
-        >{/if}
-      {#if photo.flag === "reject"}<span class="badge reject"
-          ><Icon name="x-mark" /> Rejected</span
         >{/if}
       {#if photo.best_in_series}<span
           class="badge best"
@@ -204,11 +189,6 @@
     max-height: 100%;
     object-fit: contain;
     user-select: none;
-  }
-
-  .pane.rejected .fitted,
-  .pane.rejected .full {
-    opacity: 0.4;
   }
 
   .scroller {
@@ -258,12 +238,6 @@
     color: #9a9a94;
   }
 
-  .stars {
-    display: inline-flex;
-    color: #ffd25e;
-    --icon-size: 0.9rem;
-  }
-
   .badge {
     display: inline-flex;
     align-items: center;
@@ -276,14 +250,8 @@
     white-space: nowrap;
   }
 
-  .badge.pick,
   .badge.best {
     background: var(--accent);
     color: var(--accent-fg);
-  }
-
-  .badge.reject {
-    background: var(--danger);
-    color: #fff;
   }
 </style>

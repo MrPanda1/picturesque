@@ -1,5 +1,5 @@
 //! Picturesque infrastructure: implementations of the ports defined in
-//! `picturesque-app` (catalog, decoding, inference, geocoding, sidecars,
+//! `picturesque-app` (catalog, decoding, folder watching,
 //! file system).
 //!
 //! Types from native libraries and frameworks stay inside this crate.
@@ -10,4 +10,3 @@ pub mod images;
 pub mod metadata;
 pub mod sessions;
 pub mod watcher;
-pub mod xmp;

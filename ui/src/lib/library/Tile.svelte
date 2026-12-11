@@ -48,9 +48,6 @@
     else failed = true;
   }
 
-  /** Picks get a green ring. */
-  const ring = $derived(photo.flag === "pick" ? "pick" : null);
-
   const title = $derived(
     [
       photo.file_name,
@@ -70,7 +67,6 @@
     class:selected
     class:focused
     class:best={photo.best_in_series}
-    class:rejected={photo.flag === "reject"}
     {title}
     aria-label={photo.file_name}
     aria-pressed={selected}
@@ -91,12 +87,6 @@
       />
     {/if}
     <span class="badges">
-      {#if photo.flag === "pick"}<span class="badge pick" title="Pick"
-          ><Icon name="check" /></span
-        >{/if}
-      {#if photo.flag === "reject"}<span class="badge reject" title="Rejected"
-          ><Icon name="x-mark" /></span
-        >{/if}
       {#if photo.has_raw}<span
           class="badge raw"
           title={isPair(photo)
@@ -110,24 +100,9 @@
           data-testid="tile-quality">{quality}</span
         >{/if}
     </span>
-    {#if ring}
-      <span
-        class="ring {ring}"
-        aria-hidden="true"
-        data-ring={ring}
-        data-testid="tile-ring"
-      ></span>
-    {/if}
     {#if photo.best_in_series}
       <span class="best-mark" title="Best of the series" data-testid="best-mark"
         ><Icon name="star" /></span
-      >
-    {/if}
-    {#if photo.rating > 0}
-      <span class="stars" role="img" aria-label={`${photo.rating} stars`}
-        >{#each { length: photo.rating }, i (i)}<Icon
-            name="star"
-          />{/each}</span
       >
     {/if}
   </button>
@@ -211,22 +186,6 @@
     outline-offset: 1px;
   }
 
-  /* Inside the border, so selection and best-of-series stay visible. */
-  .ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 4px;
-    pointer-events: none;
-  }
-
-  .ring.pick {
-    box-shadow: inset 0 0 0 3px var(--pick);
-  }
-
-  .tile.rejected img {
-    opacity: 0.35;
-  }
-
   img {
     max-width: 100%;
     max-height: 100%;
@@ -261,14 +220,6 @@
     border-radius: 4px;
     background: rgb(0 0 0 / 0.62);
     color: #fff;
-  }
-
-  .badge.pick {
-    background: var(--accent);
-  }
-
-  .badge.reject {
-    background: var(--danger);
   }
 
   .best-mark {
@@ -343,20 +294,5 @@
 
   .stack:hover {
     background: rgb(0 0 0 / 0.85);
-  }
-
-  /* A dark pill like the other badges keeps the stars readable on any
-     photo. No CSS filters on tiles: WebKitGTK repaints every filtered
-     tile on any change, which froze the app with many photos (#192). */
-  .stars {
-    position: absolute;
-    bottom: 6px;
-    right: 6px;
-    display: flex;
-    padding: 2px 4px;
-    border-radius: 4px;
-    background: rgb(0 0 0 / 0.62);
-    color: #ffd25e;
-    --icon-size: 0.8rem;
   }
 </style>

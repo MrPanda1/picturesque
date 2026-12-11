@@ -3,35 +3,20 @@
 Statistics
 ==========
 
-The **Statistics** tab shows which cameras and lenses give you keepers,
-and which focal lengths you use on each camera. It covers the whole
-open folder and is updated each time you open the tab.
-
-.. figure:: /images/screenshots/stats.webp
-   :alt: Statistics: five cameras and their lenses ranked by the share of their photos that are keepers, picked and rejected counts, and each camera's most used focal length.
-
-   Cameras and lenses ranked by keeper rate.
-
-Keepers
--------
-
-A photo is a **keeper** when you picked it. A camera's or lens's
-**keeper rate** is the share of its photos that are keepers.
+The **Statistics** tab shows which cameras and lenses took the photos in
+the open folder, and which focal lengths you use on each camera. Every
+photo there is awaiting review, so the counts are of photos in Review. The
+page is updated each time you open the tab.
 
 What the page shows
 -------------------
 
 **Highlights**
-   The number of photos and rejects, the keeper rate of the whole folder,
-   and the most successful camera and lens.
+   The number of photos in Review and the most used camera and lens.
 
 **Cameras** and **Lenses**
-   One row each, with photos, keeper rate, picked and rejected
-   photos, the most successful first. Equal rates put the more used gear
-   first. Gear with fewer than 20 photos is listed after the rest, under
-   *Fewer than 20 photos*, because a handful of photos says little: a
-   camera with one picked photo would otherwise top the list. Such gear is
-   never named the most successful.
+   One row each, with its number of photos and its share of the folder,
+   the most used first. Equal counts are listed by name.
 
 **Most used focal lengths**
    For each camera that records focal lengths, its five most used ones

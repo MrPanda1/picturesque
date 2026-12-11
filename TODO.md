@@ -25,6 +25,11 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Note: `drop_missing` also forgets duplicate jobs of a removed photo, so a duplicate is catalogued once its original leaves.
   - Note: the place columns stay in shipped migrations, unused.
 - [x] Disable XMP sidecar writing (§10): the writer and Finish folder are removed; existing sidecars are still read on import and move with their photo
+- [x] Remove culling decisions (ADR-0019): picks, rejects, star ratings, auto-advance, decision undo/redo, upstream's deferred reject move (`_Rejected/`) and reading decisions from XMP sidecars; `quick-xml` dropped. P, X, U and 0–9 are unbound until Print, Reject, Undo and the copy count. Statistics rank gear by photos in Review.
+  - Note: photos an older version moved into `_Rejected/` now show as awaiting review, since the scan walks subfolders.
+  - Note: the `decision` and `reject_move` tables stay in shipped migrations 0004/0005/0011, unused.
+  - Note: sidecars are still grouped with their photo and listed as files; `.xmp` and `.XMP` next to one photo are now one file on Windows (case-insensitive dedupe in `sidecars_next_to`).
+  - Note: `crates/app/src/ports/geocoder.rs` is an orphan file left by the geocoder removal (not in `ports/mod.rs`); delete it.
 - [x] Windows only: Makefile, CI (one Windows job plus docs) and release (NSIS and MSI); Linux/macOS bundles, the Xvfb smoke test, screenshot generator and upstream website removed
 - [x] Docs for the removals: ADR-0018 (review folder only), deleted pages for removed features, README rewritten
   - Note: the docs build (`make docs-check`) has not run; no Sphinx here. Links were checked with a script.
@@ -37,6 +42,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 ## Phase 2 — Review interface
 
 - [ ] Strip AI scores and panels and library-management controls from the review screen (§4.1)
+  - [x] Pick/reject/rating controls, flag and rating filters, **Move rejects…** (ADR-0019)
 - [ ] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
 - [ ] Keep thumbnail strip, series navigation and comparison
 - [ ] Show filename, position and the count of photos awaiting review

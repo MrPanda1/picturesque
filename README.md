@@ -15,12 +15,12 @@ capabilities and replaces its photo-management workflow; the product spec is
   no copying, and reopens it at startup. New photos appear as they arrive.
 - **Series and best shots:** bursts grouped into series, each photo scored for
   sharpness, exposure and noise, and the best frame marked.
-- **Culling:** pick, reject and rate from the keyboard, in the grid, the
-  photo view or side by side in Compare; every decision can be undone.
-  Rejects can be moved aside into `_Rejected`.
-- **Filters:** by flag, rating, camera, lens, date and scores.
-- **Statistics:** which cameras and lenses give you keepers, and the focal
-  lengths you use.
+- **Review:** the grid, the photo view and side-by-side Compare, all from
+  the keyboard. Every photo stays in Review until it is printed or rejected;
+  there are no picks, flags or star ratings.
+- **Filters:** by camera, lens, date and scores.
+- **Statistics:** which cameras and lenses took the photos in Review, and
+  the focal lengths you use.
 - **Planned:** Print (write N uniquely named copies into a Print folder for
   the printer software, then move the original to Completed) and an external
   Reject folder. Not implemented yet.

@@ -29,7 +29,7 @@ focal_length: string | null, latitude: number | null, longitude: number | null,
 /**
  * Size as displayed (after orientation).
  */
-width: number | null, height: number | null, flag: "unflagged" | "pick" | "reject", rating: number, files: Array<PhotoFileView>, 
+width: number | null, height: number | null, files: Array<PhotoFileView>, 
 /**
  * Technical scores, once analyzed.
  */

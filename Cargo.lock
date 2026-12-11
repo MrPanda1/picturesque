@@ -3281,7 +3281,6 @@ dependencies = [
  "notify",
  "picturesque-app",
  "picturesque-core",
- "quick-xml",
  "rawler",
  "rusqlite",
  "serde_json",

@@ -7,13 +7,12 @@ precious and what can be rebuilt:
 The review folder
    The folder you opened (:doc:`/features/folders`). It is ordinary files:
    your photos, exactly where they were. Picturesque never copies, renames
-   or deletes them; it only moves rejects into ``_Rejected`` when you ask.
-   Existing XMP sidecars are read, never written.
+   or deletes them. XMP sidecars are neither read nor written.
 
 The catalog
    A database in the application data folder with what Picturesque knows
-   about each photo: capture details, files, decisions, analysis results,
-   series. It makes browsing and filtering instant. Your decisions live
+   about each photo: capture details, files, analysis results, series. It
+   makes browsing and filtering instant. The best photos you chose live
    here only.
 
 The cache

@@ -15,12 +15,6 @@ fn in_place_catalogs_photos_where_they_are() {
     );
     // Nothing was copied.
     assert!(!world.fs.exists(Path::new("/shoot/2026")));
-    // The decision in the existing sidecar was read.
-    let id = world.catalog.all_photos().unwrap()[0].id;
-    assert_eq!(
-        world.catalog.decision(id).unwrap().flag,
-        picturesque_core::decision::Flag::Reject
-    );
     assert!(
         world
             .pipeline

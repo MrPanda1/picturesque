@@ -3,8 +3,8 @@
 Compare
 =======
 
-The compare view shows two or four photos side by side, so you can pick
-the best shot of a series and reject the rest, using only the keyboard.
+The compare view shows two or four photos side by side, so you can find
+the best shot of a series using only the keyboard.
 
 Opening it
 ----------
@@ -39,18 +39,12 @@ Keys
        view.
    * - L
      - Switch between 2-up and 4-up
-   * - P, X, U
-     - Pick, reject, unflag
-   * - 0 – 5
-     - Rate (0 clears)
    * - B
      - Make the photo the best of its series; again to withdraw the choice
    * - Z
      - Zoom every pane to 100%, or back to fitted
    * - Shift + arrows
      - Pan all zoomed panes together
-   * - Ctrl+Z, Ctrl+Shift+Z
-     - Undo, redo (shared with the timeline)
    * - Esc
      - Leave zoom; close the view
 
@@ -60,6 +54,5 @@ zoom there, drag or scroll a zoomed pane to pan. Zoom and pan are
 fraction of the photo's size), so you can compare focus on the same eye
 in each shot.
 
-Rejected photos are dimmed and labelled; picks, stars and the best photo
-are shown under each pane. Closing the view selects the active photo in
-the timeline, and every change is already saved.
+The best photo is marked under its pane. Closing the view selects the
+active photo in the timeline, and a best photo you chose is already saved.

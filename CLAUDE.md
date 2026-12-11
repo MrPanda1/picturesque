@@ -31,7 +31,7 @@ Key upstream pieces this fork builds on:
 
 - **Cull in Place / folder sessions** (ADR-0013): `crates/app/src/sessions.rs`, `pipeline.rs` (`in_place`). This is the foundation for the Review folder.
 - **Folder watching:** `crates/infra/src/watcher.rs` triggers `Pipeline::folder_changed`, which calls `scan_source`.
-- **Moving files safely with undo and repair:** `crates/app/src/rejects.rs` is the pattern to follow for Print and Reject routing.
+- **Moving files safely with undo and repair:** upstream's `crates/app/src/rejects.rs` was deleted with culling decisions (ADR-0019). Phase 3 Reject and Print should follow its all-or-nothing move with rollback and repair; read it in git history (`git show c78b03d:crates/app/src/rejects.rs`).
 - **Series grouping:** `crates/core/src/grouping.rs`, `series.rs`.
 
 ## Hard rules
@@ -55,7 +55,7 @@ Key upstream pieces this fork builds on:
 - **Removed files leave the catalog** (fixed): an in-place scan drops photos whose primary file is gone and forgets their import job, so a file moved back is catalogued again. Duplicate jobs of the removed photo are forgotten too. Folders the scan cannot read are left alone.
 - **Re-added files can be ignored.** `offer_job` (`crates/infra/src/catalog/pipeline.rs`) dedupes on path and file details, so a file moved back into Review unchanged (Undo Reject) is skipped by the scan. Undo must restore the catalog state directly; it can't rely on the watcher.
 - **No library.** Upstream's library, import copy and path templates were removed (ADR-0018): the app reviews only the open folder, which is the pipeline's single source.
-- Upstream reject is a deferred batch move into `_Rejected/` inside the folder, by rename only. The fork needs an immediate move to an external folder that also works across volumes.
+- **No reject move yet.** Upstream's deferred batch move into `_Rejected/` was removed with all culling decisions (ADR-0019), so nothing moves photos today. The fork needs an immediate move to an external folder that also works across volumes. Photos an old version left in `_Rejected/` show as awaiting review.
 
 ## Commands
 

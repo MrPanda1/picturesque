@@ -1,35 +1,26 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GearStats, KeeperCounts, LibraryStats } from "../api";
+import type { GearStats, LibraryStats } from "../api";
 import StatsView from "./StatsView.svelte";
-
-const counts = (photos: number, picks: number, rejects = 0): KeeperCounts => ({
-  photos,
-  picks,
-  rejects,
-});
 
 function gear(
   label: string,
-  c: KeeperCounts,
+  photos: number,
   focal: [number, number][] = [],
 ): GearStats {
   return {
     label,
     camera: null,
     lens: null,
-    counts: c,
-    keeper_rate: c.picks / c.photos,
-    few_photos: c.photos < 20,
+    photos,
     focal_lengths: focal.map(([value, count]) => ({ value, count })),
   };
 }
 
 const STATS: LibraryStats = {
-  all: counts(203, 71, 30),
-  keeper_rate: 71 / 203,
+  photos: 203,
   cameras: [
-    gear("Canon EOS R6", counts(100, 40, 20), [
+    gear("Canon EOS R6", 100, [
       [35, 50],
       [50, 30],
       [85, 10],
@@ -37,26 +28,25 @@ const STATS: LibraryStats = {
       [70, 3],
       [16, 2],
     ]),
-    gear("Canon EOS R5", counts(100, 30, 10), [[24, 100]]),
-    gear("Apple iPhone 15 Pro", counts(3, 1)),
+    gear("Canon EOS R5", 100, [[24, 100]]),
+    gear("Apple iPhone 15 Pro", 3),
   ],
-  lenses: [gear("RF35mm F1.8", counts(60, 30))],
-  min_photos: 20,
+  lenses: [gear("RF35mm F1.8", 60)],
 };
 
 afterEach(() => cleanup());
 
 describe("StatsView", () => {
-  it("ranks gear by keepers and lists focal lengths per camera", async () => {
+  it("lists gear most used first and focal lengths per camera", async () => {
     render(StatsView, {
       props: { load: () => Promise.resolve(STATS), visible: true },
     });
 
-    expect(await screen.findByTestId("best-camera")).toHaveTextContent(
+    expect(await screen.findByTestId("top-camera")).toHaveTextContent(
       "Canon EOS R6",
     );
-    expect(screen.getByTestId("best-lens")).toHaveTextContent("RF35mm F1.8");
-    expect(screen.getByTestId("overall-rate")).toHaveTextContent("35%");
+    expect(screen.getByTestId("top-lens")).toHaveTextContent("RF35mm F1.8");
+    expect(screen.getByTestId("total-photos")).toHaveTextContent("203");
 
     const cameras = within(screen.getByTestId("camera-stats"));
     const rows = cameras.getAllByTestId("gear-row");
@@ -65,11 +55,10 @@ describe("StatsView", () => {
       "Canon EOS R5",
       "Apple iPhone 15 Pro",
     ]);
-    expect(within(rows[0]!).getByTestId("keeper-rate")).toHaveTextContent(
-      "40%",
+    expect(within(rows[0]!).getByTestId("gear-photos")).toHaveTextContent(
+      "100",
     );
-    // Gear with few photos is set apart.
-    expect(cameras.getByText(/Fewer than 20 photos/)).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent("49%");
 
     const focal = screen.getAllByTestId("focal-lengths");
     expect(focal).toHaveLength(2);
@@ -80,26 +69,10 @@ describe("StatsView", () => {
     expect(focal[0]).toHaveTextContent("and 1 other");
   });
 
-  it("has no leader when every camera has few photos", async () => {
-    render(StatsView, {
-      props: {
-        load: () =>
-          Promise.resolve({
-            ...STATS,
-            cameras: [gear("Apple iPhone 15 Pro", counts(3, 1))],
-          }),
-        visible: true,
-      },
-    });
-    expect(
-      await screen.findByText("Not enough photos with camera information."),
-    ).toBeInTheDocument();
-  });
-
-  it("explains an empty library and loads only when visible", async () => {
+  it("explains an empty folder and loads only when visible", async () => {
     const load = vi.fn().mockResolvedValue({
       ...STATS,
-      all: counts(0, 0),
+      photos: 0,
       cameras: [],
       lenses: [],
     });
@@ -112,7 +85,7 @@ describe("StatsView", () => {
 
   it("shows an error instead of loading forever when drawing fails", async () => {
     // Two rows with one name cannot be drawn (the backend merges them).
-    const twice = gear("Canon EOS R5", counts(30, 3));
+    const twice = gear("Canon EOS R5", 30);
     render(StatsView, {
       props: {
         load: () => Promise.resolve({ ...STATS, cameras: [twice, twice] }),

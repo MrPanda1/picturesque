@@ -17,18 +17,6 @@ test("filters the timeline and keeps filters for the session", async ({
       ]),
     ),
   );
-  // Pick two of today's photos through the API.
-  const ours = await call<{ photos: { id: number }[] }>(
-    request,
-    "query_photos",
-    { from: DAY, to: DAY },
-  );
-  expect(ours.photos).toHaveLength(5);
-  await call(request, "set_decisions", {
-    changes: ours.photos
-      .slice(0, 2)
-      .map((p) => ({ photo_id: p.id, flag: "pick" })),
-  });
   const expected = async (query: object) =>
     (
       await call<{ total: number }>(request, "query_photos", {
@@ -37,34 +25,27 @@ test("filters the timeline and keeps filters for the session", async ({
       })
     ).total;
   const all = await expected({});
-  const picks = await expected({ flags: ["pick"] });
+  const chip = `Remove filter ${DAY} – ${DAY}`;
 
   await page.goto("/");
   const count = page.getByTestId("library-count");
   await expect(count).toHaveText(`${all} photos`);
 
-  // Flag filter.
-  await page
-    .getByTestId("filter-panel")
-    .getByRole("button", { name: /^Picks/ })
-    .click();
-  await expect(count).toHaveText(`${picks} photos`);
-  await expect(
-    page.getByRole("button", { name: "Remove filter Picks" }),
-  ).toBeVisible();
-
-  // Date range narrows further.
+  // A date range.
   await page.getByTestId("filter-from").fill(DAY);
   await page.getByTestId("filter-to").fill(DAY);
-  await expect(count).toHaveText("2 photos");
+  await expect(count).toHaveText("5 photos");
+  await expect(page.getByRole("button", { name: chip })).toBeVisible();
 
   // Filters survive a reload in the same session.
   await page.reload();
-  await expect(count).toHaveText("2 photos");
-
-  // Removing one chip, then clearing everything.
-  await page.getByRole("button", { name: "Remove filter Picks" }).click();
   await expect(count).toHaveText("5 photos");
+
+  // Removing the chip clears it; so does Clear all.
+  await page.getByRole("button", { name: chip }).click();
+  await expect(count).toHaveText(`${all} photos`);
+  await page.getByTestId("filter-from").fill(DAY);
+  await expect(page.getByTestId("clear-filters")).toBeVisible();
   await page.getByTestId("clear-filters").click();
   await expect(count).toHaveText(`${all} photos`);
 
@@ -121,31 +102,25 @@ test("never shows a previous photo's thumbnail after filtering", async ({
   page,
   request,
 }) => {
-  const day = "2002-06-07";
+  // Three photos on each of two days. The older day's photos come last;
+  // filtered to that day, they move to other places in the grid.
+  const [older, newer] = ["2002-06-06", "2002-06-07"];
   await importFiles(
     request,
     Object.fromEntries(
       [0, 1, 2, 3, 4, 5].map((i) => [
         `stale/IMG_${i}.JPG`,
-        { bytes: jpeg(9500 + i), time: new Date(`${day}T08:00:0${i}`) },
+        {
+          bytes: jpeg(9500 + i),
+          time: new Date(`${i < 3 ? older : newer}T08:00:0${i}`),
+        },
       ]),
     ),
   );
-  const ours = await call<{ photos: { id: number }[] }>(
-    request,
-    "query_photos",
-    { from: day, to: day },
-  );
-  // Picks that are not the first photos of the day: under the Picks
-  // filter they move to other places in the grid.
-  const picked = ours.photos.slice(3).map((p) => p.id);
-  await call(request, "set_decisions", {
-    changes: picked.map((photo_id) => ({ photo_id, flag: "pick" })),
-  });
 
   await page.goto("/");
-  await page.getByTestId("filter-from").fill(day);
-  await page.getByTestId("filter-to").fill(day);
+  await page.getByTestId("filter-from").fill(older);
+  await page.getByTestId("filter-to").fill(newer);
   const tiles = page.getByTestId("timeline").locator("button.tile");
   await expect(tiles).toHaveCount(6);
   await expect
@@ -164,10 +139,7 @@ test("never shows a previous photo's thumbnail after filtering", async ({
       t.querySelector("img")!.dataset.shown = t.getAttribute("data-photo-id")!;
     }),
   );
-  await page
-    .getByTestId("filter-panel")
-    .getByRole("button", { name: /^Picks/ })
-    .click();
+  await page.getByTestId("filter-to").fill(older);
   await expect(tiles).toHaveCount(3);
   const shown = await tiles.evaluateAll((all) =>
     all.map((t) => [

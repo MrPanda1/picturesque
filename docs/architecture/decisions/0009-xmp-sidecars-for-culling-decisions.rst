@@ -1,7 +1,9 @@
 ADR-0009: XMP Sidecars for Culling Decisions
 ============================================
 
-:Status: Accepted, but sidecar writing was removed by the fork (commit
+:Status: Superseded by :doc:`ADR-0019 <0019-no-culling-decisions>`: the
+   fork has no culling decisions and no longer reads sidecars. Before that,
+   sidecar writing was removed by the fork (commit
    a7ae12f, :doc:`ADR-0018 <0018-review-folder-only>`): decisions live only
    in the catalog; existing sidecars are still read on import and move with
    their photo. Amended by

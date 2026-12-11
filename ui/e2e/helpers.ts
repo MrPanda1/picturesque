@@ -44,7 +44,7 @@ export async function importFiles(
     writeFileSync(path, f.bytes);
     if (f.time) utimesSync(path, f.time, f.time);
   }
-  // The culling tour is tested on its own (tour.spec.ts).
+  // The review tour is tested on its own (tour.spec.ts).
   await call(request, "update_settings", { onboarding: { tour_done: true } });
   const settings = await call<{ open_folder: string | null }>(
     request,

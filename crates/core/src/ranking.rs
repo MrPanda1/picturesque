@@ -4,8 +4,8 @@
 //! Each photo gets a score from its technical scores, weighted by the
 //! user's preferences. Sharpness counts relative to the sharpest photo of
 //! the series: in a burst every frame may score as "sharp", and the one
-//! with the crispest detail should still win. Rejected photos rank last,
-//! photos not analyzed yet just before them. The user can choose the best
+//! with the crispest detail should still win. Photos not analyzed yet
+//! rank last. The user can choose the best
 //! photo themselves; their latest choice in a series wins.
 
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,6 @@ pub struct Candidate {
     pub id: PhotoId,
     /// `None` until analyzed (or if analysis failed).
     pub scores: Option<TechnicalScores>,
-    pub rejected: bool,
 }
 
 /// A photo's combined quality, 0–1, for comparing photos across the
@@ -96,9 +95,8 @@ pub fn rank(candidates: &[Candidate], weights: RankWeights) -> Vec<Ranked> {
         })
         .collect();
     ranked.sort_by(|(a, sa), (b, sb)| {
-        a.rejected
-            .cmp(&b.rejected)
-            .then(sa.is_none().cmp(&sb.is_none()))
+        sa.is_none()
+            .cmp(&sb.is_none())
             .then(sb.unwrap_or(0.0).total_cmp(&sa.unwrap_or(0.0)))
             .then(a.id.cmp(&b.id))
     });
@@ -142,7 +140,6 @@ mod tests {
         Candidate {
             id: PhotoId(id),
             scores,
-            rejected: false,
         }
     }
 
@@ -181,17 +178,10 @@ mod tests {
     }
 
     #[test]
-    fn rejected_and_unanalyzed_photos_rank_last() {
-        let photos = [
-            Candidate {
-                rejected: true,
-                ..candidate(1, scores(9_000.0, 1.0, 1.0))
-            },
-            candidate(2, None),
-            candidate(3, scores(100.0, 0.2, 0.2)),
-        ];
+    fn unanalyzed_photos_rank_last() {
+        let photos = [candidate(1, None), candidate(2, scores(100.0, 0.2, 0.2))];
         let ranking = rank(&photos, RankWeights::default());
-        assert_eq!(order(&ranking), [3, 2, 1]);
+        assert_eq!(order(&ranking), [2, 1]);
         assert_eq!(ranking[1].score, None);
     }
 

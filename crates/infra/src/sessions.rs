@@ -84,7 +84,6 @@ impl ContextFactory for StandardSessions {
             metadata: Arc::new(crate::metadata::ExifMetadataReader),
             events: Arc::clone(&self.events),
             decoder: Arc::new(crate::images::VipsDecoder),
-            sidecars: Arc::new(crate::xmp::XmpSidecars),
             pixels: Arc::new(crate::images::VipsPixels),
             analyzers: picturesque_app::analysis::default_analyzers(),
             cache_dir: self.cache_dir.clone(),

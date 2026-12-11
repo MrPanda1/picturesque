@@ -11,7 +11,7 @@ inward toward the domain
      ui[ui/<br/>Svelte 5 + TypeScript]
      desktop[picturesque-desktop<br/>Tauri 2 shell]
      devserver[picturesque-devserver<br/>HTTP, development only]
-     infra[picturesque-infra<br/>SQLite, decoding, XMP reader, filesystem]
+     infra[picturesque-infra<br/>SQLite, decoding, filesystem]
      app[picturesque-app<br/>use cases + ports]
      core[picturesque-core<br/>domain]
 
@@ -35,19 +35,18 @@ Crates
    crates.
 
 ``picturesque-app``
-   Use cases (scan, analyze, cull, settings) and the **ports** they
+   Use cases (scan, analyze, review, settings) and the **ports** they
    need, defined as traits where they are consumed: catalog repositories,
    file system, metadata reader, image decoder, clock. Owns the command and event types exposed to the
    UI, so both transports share one definition. Depends on ``core``.
-   ``sessions::Host`` runs one folder culled in place at a
+   ``sessions::Host`` runs one folder reviewed in place at a
    time (or none), each as its own ``Api`` over its own catalog, and swaps them
    (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`).
    (:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
 
 ``picturesque-infra``
    Implementations of the ports: SQLite catalog (``rusqlite``), image
-   decoding (:doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`),
-   XMP reader, file
+   decoding (:doc:`ADR-0005 </architecture/decisions/0005-image-decoding-stack>`), file
    system and hashing. Native libraries and their types stay inside this
    crate. ``sessions::StandardSessions`` builds each session's context, shared by
    both entry points.
