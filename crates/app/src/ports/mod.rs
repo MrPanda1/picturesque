@@ -4,7 +4,6 @@
 pub mod catalog;
 pub mod events;
 pub mod fs;
-pub mod geocoder;
 pub mod images;
 pub mod metadata;
 pub mod pipeline;

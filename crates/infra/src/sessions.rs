@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use picturesque_app::api::AppContext;
 use picturesque_app::ports::events::EventSink;
-use picturesque_app::ports::geocoder::ReverseGeocoder;
 use picturesque_app::sessions::ContextFactory;
 
 use crate::catalog::SqliteCatalog;
@@ -30,7 +29,6 @@ pub struct StandardSessions {
     cache_dir: PathBuf,
     library: Arc<SqliteCatalog>,
     events: Arc<dyn EventSink>,
-    geocoder: Arc<dyn ReverseGeocoder>,
 }
 
 impl std::fmt::Debug for StandardSessions {
@@ -50,7 +48,6 @@ impl StandardSessions {
         events: Arc<dyn EventSink>,
     ) -> Self {
         Self {
-            geocoder: Arc::new(crate::geocode::GeoNamesGeocoder::default()),
             data_dir,
             cache_dir,
             library,
@@ -84,7 +81,6 @@ impl ContextFactory for StandardSessions {
             watcher: Arc::new(crate::watcher::NotifyWatcher::new()),
             fs: Arc::new(crate::fs::StdFileSystem),
             metadata: Arc::new(crate::metadata::ExifMetadataReader),
-            geocoder: Arc::clone(&self.geocoder),
             events: Arc::clone(&self.events),
             decoder: Arc::new(crate::images::VipsDecoder),
             sidecars: Arc::new(crate::xmp::XmpSidecars),

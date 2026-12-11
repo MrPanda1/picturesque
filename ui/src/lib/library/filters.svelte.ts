@@ -3,13 +3,6 @@ import type { CameraKey, PhotoQuery, PhotoSort, PhotoSummary } from "../api";
 
 type Flag = PhotoSummary["flag"];
 
-/** A place filter: a country, optionally narrowed to a city. */
-export interface PlaceFilter {
-  country_code: string;
-  city?: string;
-  label: string;
-}
-
 /** An active filter shown as a removable chip. */
 export interface Chip {
   label: string;
@@ -40,7 +33,6 @@ interface Saved {
   minRating: number;
   camera: CameraKey | null;
   lens: string | null;
-  place: PlaceFilter | null;
   minScores: Record<Score, number>;
   bestOnly: boolean;
   stacked: boolean;
@@ -64,7 +56,6 @@ export class Filters {
   camera = $state<CameraKey | null>(null);
   cameraLabel = $state("");
   lens = $state<string | null>(null);
-  place = $state<PlaceFilter | null>(null);
   /** Minimum technical scores, 0–1 (0: any). */
   minScores = $state<Record<Score, number>>({ ...NO_SCORES });
   /** Hide series members other than the best photo. */
@@ -94,7 +85,6 @@ export class Filters {
         this.minRating = saved.minRating ?? 0;
         this.camera = saved.camera ?? null;
         this.lens = saved.lens ?? null;
-        this.place = saved.place ?? null;
         this.minScores = { ...NO_SCORES, ...saved.minScores };
         this.bestOnly = saved.bestOnly ?? false;
         this.stacked = saved.stacked ?? false;
@@ -115,10 +105,6 @@ export class Filters {
     if (this.minRating > 0) q.min_rating = this.minRating;
     if (this.camera) q.camera = { ...this.camera };
     if (this.lens) q.lens = this.lens;
-    if (this.place) {
-      q.country_code = this.place.country_code;
-      if (this.place.city) q.city = this.place.city;
-    }
     if (this.minScores.sharpness > 0)
       q.min_sharpness = this.minScores.sharpness;
     if (this.minScores.exposure > 0) q.min_exposure = this.minScores.exposure;
@@ -171,8 +157,6 @@ export class Filters {
       });
     if (this.lens)
       chips.push({ label: this.lens, clear: () => (this.lens = null) });
-    if (this.place)
-      chips.push({ label: this.place.label, clear: () => (this.place = null) });
     for (const score of Object.keys(SCORE_LABELS) as Score[]) {
       const min = this.minScores[score];
       if (min > 0)
@@ -205,7 +189,6 @@ export class Filters {
     this.minRating = 0;
     this.camera = null;
     this.lens = null;
-    this.place = null;
     this.minScores = { ...NO_SCORES };
     this.bestOnly = false;
   }
@@ -220,7 +203,6 @@ export class Filters {
       minRating: this.minRating,
       camera: this.camera,
       lens: this.lens,
-      place: this.place,
       minScores: this.minScores,
       bestOnly: this.bestOnly,
       stacked: this.stacked,

@@ -13,8 +13,6 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     day: null,
     camera: null,
     lens: null,
-    city: null,
-    country: null,
     flag: "unflagged",
     rating: 0,
     width: null,

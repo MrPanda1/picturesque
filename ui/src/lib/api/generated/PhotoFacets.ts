@@ -2,7 +2,6 @@
 import type { CameraFacet } from "./CameraFacet";
 import type { Counted } from "./Counted";
 import type { FlagCount } from "./FlagCount";
-import type { PlaceFacet } from "./PlaceFacet";
 
 /**
  * Values present in the library, for building filters.
@@ -11,7 +10,7 @@ export type PhotoFacets = { total: number, first_day: string | null, last_day: s
 /**
  * Days with photos, newest first.
  */
-days: Array<Counted<string>>, cameras: Array<Counted<CameraFacet>>, lenses: Array<Counted<string>>, places: Array<Counted<PlaceFacet>>, flags: Array<FlagCount>, 
+days: Array<Counted<string>>, cameras: Array<Counted<CameraFacet>>, lenses: Array<Counted<string>>, flags: Array<FlagCount>, 
 /**
  * Auto-picked photos (all of them also count as unflagged).
  */

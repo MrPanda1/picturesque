@@ -208,15 +208,4 @@ export class LibraryStore {
     });
     return this.queue;
   }
-
-  /** Distinct cities among the loaded photos of a section. */
-  places(section: Section): string[] {
-    const seen: string[] = [];
-    const end = Math.min(section.start + section.count, this.photos.length);
-    for (let i = section.start; i < end; i++) {
-      const city = this.photos[i]?.city;
-      if (city && !seen.includes(city)) seen.push(city);
-    }
-    return seen;
-  }
 }

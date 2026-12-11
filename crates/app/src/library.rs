@@ -38,11 +38,6 @@ pub struct PhotoQuery {
     /// Last capture day included, `YYYY-MM-DD`.
     #[ts(optional)]
     pub to: Option<String>,
-    /// ISO country code, for example `PT`.
-    #[ts(optional)]
-    pub country_code: Option<String>,
-    #[ts(optional)]
-    pub city: Option<String>,
     #[ts(optional)]
     pub camera: Option<CameraKey>,
     #[ts(optional)]
@@ -143,8 +138,6 @@ pub struct PhotoSummary {
     pub day: Option<String>,
     pub camera: Option<String>,
     pub lens: Option<String>,
-    pub city: Option<String>,
-    pub country: Option<String>,
     #[ts(type = "\"unflagged\" | \"pick\" | \"reject\"")]
     pub flag: picturesque_core::decision::Flag,
     pub rating: u8,
@@ -198,15 +191,6 @@ pub struct CameraFacet {
     pub label: String,
 }
 
-/// A place.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
-pub struct PlaceFacet {
-    pub city: String,
-    pub country: String,
-    pub country_code: String,
-}
-
 /// How many photos have a flag.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
@@ -227,7 +211,6 @@ pub struct PhotoFacets {
     pub days: Vec<Counted<String>>,
     pub cameras: Vec<Counted<CameraFacet>>,
     pub lenses: Vec<Counted<String>>,
-    pub places: Vec<Counted<PlaceFacet>>,
     pub flags: Vec<FlagCount>,
     /// Auto-picked photos (all of them also count as unflagged).
     pub auto_picked: usize,
@@ -268,8 +251,6 @@ pub struct PhotoDetail {
     pub focal_length: Option<String>,
     pub latitude: Option<f64>,
     pub longitude: Option<f64>,
-    /// "City, Region, Country".
-    pub place: Option<String>,
     /// Size as displayed (after orientation).
     pub width: Option<u32>,
     pub height: Option<u32>,
@@ -390,17 +371,6 @@ impl PhotoDetail {
                 .map(|f| format!("{} mm", format_number(f))),
             latitude: m.gps.map(|g| g.latitude()),
             longitude: m.gps.map(|g| g.longitude()),
-            place: m.place.as_ref().map(|p| {
-                [
-                    Some(p.city.as_str()),
-                    p.region.as_deref().filter(|r| *r != p.city),
-                    Some(p.country.as_str()),
-                ]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(", ")
-            }),
             width,
             height,
             flag: decision.flag,
@@ -538,8 +508,6 @@ mod tests {
         assert_eq!(d.aperture.as_deref(), Some("f/2.8"));
         assert_eq!(d.shutter.as_deref(), Some("1/250 s"));
         assert_eq!(d.focal_length.as_deref(), Some("35 mm"));
-        // The region is skipped when it repeats the city.
-        assert_eq!(d.place.as_deref(), Some("Lisbon, Portugal"));
         assert_eq!((d.width, d.height), (Some(4000), Some(6000)));
         assert_eq!(d.files[0].path, "2026/IMG_1.CR3");
         assert_eq!((d.flag, d.rating), (Flag::Pick, 4));

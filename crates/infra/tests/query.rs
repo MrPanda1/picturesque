@@ -215,8 +215,6 @@ fn filters_combine() {
         }),
         [3]
     );
-    assert_eq!(q(|q| q.country_code = Some("PT".into())), [1, 2, 3]);
-    assert_eq!(q(|q| q.city = Some("Porto".into())), [3]);
     assert_eq!(
         q(|q| q.camera = Some(CameraKey {
             make: "Apple".into(),
@@ -228,7 +226,7 @@ fn filters_combine() {
     assert_eq!(
         q(|q| {
             q.lens = Some("RF50".into());
-            q.city = Some("Lisbon".into())
+            q.from = Some("2026-10-12".into())
         }),
         [1]
     );
@@ -236,9 +234,9 @@ fn filters_combine() {
     assert_eq!(
         q(|q| {
             q.photo_ids = Some(vec![1, 3, 5]);
-            q.country_code = Some("PT".into())
+            q.lens = Some("RF50".into())
         }),
-        [1, 3]
+        [1, 5]
     );
     assert!(q(|q| q.photo_ids = Some(Vec::new())).is_empty());
 }
@@ -431,7 +429,6 @@ fn summaries_carry_what_the_grid_needs() {
     assert_eq!(first.captured_at.as_deref(), Some("2026-10-12T14:30:00"));
     assert_eq!(first.day.as_deref(), Some("2026-10-12"));
     assert_eq!(first.camera.as_deref(), Some("Canon EOS R5"));
-    assert_eq!(first.city.as_deref(), Some("Lisbon"));
     assert!(first.has_raw);
     // The JPEG of a RAW+JPEG pair is what the grid shows.
     assert_eq!(first.file_name, "a.JPG");
@@ -499,13 +496,6 @@ fn facets_list_values_with_counts() {
     assert_eq!(f.cameras[0].count, 4);
     assert_eq!(f.lenses[0].value, "RF50");
     assert_eq!(
-        f.places
-            .iter()
-            .map(|p| (p.value.city.as_str(), p.count))
-            .collect::<Vec<_>>(),
-        [("Lisbon", 2), ("Porto", 1)]
-    );
-    assert_eq!(
         f.flags
             .iter()
             .map(|x| (x.flag, x.count))
@@ -521,7 +511,7 @@ fn filtered_facets_count_matching_days_but_keep_every_option() {
 
     let f = c
         .facets(Some(&PhotoQuery {
-            city: Some("Lisbon".into()),
+            from: Some("2026-10-12".into()),
             ..Default::default()
         }))
         .unwrap();
@@ -535,7 +525,6 @@ fn filtered_facets_count_matching_days_but_keep_every_option() {
         [("2026-10-12", 2)]
     );
     // Options still list the whole library.
-    assert_eq!(f.places.len(), 2);
     assert_eq!(f.cameras.len(), 2);
 }
 
@@ -599,7 +588,7 @@ fn queries_over_ten_thousand_photos_are_fast() {
             ..Default::default()
         },
         PhotoQuery {
-            city: Some("Lisbon".into()),
+            from: Some("2026-10-12".into()),
             lens: Some("RF50".into()),
             ..Default::default()
         },

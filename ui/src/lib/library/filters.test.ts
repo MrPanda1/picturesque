@@ -44,7 +44,6 @@ describe("Filters", () => {
     f.minRating = 3;
     f.camera = { make: "Canon", model: "Canon EOS R5" };
     f.lens = "RF50";
-    f.place = { country_code: "PT", city: "Lisbon", label: "Lisbon, Portugal" };
 
     expect(f.toQuery()).toEqual({
       from: "2026-10-01",
@@ -53,8 +52,6 @@ describe("Filters", () => {
       min_rating: 3,
       camera: { make: "Canon", model: "Canon EOS R5" },
       lens: "RF50",
-      country_code: "PT",
-      city: "Lisbon",
     });
   });
 
@@ -63,18 +60,16 @@ describe("Filters", () => {
     f.from = "2026-10-01";
     f.toggleFlag("reject");
     f.minRating = 2;
-    f.place = { country_code: "PT", label: "Portugal" };
 
     expect(f.chips.map((c) => c.label)).toEqual([
       "From 2026-10-01",
       "Rejects",
       "★★ or more",
-      "Portugal",
     ]);
     f.chips[1]!.clear();
     expect(f.flags).toEqual([]);
     f.chips[0]!.clear();
-    expect(f.toQuery()).toEqual({ min_rating: 2, country_code: "PT" });
+    expect(f.toQuery()).toEqual({ min_rating: 2 });
   });
 
   it("toggles flags and clears everything", () => {

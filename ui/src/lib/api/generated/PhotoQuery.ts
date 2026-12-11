@@ -13,11 +13,7 @@ from?: string,
 /**
  * Last capture day included, `YYYY-MM-DD`.
  */
-to?: string, 
-/**
- * ISO country code, for example `PT`.
- */
-country_code?: string, city?: string, camera?: CameraKey, lens?: string, 
+to?: string, camera?: CameraKey, lens?: string, 
 /**
  * Photos with any of these flags.
  */

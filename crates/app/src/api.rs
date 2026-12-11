@@ -29,7 +29,6 @@ use crate::pipeline::{
 use crate::ports::catalog::{AnalyzerId, PhotoCatalog};
 use crate::ports::events::EventSink;
 use crate::ports::fs::FileSystem;
-use crate::ports::geocoder::ReverseGeocoder;
 use crate::ports::images::ImageDecoder;
 use crate::ports::metadata::MetadataReader;
 use crate::ports::pipeline::LogLevel;
@@ -96,7 +95,6 @@ pub struct AppContext {
     pub catalog: Arc<dyn PhotoCatalog>,
     pub fs: Arc<dyn FileSystem>,
     pub metadata: Arc<dyn MetadataReader>,
-    pub geocoder: Arc<dyn ReverseGeocoder>,
     pub events: Arc<dyn EventSink>,
     pub decoder: Arc<dyn ImageDecoder>,
     /// Folder for cached thumbnails and previews.
@@ -180,7 +178,6 @@ impl Api {
             settings: Arc::clone(&ctx.settings_store),
             fs: Arc::clone(&ctx.fs),
             metadata: Arc::clone(&ctx.metadata),
-            geocoder: Arc::clone(&ctx.geocoder),
             sidecars: Arc::clone(&ctx.sidecars),
             events: Arc::clone(&events) as Arc<dyn EventSink>,
             watcher: Arc::clone(&ctx.watcher),

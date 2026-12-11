@@ -26,7 +26,6 @@ pub(super) struct ReadPhoto {
 pub(super) struct Readers<'a> {
     pub fs: &'a dyn crate::ports::fs::FileSystem,
     pub metadata: &'a dyn crate::ports::metadata::MetadataReader,
-    pub geocoder: &'a dyn crate::ports::geocoder::ReverseGeocoder,
     pub sidecars: &'a dyn crate::ports::sidecars::SidecarStore,
 }
 
@@ -53,11 +52,6 @@ pub(super) fn read_one(deps: &Readers<'_>, source: &SourcePhoto) -> ReadPhoto {
         } else {
             metadata.fill_missing_from(&extra);
         }
-    }
-    if metadata.place.is_none()
-        && let Some(gps) = metadata.gps
-    {
-        metadata.place = deps.geocoder.place(gps);
     }
 
     let mut files = Vec::new();

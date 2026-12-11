@@ -17,8 +17,6 @@ function photo(
     day: null,
     camera: null,
     lens: null,
-    city: null,
-    country: null,
     flag,
     rating,
     width: null,

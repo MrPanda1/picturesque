@@ -1,5 +1,5 @@
 //! Importing with every real adapter: std file system, SQLite catalog,
-//! EXIF reader, GeoNames geocoder, XMP sidecars and file watching.
+//! EXIF reader, XMP sidecars and file watching.
 
 mod support;
 
@@ -16,7 +16,6 @@ use picturesque_app::ports::watcher::{FolderWatcher, NoWatcher};
 use picturesque_app::settings::Settings;
 use picturesque_infra::catalog::SqliteCatalog;
 use picturesque_infra::fs::StdFileSystem;
-use picturesque_infra::geocode::GeoNamesGeocoder;
 use picturesque_infra::images::VipsDecoder;
 use picturesque_infra::metadata::ExifMetadataReader;
 use picturesque_infra::watcher::NotifyWatcher;
@@ -35,7 +34,6 @@ fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderW
         catalog: catalog.clone(),
         fs: Arc::new(StdFileSystem),
         metadata: Arc::new(ExifMetadataReader),
-        geocoder: Arc::new(GeoNamesGeocoder::default()),
         events: Arc::new(NoEvents),
         decoder: Arc::new(VipsDecoder),
         sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
@@ -278,7 +276,7 @@ fn imports_real_files_into_a_real_library() {
     catalog
         .save_settings(&Settings {
             library_root: Some(lib.clone()),
-            path_template: "{year}/{date} {city}/{name}.{ext}".into(),
+            path_template: "{year}/{date}/{name}.{ext}".into(),
             ..Default::default()
         })
         .unwrap();
@@ -286,8 +284,7 @@ fn imports_real_files_into_a_real_library() {
     call(&api, "add_import_source", json!({ "path": src }));
     assert_eq!(api.run_imports(), 2);
 
-    // The place comes from GPS through the offline geocoder.
-    let folder = lib.join("2026").join("2026-10-12 Lisbon");
+    let folder = lib.join("2026").join("2026-10-12");
     assert_eq!(
         std::fs::read(folder.join("IMG_1.JPG")).unwrap(),
         std::fs::read(src.join("IMG_1.JPG")).unwrap()

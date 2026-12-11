@@ -482,8 +482,6 @@
           {/if}
           {#if detail.width && detail.height}<dt>Size</dt>
             <dd>{detail.width} × {detail.height}</dd>{/if}
-          {#if detail.place}<dt>Place</dt>
-            <dd>{detail.place}</dd>{/if}
           {#if detail.latitude !== null && detail.longitude !== null}
             <dt>GPS</dt>
             <dd>{detail.latitude.toFixed(5)}, {detail.longitude.toFixed(5)}</dd>

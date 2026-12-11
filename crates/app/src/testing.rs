@@ -7,10 +7,9 @@ use std::time::{Duration, SystemTime};
 
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::MediaFormat;
-use picturesque_core::metadata::{CaptureMetadata, GeoPoint, Place};
+use picturesque_core::metadata::CaptureMetadata;
 
 use crate::ports::fs::{DirEntry, EntryKind, FileStamp, FileSystem, RenameError};
-use crate::ports::geocoder::ReverseGeocoder;
 use crate::ports::metadata::MetadataReader;
 
 /// Hash used by the fake: BLAKE3 is an infrastructure concern, so the
@@ -397,20 +396,6 @@ impl MetadataReader for FakeMetadata {
     }
 }
 
-/// Geocoder that names every point "Lisbon".
-pub struct FakeGeocoder;
-
-impl ReverseGeocoder for FakeGeocoder {
-    fn place(&self, _point: GeoPoint) -> Option<Place> {
-        Some(Place {
-            city: "Lisbon".into(),
-            region: Some("Lisbon".into()),
-            country: "Portugal".into(),
-            country_code: "PT".into(),
-        })
-    }
-}
-
 // --- Catalog, events -------------------------------------------------
 
 use std::collections::HashSet as StdHashSet;
@@ -606,8 +591,6 @@ impl PhotoCatalog for MemoryCatalog {
                     day: None,
                     camera: None,
                     lens: None,
-                    city: None,
-                    country: None,
                     flag: d.flag,
                     rating: d.rating.stars(),
                     width: None,
@@ -1251,7 +1234,6 @@ impl TestWorld {
                 settings: self.settings.clone(),
                 fs: self.fs.clone(),
                 metadata: self.metadata.clone(),
-                geocoder: Arc::new(FakeGeocoder),
                 sidecars: self.sidecars.clone(),
                 events: self.events.clone(),
                 watcher: self.watcher.clone(),
@@ -1265,7 +1247,6 @@ impl TestWorld {
             catalog: self.catalog.clone(),
             fs: self.fs.clone(),
             metadata: self.metadata.clone(),
-            geocoder: Arc::new(FakeGeocoder),
             events: self.events.clone(),
             decoder: self.decoder.clone(),
             cache_dir: PathBuf::from("/cache"),

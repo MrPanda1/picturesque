@@ -23,7 +23,6 @@ tempfile = "3.27.0"
 kamadak-exif = "0.6.1"
 rawler = "0.8.0"
 imagesize = "0.15.0"
-flate2 = "1"
 blake3 = "1.8.7"
 quick-xml = "0.42.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }

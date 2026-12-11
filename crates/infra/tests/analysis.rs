@@ -14,7 +14,6 @@ use picturesque_core::media::MediaFormat;
 use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
 use picturesque_infra::catalog::SqliteCatalog;
 use picturesque_infra::fs::StdFileSystem;
-use picturesque_infra::geocode::GeoNamesGeocoder;
 use picturesque_infra::images::{VipsDecoder, VipsPixels};
 use picturesque_infra::metadata::ExifMetadataReader;
 use serde_json::{Value, json};
@@ -27,7 +26,6 @@ fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
         catalog: catalog.clone(),
         fs: Arc::new(StdFileSystem),
         metadata: Arc::new(ExifMetadataReader),
-        geocoder: Arc::new(GeoNamesGeocoder::default()),
         events: Arc::new(NoEvents),
         decoder: Arc::new(VipsDecoder),
         sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),

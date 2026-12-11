@@ -26,19 +26,6 @@
   const atLeast = (stars: number) =>
     facets.ratings.slice(stars).reduce((a, b) => a + b, 0);
 
-  /** Countries with their total photo counts, most photos first. */
-  const countries = $derived.by(() => {
-    const byCode: Record<string, { country: string; count: number }> = {};
-    for (const p of facets.places) {
-      const entry = (byCode[p.value.country_code] ??= {
-        country: p.value.country,
-        count: 0,
-      });
-      entry.count += p.count;
-    }
-    return Object.entries(byCode).sort((a, b) => b[1].count - a[1].count);
-  });
-
   /** Cameras shown before "All N cameras" (the most used first). */
   const CAMERAS_SHOWN = 6;
   let allCameras = $state(false);
@@ -53,28 +40,10 @@
           (c, i) => i < CAMERAS_SHOWN || keyOf(c.value.key) === cameraValue,
         ),
   );
-  const placeValue = $derived(
-    filters.place
-      ? `${filters.place.country_code}\u0000${filters.place.city ?? ""}`
-      : "",
-  );
-
   function setCamera(value: string) {
     const facet = facets.cameras.find((c) => keyOf(c.value.key) === value);
     filters.camera = facet ? { ...facet.value.key } : null;
     filters.cameraLabel = facet?.value.label ?? "";
-  }
-
-  function setPlace(value: string) {
-    if (!value) {
-      filters.place = null;
-      return;
-    }
-    const [code, city] = value.split("\u0000");
-    const country = countries.find(([c]) => c === code)?.[1].country ?? code!;
-    filters.place = city
-      ? { country_code: code!, city, label: `${city}, ${country}` }
-      : { country_code: code!, label: country };
   }
 </script>
 
@@ -236,30 +205,6 @@
       /></label
     >
   </section>
-
-  {#if facets.places.length > 0}
-    <section>
-      <h3>Place</h3>
-      <select
-        value={placeValue}
-        onchange={(e) => setPlace(e.currentTarget.value)}
-        aria-label="Place"
-        data-testid="filter-place"
-      >
-        <option value="">Anywhere</option>
-        {#each countries as [code, { country, count }] (code)}
-          <optgroup label={country}>
-            <option value={`${code}\u0000`}>All of {country} ({count})</option>
-            {#each facets.places.filter((p) => p.value.country_code === code) as p (p.value.city)}
-              <option value={`${code}\u0000${p.value.city}`}
-                >{p.value.city} ({p.count})</option
-              >
-            {/each}
-          </optgroup>
-        {/each}
-      </select>
-    </section>
-  {/if}
 </div>
 
 <style>

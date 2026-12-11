@@ -27,10 +27,6 @@ shutter: string | null,
  */
 focal_length: string | null, latitude: number | null, longitude: number | null, 
 /**
- * "City, Region, Country".
- */
-place: string | null, 
-/**
  * Size as displayed (after orientation).
  */
 width: number | null, height: number | null, flag: "unflagged" | "pick" | "reject", rating: number, files: Array<PhotoFileView>, 

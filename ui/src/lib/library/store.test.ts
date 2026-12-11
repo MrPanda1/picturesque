@@ -2,15 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { PhotoFacets, PhotoPage, PhotoSummary } from "../api";
 import { LibraryStore, type LibraryApi } from "./store.svelte";
 
-function photo(id: number, city: string | null = null): PhotoSummary {
+function photo(id: number): PhotoSummary {
   return {
     id,
     captured_at: null,
     day: null,
     camera: null,
     lens: null,
-    city,
-    country: null,
     flag: "unflagged",
     rating: 0,
     width: null,
@@ -34,7 +32,6 @@ function facets(total: number): PhotoFacets {
     days: [{ value: "2026-10-12", count: total }],
     cameras: [],
     lenses: [],
-    places: [],
     flags: [],
     auto_picked: 0,
     ratings: [0, 0, 0, 0, 0, 0],
@@ -42,17 +39,14 @@ function facets(total: number): PhotoFacets {
 }
 
 /** A backend with `total` photos served in pages. */
-function backend(
-  total: number,
-  cityOf = (_: number): string | null => null,
-): LibraryApi {
+function backend(total: number): LibraryApi {
   return {
     photoFacets: vi.fn().mockResolvedValue(facets(total)),
     queryPhotos: vi.fn(async (q): Promise<PhotoPage> => {
       const start = q.cursor ? Number(q.cursor) : 0;
       const end = Math.min(total, start + (q.limit ?? 200));
       const photos = Array.from({ length: end - start }, (_, i) =>
-        photo(start + i + 1, cityOf(start + i)),
+        photo(start + i + 1),
       );
       return { photos, next_cursor: end < total ? String(end) : null, total };
     }),
@@ -177,18 +171,6 @@ describe("LibraryStore", () => {
     await store.refreshFacets();
     expect(store.total).toBe(999);
     expect(store.photos).toHaveLength(300);
-  });
-
-  it("lists the cities of a section's loaded photos", async () => {
-    const store = new LibraryStore(
-      backend(5, (i) => (i < 3 ? "Lisbon" : "Porto")),
-    );
-    await store.load();
-
-    expect(store.places({ day: "2026-10-12", start: 0, count: 5 })).toEqual([
-      "Lisbon",
-      "Porto",
-    ]);
   });
 
   it("reports errors", async () => {

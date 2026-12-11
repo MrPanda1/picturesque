@@ -62,7 +62,6 @@
       photo.file_name,
       photo.captured_at?.replace("T", " "),
       photo.camera,
-      photo.city,
       quality && `Quality ${quality}`,
     ]
       .filter(Boolean)

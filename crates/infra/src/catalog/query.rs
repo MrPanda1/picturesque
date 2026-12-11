@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use picturesque_app::analysis::technical::TechnicalAnalyzer;
 use picturesque_app::library::{
     CameraFacet, CameraKey, Counted, FlagCount, PhotoFacets, PhotoPage, PhotoQuery, PhotoSort,
-    PhotoSummary, PlaceFacet,
+    PhotoSummary,
 };
 use picturesque_app::ports::catalog::CatalogError;
 use picturesque_core::decision::{Decision, Flag, Rating};
@@ -121,12 +121,6 @@ fn photo_filters(
             "p.captured_local < date(?, '+1 day')",
             vec![Value::Text(to.clone())],
         );
-    }
-    if let Some(cc) = &query.country_code {
-        add("p.place_country_code = ?", vec![Value::Text(cc.clone())]);
-    }
-    if let Some(city) = &query.city {
-        add("p.place_city = ?", vec![Value::Text(city.clone())]);
     }
     if query.camera.is_some() {
         // Every spelling of the camera (none: no photo matches).
@@ -404,7 +398,7 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
         order_by(sort)
     );
     let sql = format!(
-        "SELECT p.id, p.captured_local, p.camera_make, p.camera_model, p.lens, p.place_city, p.place_country,
+        "SELECT p.id, p.captured_local, p.camera_make, p.camera_model, p.lens,
                 coalesce(d.flag, 'unflagged'), coalesce(d.rating, 0), p.width, p.height, p.orientation,
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'raw'),
                 (SELECT a.path FROM asset a WHERE a.photo_id = p.id AND a.role <> 'sidecar'
@@ -445,8 +439,6 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                     Camera::new(make.unwrap_or_default(), model.unwrap_or_default()).display_name()
                 }),
                 lens: row.get(4)?,
-                city: row.get(5)?,
-                country: row.get(6)?,
                 flag: Flag::from_name(&flag).unwrap_or_default(),
                 rating: row.get(8)?,
                 width,
@@ -584,12 +576,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         "SELECT lens, count(*) AS n FROM photo WHERE lens IS NOT NULL GROUP BY lens ORDER BY n DESC, lens",
         |r| r.get("lens"),
     )?;
-    let places = counted(
-        conn,
-        "SELECT place_city, place_country, place_country_code, count(*) AS n FROM photo
-         WHERE place_city IS NOT NULL GROUP BY place_country_code, place_city ORDER BY n DESC, place_city",
-        |r| Ok(PlaceFacet { city: r.get(0)?, country: r.get(1)?, country_code: r.get::<_, Option<String>>(2)?.unwrap_or_default() }),
-    )?;
     let mut flags = Vec::new();
     let mut stmt = conn
         .prepare(&format!(
@@ -637,7 +623,6 @@ fn facets(conn: &Connection, filter: Option<&PhotoQuery>) -> Result<PhotoFacets,
         days,
         cameras,
         lenses,
-        places,
         flags,
         auto_picked: auto_picked as usize,
         ratings,

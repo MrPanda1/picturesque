@@ -7,7 +7,6 @@ use picturesque_app::api::{Api, AppContext};
 use picturesque_devserver::EventBus;
 use picturesque_infra::catalog::SqliteCatalog;
 use picturesque_infra::fs::StdFileSystem;
-use picturesque_infra::geocode::GeoNamesGeocoder;
 use picturesque_infra::images::VipsDecoder;
 use picturesque_infra::metadata::ExifMetadataReader;
 use serde_json::{Value, json};
@@ -29,7 +28,6 @@ fn api_with(catalog: Arc<SqliteCatalog>, cache_dir: std::path::PathBuf) -> Arc<A
             catalog,
             fs: Arc::new(StdFileSystem),
             metadata: Arc::new(ExifMetadataReader),
-            geocoder: Arc::new(GeoNamesGeocoder::default()),
             events: Arc::new(EventBus::default()),
             decoder: Arc::new(VipsDecoder),
             sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),

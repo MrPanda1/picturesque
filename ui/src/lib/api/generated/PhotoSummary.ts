@@ -11,7 +11,7 @@ captured_at: string | null,
 /**
  * Capture day, `YYYY-MM-DD`; for grouping.
  */
-day: string | null, camera: string | null, lens: string | null, city: string | null, country: string | null, flag: "unflagged" | "pick" | "reject", rating: number, 
+day: string | null, camera: string | null, lens: string | null, flag: "unflagged" | "pick" | "reject", rating: number, 
 /**
  * Size as displayed (after orientation), when known.
  */

@@ -44,7 +44,6 @@ vi.mock("./lib/api", async (importOriginal) => {
         days: [],
         cameras: [],
         lenses: [],
-        places: [],
         flags: [],
         auto_picked: 0,
         ratings: [0, 0, 0, 0, 0, 0],

@@ -34,7 +34,6 @@ use crate::originals::AfterImport;
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::fs::FileSystem;
-use crate::ports::geocoder::ReverseGeocoder;
 use crate::ports::metadata::MetadataReader;
 use crate::ports::pipeline::{
     ImportSource, Job, JobFile, JobStage, LogEntry, LogLevel, PipelineStore,
@@ -76,7 +75,6 @@ pub struct PipelineDeps {
     pub settings: Arc<dyn SettingsStore>,
     pub fs: Arc<dyn FileSystem>,
     pub metadata: Arc<dyn MetadataReader>,
-    pub geocoder: Arc<dyn ReverseGeocoder>,
     pub sidecars: Arc<dyn SidecarStore>,
     pub events: Arc<dyn EventSink>,
     pub watcher: Arc<dyn FolderWatcher>,
@@ -1183,7 +1181,6 @@ impl ImportPipeline {
         let readers = Readers {
             fs: self.deps.fs.as_ref(),
             metadata: self.deps.metadata.as_ref(),
-            geocoder: self.deps.geocoder.as_ref(),
             sidecars: self.deps.sidecars.as_ref(),
         };
         let mut photo = read_one(&readers, &source);
