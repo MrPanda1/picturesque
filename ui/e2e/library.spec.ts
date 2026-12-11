@@ -69,6 +69,9 @@ test("selects photos with click, shift-click and ctrl-click", async ({
   page,
 }) => {
   await page.goto("/");
+  // One day of the first test, so the first tiles are in one row.
+  await page.getByTestId("filter-from").fill(DAYS[0]!);
+  await page.getByTestId("filter-to").fill(DAYS[0]!);
   const tiles = page.locator("[data-photo-id]");
   await expect(tiles.nth(5)).toBeVisible();
 

@@ -120,6 +120,17 @@
 
   let seriesError = $state<string | null>(null);
 
+  /** Reloads the photos; the selection and the loupe stay on the same
+   * photos, wherever new arrivals or series changes put them (§4.3). */
+  function refresh(): Promise<void> {
+    return store.refresh((reindex) => {
+      selection.remap(reindex, store.total);
+      if (loupe === null) return;
+      const at = reindex(loupe) ?? Math.min(loupe, store.total - 1);
+      loupe = at < 0 ? null : at;
+    });
+  }
+
   /** `s` / `j`: splits the series before the target photo, or joins it to
    * the photo taken before it; again removes the correction. */
   async function correctSeries(edit: api.SeriesEditView) {
@@ -130,7 +141,7 @@
     try {
       const current = await api.photoSeries(photo.id);
       await api.editSeries(photo.id, current.edit === edit ? null : edit);
-      await store.refresh();
+      await refresh();
     } catch (e) {
       seriesError = api.ApiError.from(e).message;
     }
@@ -206,7 +217,7 @@
     try {
       const series = await api.chooseBest(photo.id, !photo.best_in_series);
       // Recomputed synchronously: show it without waiting for the event.
-      if (series.series_id !== null) await store.refresh();
+      if (series.series_id !== null) await refresh();
     } catch (e) {
       seriesError = api.ApiError.from(e).message;
       return;
@@ -259,7 +270,7 @@
     if (liveTimer) return;
     liveTimer = setTimeout(() => {
       liveTimer = undefined;
-      void (store.total === 0 ? store.load() : store.refresh());
+      void (store.total === 0 ? store.load() : refresh());
     }, LIVE_REFRESH_MS);
   }
 
@@ -271,7 +282,7 @@
       if (event.type === "pipeline_progress") {
         if (event.imported !== lastImported) photosImported();
         lastImported = event.imported;
-      } else if (event.type === "series_changed") void store.refresh();
+      } else if (event.type === "series_changed") void refresh();
       analysis.handle(event);
     });
     return () => {
@@ -359,8 +370,8 @@
           aria-label="Sort"
           data-testid="sort"
         >
-          <option value="captured_desc">Newest first</option>
           <option value="captured_asc">Oldest first</option>
+          <option value="captured_desc">Newest first</option>
           <option value="imported_desc">Recently imported</option>
           <option value="quality_desc">Best quality first</option>
         </select>

@@ -13,7 +13,7 @@ plays it again.
 ----------------------------
 
 Open your photo folder (**Open folder…** in the folder menu). The
-**Library** tab then shows every photo in it, newest day first. Scroll, or move
+**Library** tab then shows every photo in it, oldest day first. Scroll, or move
 with the arrow keys; **Enter** opens a photo large in the loupe,
 where **Z** zooms to 100% to check focus (:doc:`/features/library`).
 The bar above the timeline shows how many photos are in Review and the

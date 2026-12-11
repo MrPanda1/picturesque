@@ -79,6 +79,8 @@ test("shows the filtered photos right away after scrolling down", async ({
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
+  // Newest first, so these old days are at the bottom.
+  await page.getByTestId("sort").selectOption("captured_desc");
   const timeline = page.getByTestId("timeline");
   await expect(timeline.locator("button.tile").first()).toBeVisible();
   // Scroll far down, past where the filtered result will end.

@@ -12,7 +12,7 @@ export const REVIEW_TOUR: TourStep[] = [
   {
     target: "[data-testid=timeline]",
     title: "Your photos",
-    text: "Every photo, newest day first. Photos taken in a burst are framed together as a series. Your photo files are never changed.",
+    text: "Every photo, oldest day first, so new arrivals join at the end. Photos taken in a burst are framed together as a series. Your photo files are never changed.",
   },
   {
     target: "button.tile",

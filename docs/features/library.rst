@@ -2,7 +2,7 @@ Reviewing Photos
 ================
 
 The **Library** tab shows the photos of the open folder
-(:doc:`/features/folders`) as a timeline, newest first, grouped by the day
+(:doc:`/features/folders`) as a timeline, oldest first, grouped by the day
 it was taken. Each day starts with a header showing the date and how many
 photos it has. Photos without a capture date come last, under *No date*.
 
@@ -10,6 +10,12 @@ The timeline stays fast with tens of thousands of photos: its full height
 is known from the number of photos per day, only the rows on screen (and
 a margin around them) are drawn, and photo details are loaded page by
 page as you scroll. New photos appear as the folder's watcher finds them.
+
+New arrivals never move you: the selected photo, the photo in the loupe
+and its series ribbon stay on the same photo, whether the new photo lands
+before it, after it or joins its series. Only the position number
+changes. Oldest first (the default) puts photos straight from the camera at
+the end, so the numbers ahead of you stay put too.
 
 The app opens maximised. **F** switches to full screen, from the timeline,
 the loupe or compare; **Esc** leaves it.
@@ -167,7 +173,7 @@ Sorting
 
 The menu above the timeline orders it:
 
-- **Newest first** (default) and **Oldest first** group photos by day.
+- **Oldest first** (default) and **Newest first** group photos by day.
 - **Recently imported** lists the photos found most recently first.
 - **Best quality first** orders by the combined score
   (:ref:`features-series-score`) and shows

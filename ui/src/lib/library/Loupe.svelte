@@ -48,7 +48,12 @@
   const strip = new SeriesStrip();
   $effect(() => {
     // A new best photo changes what the ribbon shows.
-    void [photo?.id, photo?.best_in_series, photo?.series_id];
+    void [
+      photo?.id,
+      photo?.best_in_series,
+      photo?.series_id,
+      photo?.series_size,
+    ];
     void strip.load(photo);
   });
   const inSeries = $derived(!!photo && strip.position(photo.id) !== null);
@@ -89,15 +94,16 @@
       .catch((e: unknown) => (detailError = ApiError.from(e).message));
   });
 
-  // A new photo starts fitted.
+  // A new photo starts fitted (by id: arrivals can change the index of
+  // the photo shown).
   $effect(() => {
-    void index;
+    void photo?.id;
     zoomed = false;
     fullLoaded = false;
   });
 
   $effect(() => {
-    void [index, view];
+    void [photo?.id, view];
     broken = false;
   });
 

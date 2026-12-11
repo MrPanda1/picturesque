@@ -16,6 +16,22 @@ export interface LibraryApi {
 
 const PAGE = 300;
 
+/** Where the photo at an old index is now; `null` when it is gone. */
+export type Reindex = (oldIndex: number) => number | null;
+
+/** Maps indices in `before` to indices of the same photos in `after`. */
+export function reindexer(
+  before: readonly PhotoSummary[],
+  after: readonly PhotoSummary[],
+): Reindex {
+  const at: Record<number, number> = {};
+  after.forEach((p, i) => (at[p.id] = i));
+  return (i) => {
+    const id = before[i]?.id;
+    return id === undefined ? null : (at[id] ?? null);
+  };
+}
+
 /** Photos to show in a given order (search results), with a heading. */
 export interface Ranking {
   ids: number[];
@@ -160,11 +176,15 @@ export class LibraryStore {
 
   /**
    * Reloads facets and the photos loaded so far, in place, so the view
-   * keeps its scroll position (used when series or best photos change).
+   * keeps its scroll position (used when photos arrive and when series or
+   * best photos change). `onreindex` is called with the new list, in the
+   * same tick, to move index-based state (selection, loupe) to where its
+   * photos are now: new photos sorted before them shift their indices.
    */
-  async refresh(): Promise<void> {
+  async refresh(onreindex?: (reindex: Reindex) => void): Promise<void> {
     const generation = ++this.generation;
-    const want = Math.max(1, this.photos.length);
+    const before = this.photos;
+    const total = this.total;
     try {
       if (this.ranking) {
         await this.loadRanked(this.ranking, generation);
@@ -174,6 +194,9 @@ export class LibraryStore {
         this.api.photoFacets(this.filter),
         this.loadUnfiltered(),
       ]);
+      // Photos that arrived may come first: load as many more so the
+      // photos loaded before are still loaded.
+      const want = Math.max(1, before.length + facets.total - total);
       const photos: PhotoSummary[] = [];
       let cursor: string | null = null;
       do {
@@ -195,6 +218,7 @@ export class LibraryStore {
       this.cursor = cursor;
       this.complete = cursor === null;
       this.queue = Promise.resolve();
+      onreindex?.(reindexer(before, photos));
     } catch (e) {
       if (generation === this.generation) this.error = ApiError.from(e).message;
     }

@@ -8,6 +8,9 @@ export interface Chip {
 }
 
 const STORAGE_KEY = "picturesque.library.filters";
+/** Oldest first, so photos arriving during review land after the one
+ * shown and never move it (SRD §4.3). */
+const DEFAULT_SORT: PhotoSort = "captured_asc";
 /** A technical score that can be filtered on. */
 export type Score = "sharpness" | "exposure" | "noise";
 
@@ -46,7 +49,7 @@ export class Filters {
   /** Hide series members other than the best photo. */
   bestOnly = $state(false);
   /** Timeline order. Not a filter: kept by `clear`. */
-  sort = $state<PhotoSort>("captured_desc");
+  sort = $state<PhotoSort>(DEFAULT_SORT);
   /** Show each series as its best photo. Not a filter: kept by `clear`. */
   stacked = $state(false);
   /** Stacked series shown in full; not saved. */
@@ -70,7 +73,7 @@ export class Filters {
         this.minScores = { ...NO_SCORES, ...saved.minScores };
         this.bestOnly = saved.bestOnly ?? false;
         this.stacked = saved.stacked ?? false;
-        this.sort = saved.sort ?? "captured_desc";
+        this.sort = saved.sort ?? DEFAULT_SORT;
       }
     } catch {
       // Unreadable saved filters: start without filters.
@@ -79,7 +82,7 @@ export class Filters {
 
   /** The filters as a `query_photos` query (without paging). */
   toQuery(): PhotoQuery {
-    const q: PhotoQuery = {};
+    const q: PhotoQuery = { sort: this.sort };
     if (this.from) q.from = this.from;
     if (this.to) q.to = this.to;
     if (this.camera) q.camera = { ...this.camera };
@@ -89,7 +92,6 @@ export class Filters {
     if (this.minScores.exposure > 0) q.min_exposure = this.minScores.exposure;
     if (this.minScores.noise > 0) q.min_noise = this.minScores.noise;
     if (this.bestOnly) q.best_only = true;
-    if (this.sort !== "captured_desc") q.sort = this.sort;
     if (this.stacked) {
       q.collapse_series = true;
       if (this.expanded.size > 0)

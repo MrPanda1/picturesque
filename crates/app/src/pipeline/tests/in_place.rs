@@ -156,3 +156,38 @@ fn a_duplicate_is_catalogued_once_its_original_leaves() {
         ]
     );
 }
+
+#[test]
+fn in_place_a_new_arrival_keeps_the_ids_of_the_photos_there() {
+    let world = in_place_world();
+    let p = world.pipeline();
+    p.register_open_folder().unwrap();
+    scan_all(&p);
+    p.run_until_idle();
+    let ids = |world: &TestWorld| {
+        let mut ids: Vec<(String, i64)> = world
+            .catalog
+            .all_photos()
+            .unwrap()
+            .iter()
+            .map(|photo| {
+                let path = photo.assets.primary().path.to_string_lossy().into_owned();
+                (path, photo.id.0)
+            })
+            .collect();
+        ids.sort();
+        ids
+    };
+    let before = ids(&world);
+
+    // Taken before the others, so it sorts first oldest first.
+    world.fs.write(Path::new("/shoot/IMG_0.JPG"), b"jpg zero");
+    scan_all(&p);
+    assert_eq!(p.run_until_idle(), 1);
+
+    let after = ids(&world);
+    assert_eq!(after.len(), before.len() + 1);
+    for photo in &before {
+        assert!(after.contains(photo), "{photo:?} changed: {after:?}");
+    }
+}

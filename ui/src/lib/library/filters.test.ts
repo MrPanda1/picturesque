@@ -10,10 +10,10 @@ function memoryStorage() {
 }
 
 describe("Filters", () => {
-  it("has no query and no chips by default", () => {
+  it("sorts oldest first, without filters, by default", () => {
     const f = new Filters(memoryStorage());
 
-    expect(f.toQuery()).toEqual({});
+    expect(f.toQuery()).toEqual({ sort: "captured_asc" });
     expect(f.active).toBe(false);
   });
 
@@ -25,6 +25,7 @@ describe("Filters", () => {
     f.lens = "RF50";
 
     expect(f.toQuery()).toEqual({
+      sort: "captured_asc",
       from: "2026-10-01",
       to: "2026-10-31",
       camera: { make: "Canon", model: "Canon EOS R5" },
@@ -51,7 +52,16 @@ describe("Filters", () => {
       JSON.stringify({ lens: "RF50", flags: ["pick"], minRating: 4 }),
     );
 
-    expect(new Filters(storage).toQuery()).toEqual({ lens: "RF50" });
+    expect(new Filters(storage).toQuery()).toEqual({
+      sort: "captured_asc",
+      lens: "RF50",
+    });
+    // A sort saved before the default changed still loads.
+    storage.setItem(
+      "picturesque.library.filters",
+      JSON.stringify({ sort: "captured_desc" }),
+    );
+    expect(new Filters(storage).sort).toBe("captured_desc");
   });
 
   it("ignores unreadable saved filters", () => {
@@ -71,6 +81,7 @@ describe("Filters", () => {
     f.toggleExpanded(5);
 
     expect(f.toQuery()).toEqual({
+      sort: "captured_asc",
       collapse_series: true,
       expanded_series: [3, 9],
     });
@@ -81,7 +92,10 @@ describe("Filters", () => {
     f.save();
     const reopened = new Filters(storage);
     // Stacking is kept; which series were expanded is not.
-    expect(reopened.toQuery()).toEqual({ collapse_series: true });
+    expect(reopened.toQuery()).toEqual({
+      sort: "captured_asc",
+      collapse_series: true,
+    });
   });
 
   it("filters on scores and best photos, and sorts", () => {

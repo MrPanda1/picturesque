@@ -50,7 +50,7 @@ test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({
   page,
   request,
 }) => {
-  // The oldest photo in the shared library, so End reaches it.
+  // The oldest photo in the shared library, so Home reaches it.
   const time = new Date("1985-05-05T10:00:00");
   await importFiles(request, {
     // The RAW's contents do not matter: only which file is asked for.
@@ -62,7 +62,7 @@ test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({
     .filter({ has: page.locator('img[alt="IMG_6001.JPG"]') });
   const showPair = async () => {
     await page.locator("[data-photo-id]").first().click();
-    await page.keyboard.press("End");
+    await page.keyboard.press("Home");
   };
   await page.goto("/");
   await showPair();
@@ -121,11 +121,13 @@ test("F enters full screen and Esc leaves it before closing the loupe", async ({
 }) => {
   await importFiles(request, {
     "fullscreen/a.JPG": {
-      bytes: jpeg(9101),
+      bytes: jpeg(9701),
       time: new Date("2002-04-04T10:00:00"),
     },
   });
   await page.goto("/");
+  await page.getByTestId("filter-from").fill("2002-04-04");
+  await page.getByTestId("filter-to").fill("2002-04-04");
   const inFullScreen = () =>
     page.evaluate(() => document.fullscreenElement !== null);
   const tile = page
@@ -138,7 +140,9 @@ test("F enters full screen and Esc leaves it before closing the loupe", async ({
   const current = page.getByTestId("library-current");
   await expect(current).toContainText("a.JPG");
   await expect(current).toContainText(/\d+ \/ \d+/);
-  await expect(page.getByTestId("library-count")).toHaveText(/^\d+ in Review$/);
+  await expect(page.getByTestId("library-count")).toHaveText(
+    /^1 shown · \d+ in Review$/,
+  );
 
   // From the grid.
   await page.keyboard.press("f");

@@ -179,6 +179,73 @@ describe("LibraryStore", () => {
   });
 });
 
+/** A backend listing `ids` in order (changeable between calls). */
+function listing(ids: number[]): LibraryApi {
+  return {
+    photoFacets: vi.fn(async () => facets(ids.length)),
+    queryPhotos: vi.fn(async (q): Promise<PhotoPage> => {
+      const start = q.cursor ? Number(q.cursor) : 0;
+      const end = Math.min(ids.length, start + (q.limit ?? 200));
+      return {
+        photos: ids.slice(start, end).map(photo),
+        next_cursor: end < ids.length ? String(end) : null,
+        total: ids.length,
+      };
+    }),
+  };
+}
+
+describe("LibraryStore new arrivals (§4.3)", () => {
+  /** Refreshes after `change` and returns where photo `id` went. */
+  async function follow(ids: number[], change: () => void, id: number) {
+    const store = new LibraryStore(listing(ids));
+    await store.load();
+    const old = store.photos.findIndex((p) => p.id === id);
+    change();
+    let moved: number | null | undefined;
+    await store.refresh((reindex) => (moved = reindex(old)));
+    return { store, moved };
+  }
+
+  it.each([
+    ["before the photo", [10, 20, 30], () => [5], 20, 2],
+    ["after the photo", [10, 20, 30], () => [], 20, 1],
+    ["several, around it", [10, 20, 30], () => [1, 2], 30, 4],
+  ])("follows a photo when one arrives %s", async (_, ids, before, id, at) => {
+    const { store, moved } = await follow(
+      ids,
+      () => {
+        ids.unshift(...before());
+        ids.push(99);
+      },
+      id,
+    );
+
+    expect(moved).toBe(at);
+    expect(store.photos[at]!.id).toBe(id);
+  });
+
+  it("reports a photo that left as gone", async () => {
+    const ids = [10, 20, 30];
+    const { moved } = await follow(ids, () => ids.splice(1, 1), 20);
+    expect(moved).toBeNull();
+  });
+
+  it("keeps the loaded photos loaded when arrivals come first", async () => {
+    const ids = Array.from({ length: 300 }, (_, i) => i + 100);
+    const store = new LibraryStore(listing(ids));
+    await store.load();
+    ids.unshift(1, 2, 3);
+
+    let moved: number | null = null;
+    await store.refresh((reindex) => (moved = reindex(299)));
+
+    // The last photo loaded before is still loaded, three places on.
+    expect(moved).toBe(302);
+    expect(store.photos[302]!.id).toBe(399);
+  });
+});
+
 describe("LibraryStore filters", () => {
   it.each([
     [{}, 700, 1],

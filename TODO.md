@@ -50,7 +50,8 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
   - Note: Space toggles the focused photo in the selection (grid), so arrows and Space build a selection for C; keep it when P/X change meaning.
 - [x] Series grouping default threshold of 10 seconds (§5.1)
-- [ ] Check new arrivals don't jump the current position or break series (§4.3)
+- [x] Check new arrivals don't jump the current position or break series (§4.3)
+  - Found: the timeline sorted newest first and tracked the selection, focus and loupe by list index, so every arrival from the camera shifted them onto another photo; a refresh also loaded only as many photos as before, dropping the last loaded ones. Photo ids stay stable across rescans (pipeline test). Now: oldest first by default (a sort saved in the session still loads), and a refresh remaps selection, focus and loupe by photo id; the loupe reloads its series ribbon when the series grows.
 
 ## Phase 3 — Immediate file routing
 

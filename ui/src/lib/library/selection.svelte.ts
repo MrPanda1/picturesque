@@ -60,6 +60,25 @@ export class Selection {
     else this.click(clamped, { shift: extend });
   }
 
+  /**
+   * Follows the photos to their new indices after the list changed
+   * (`reindex` from `LibraryStore.refresh`). Selected photos that are
+   * gone are dropped; a focus whose photo is gone stays at its index, so
+   * the next photo takes its place.
+   */
+  remap(reindex: (oldIndex: number) => number | null, count: number): void {
+    const selected = [...this.selected]
+      .map(reindex)
+      .filter((i): i is number => i !== null);
+    this.selected.clear();
+    for (const i of selected) this.selected.add(i);
+    if (this.anchor !== null) this.anchor = reindex(this.anchor);
+    if (this.focus !== null) {
+      const focus = reindex(this.focus) ?? Math.min(this.focus, count - 1);
+      this.focus = focus < 0 ? null : focus;
+    }
+  }
+
   clear(): void {
     this.selected.clear();
     this.focus = null;
