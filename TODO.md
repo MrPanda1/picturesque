@@ -8,7 +8,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Windows build runs
 - [x] Check Cull in Place picks up new files while open (works)
 - [x] Adapt CLAUDE.md, agents and Claude config for the fork
-- [ ] Fix: photos moved out of Review stay in the UI (`scan_source` only adds; reconcile catalog rows against the folder, never delete files)
+- [x] Fix: photos moved out of Review stay in the UI (`scan_source` only adds; reconcile catalog rows against the folder, never delete files)
 - [ ] Remove AI (§2.3), deleting rather than stubbing:
   - [ ] Critic: `crates/critic`, `app/critic*`, `core/critic_protocol.rs`, `core/critique.rs`, Makefile `critic-libs`
   - [ ] ONNX runtime: `ort` dependency, `crates/ort-dylib`, model downloads and model-management UI (`app/models*`)

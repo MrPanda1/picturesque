@@ -101,6 +101,15 @@ impl MemFs {
         self
     }
 
+    /// Makes a folder unreadable from now on (permissions changed).
+    pub fn set_unreadable(&self, path: &str) {
+        self.state
+            .lock()
+            .unwrap()
+            .unreadable
+            .insert(PathBuf::from(path));
+    }
+
     /// Makes a folder read-only from now on (a locked card).
     pub fn lock_folder(&self, path: &str) {
         self.state
@@ -1881,6 +1890,12 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
                 )
             })
             .count())
+    }
+
+    fn forget_job(&self, key: &Path) -> Result<(), CatalogError> {
+        let key = key.display().to_string();
+        self.state.lock().unwrap().jobs.retain(|(k, _)| *k != key);
+        Ok(())
     }
 
     fn mark_source_removed(&self, job_id: i64) -> Result<(), CatalogError> {

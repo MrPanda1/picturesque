@@ -46,6 +46,7 @@ use crate::scan::{SourcePhoto, scan_sources};
 
 mod copy;
 mod read;
+mod reconcile;
 mod schedule;
 
 use copy::{PlannedFile, copy_file};
@@ -849,6 +850,11 @@ impl ImportPipeline {
                 .collect()
         };
         let report = scan_sources(fs, std::slice::from_ref(&source.path), &skip);
+        if in_place {
+            let unreadable: Vec<PathBuf> =
+                report.unreadable.iter().map(|(p, _)| p.clone()).collect();
+            self.drop_missing(&source.path, &unreadable);
+        }
         for (path, reason) in &report.unreadable {
             self.log(
                 LogLevel::Warn,

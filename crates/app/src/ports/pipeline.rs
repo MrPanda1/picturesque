@@ -172,6 +172,9 @@ pub trait PipelineStore: Send + Sync {
         key: &std::path::Path,
         files: &[JobFile],
     ) -> Result<Option<i64>, CatalogError>;
+    /// Forgets the job keyed by `key`, so the file is offered as new if it
+    /// shows up again.
+    fn forget_job(&self, key: &std::path::Path) -> Result<(), CatalogError>;
     /// The oldest queued job.
     fn next_job(&self) -> Result<Option<Job>, CatalogError>;
     fn set_job_stage(

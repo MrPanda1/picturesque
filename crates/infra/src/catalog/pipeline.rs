@@ -317,6 +317,13 @@ impl PipelineStore for SqliteCatalog {
             .map_err(storage)
     }
 
+    fn forget_job(&self, key: &Path) -> Result<(), CatalogError> {
+        self.conn()
+            .execute("DELETE FROM import_job WHERE key = ?1", [text(key)?])
+            .map_err(storage)?;
+        Ok(())
+    }
+
     fn unfinished_jobs(&self, source_id: i64) -> Result<usize, CatalogError> {
         self.conn()
             .query_row(

@@ -53,7 +53,7 @@ Key upstream pieces this fork builds on:
 
 ## Known gaps in upstream behavior
 
-- **Removed files don't leave the UI.** `scan_source` only adds photos; nothing drops catalog rows whose files are gone (for example, a file moved in Explorer). Fix by reconciling in place: remove the catalog rows only, never files.
+- **Removed files leave the catalog** (fixed): an in-place scan drops photos whose primary file is gone and forgets their import job, so a file moved back is catalogued again. Folders the scan cannot read are left alone.
 - **Re-added files can be ignored.** `offer_job` (`crates/infra/src/catalog/pipeline.rs`) dedupes on path and file details, so a file moved back into Review unchanged (Undo Reject) is skipped by the scan. Undo must restore the catalog state directly; it can't rely on the watcher.
 - Upstream reject is a deferred batch move into `_Rejected/` inside the folder, by rename only. The fork needs an immediate move to an external folder that also works across volumes.
 
