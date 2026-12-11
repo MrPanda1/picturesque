@@ -1,7 +1,7 @@
 Reviewing Photos
 ================
 
-The **Library** tab shows the photos of the open folder
+The **Review** tab shows the photos of the open folder
 (:doc:`/features/folders`) as a timeline, oldest first, grouped by the day
 it was taken. Each day starts with a header showing the date and how many
 photos it has. Photos without a capture date come last, under *No date*.
@@ -226,19 +226,8 @@ Photos that could not be read are counted in red next to it. Click
 the ring for details (what is being copied, why work is paused) and
 **Open Activity**.
 
-.. _features-library-reanalyze:
+Analysis
+~~~~~~~~
 
-Analyzing photos again
-~~~~~~~~~~~~~~~~~~~~~~
-
-Each photo is analyzed once. To analyze photos again, for example after
-an analysis failed:
-
-- select photos in the timeline and click **Re-analyze** above it, or
-- click **Re-analyze all photos** in **Settings → Analysis** (and confirm).
-
-The photos go back into the queue, the selected ones first, and the
-progress ring shows **Analyzing …** again. Until a photo's new results are
-ready, its earlier ones stay in use, so scores, series and
-quality filters keep working meanwhile; when the new results are stored,
-series are updated. A best photo you chose is never changed.
+Each photo is analyzed once, in the background, when it arrives in the
+Review folder; a photo whose analysis failed is shown without scores.

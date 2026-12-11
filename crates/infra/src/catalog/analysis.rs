@@ -109,37 +109,6 @@ impl SqliteCatalog {
         Ok(())
     }
 
-    pub(super) fn mark_stale(&self, ids: Option<&[PhotoId]>) -> Result<usize, CatalogError> {
-        let mut conn = self.conn();
-        let tx = conn.transaction().map_err(storage)?;
-        let photos = match ids {
-            None => {
-                tx.execute("UPDATE analysis SET stale = 1", [])
-                    .map_err(storage)?;
-                tx.query_row("SELECT count(*) FROM photo", [], |r| r.get::<_, i64>(0))
-                    .map_err(storage)?
-            }
-            Some(ids) => {
-                let mut photos = 0;
-                let mut mark = tx
-                    .prepare("UPDATE analysis SET stale = 1 WHERE photo_id = ?1")
-                    .map_err(storage)?;
-                let mut exists = tx
-                    .prepare("SELECT count(*) FROM photo WHERE id = ?1")
-                    .map_err(storage)?;
-                for id in ids {
-                    mark.execute([id.0]).map_err(storage)?;
-                    photos += exists
-                        .query_row([id.0], |r| r.get::<_, i64>(0))
-                        .map_err(storage)?;
-                }
-                photos
-            }
-        };
-        tx.commit().map_err(storage)?;
-        Ok(photos as usize)
-    }
-
     pub(super) fn load_analysis(
         &self,
         id: PhotoId,

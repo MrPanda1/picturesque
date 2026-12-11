@@ -75,7 +75,7 @@ describe("App", () => {
       "v0.1.0",
     );
     expect(
-      await screen.findByRole("button", { name: "Library" }),
+      await screen.findByRole("button", { name: "Review" }),
     ).toBeInTheDocument();
   });
 

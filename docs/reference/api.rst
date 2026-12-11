@@ -104,15 +104,8 @@ Commands
    ``focal_lengths`` (cameras only) counts photos per focal length in whole
    millimetres, most used first.
 
-``reanalyze_photos``
-   Optional ``{ "photo_ids": [7, 8] }``; without it, every photo. Marks
-   the photos' analysis results stale so background analysis runs again
-   (:ref:`features-library-reanalyze`), the given photos first. Stale
-   results stay in use until replaced. Returns ``{ "photos": 2 }``: how many of the
-   photos exist (unknown ids are ignored).
-
 The upstream culling commands ``set_decisions``, ``plan_reject_move``,
-``move_rejects`` and ``undo_reject_move`` were removed
+``move_rejects`` and ``undo_reject_move``, and ``reanalyze_photos``, were removed
 (:doc:`/architecture/decisions/0019-no-culling-decisions`); calling them is
 ``unknown_command``.
 

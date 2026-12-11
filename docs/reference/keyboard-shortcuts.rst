@@ -1,7 +1,7 @@
 Keyboard Shortcuts
 ==================
 
-Shortcuts work in the Library tab, both in the timeline and in the loupe.
+Shortcuts work in the Review tab, both in the timeline and in the loupe.
 They are ignored while typing in a text field. On macOS use ⌘ where Ctrl
 is listed.
 

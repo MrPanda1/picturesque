@@ -2,12 +2,10 @@
   import {
     ApiError,
     getSettings,
-    reanalyzePhotos,
     updateSettings,
     type Settings,
     type SettingsUpdate,
   } from "../api";
-  import Reanalyze from "../analysis/Reanalyze.svelte";
   import type { PairView } from "../api";
 
   interface Props {
@@ -185,19 +183,6 @@
       matter.
     </p>
   </fieldset>
-
-  <div class="field">
-    <span class="label">Analysis</span>
-    <p class="hint muted">
-      Photos are analyzed once, after import. Analyze them again after a failed
-      analysis,. Earlier results are used until the new ones are ready.
-    </p>
-    <Reanalyze
-      reanalyze={reanalyzePhotos}
-      label="Re-analyze all photos"
-      confirm="Analyze every photo in the library again? This runs in the background and can take a while."
-    />
-  </div>
 
   <div class="actions">
     <button

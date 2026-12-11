@@ -42,7 +42,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 
 - [x] Strip AI scores and panels and library-management controls from the review screen (§4.1)
   - [x] Pick/reject/rating controls, flag and rating filters, **Move rejects…** (ADR-0019)
-  - Kept: technical quality scores and filters, Re-analyze, Activity's Watch / Check now, Statistics. Undecided: the main tab is still called **Library**, and the **Recently imported** sort.
+  - Kept: technical quality scores and filters, Activity's Watch / Check now, Statistics and the **Recently imported** sort. The main tab is now **Review**; Re-analyze (toolbar, Settings, `reanalyze_photos`) was removed.
 - [x] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
 - [x] Keep thumbnail strip, series navigation and comparison (grid, loupe series ribbon, compare on C)
 - [x] Show filename, position and the count of photos awaiting review

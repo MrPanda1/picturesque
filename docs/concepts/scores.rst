@@ -30,4 +30,4 @@ How they are used:
   the library; **Best quality first** sorts by it
   (:ref:`features-series-score`).
 
-Scores are suggestions. Your own best-photo choices always win, and are never changed by re-analysis.
+Scores are suggestions. Your own best-photo choices always win, and are never changed by the analysis.

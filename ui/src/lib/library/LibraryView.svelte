@@ -3,7 +3,6 @@
   import * as api from "../api";
   import { AnalysisProgress } from "./analysis.svelte";
   import Compare from "./Compare.svelte";
-  import Reanalyze from "../analysis/Reanalyze.svelte";
   import Tour from "../tour/Tour.svelte";
   import { REVIEW_TOUR } from "../tour/steps";
   import FilterPanel from "./FilterPanel.svelte";
@@ -61,13 +60,6 @@
     if (!first) selection.clear();
     void store.setFilter(query);
   });
-
-  /** Ids of the selected photos that are loaded. */
-  const selectedIds = $derived(
-    [...selection.selected]
-      .map((i) => store.photos[i]?.id)
-      .filter((id): id is number => id !== undefined),
-  );
 
   /** The photo keyboard actions apply to, shown in the toolbar. */
   const focused = $derived(
@@ -294,7 +286,7 @@
 
 <svelte:window {onkeydown} />
 
-<section class="library" aria-label="Library" bind:this={section}>
+<section class="library" aria-label="Review" bind:this={section}>
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
@@ -395,14 +387,6 @@
           title="Compare the selected photos, or the selected photo's series (C)"
           data-testid="open-compare"><Icon name="squares-2x2" /> Compare</button
         >
-        <Reanalyze
-          reanalyze={api.reanalyzePhotos}
-          photoIds={selectedIds}
-          small
-          label="Re-analyze"
-          disabled={selectedIds.length === 0}
-          title="Analyze the selected photos again (quality scores and series)"
-        />
       </div>
       <!-- Status stays at the right, even when the bar wraps. -->
       <div class="trailing">

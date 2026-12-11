@@ -14,7 +14,7 @@ use serde_json::Value;
 use ts_rs::TS;
 
 use crate::analysis::technical::{QualityView, TechnicalAnalyzer};
-use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs, ReanalyzeArgs, ReanalyzeResult};
+use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs};
 use crate::hooks::EventHooks;
 use crate::info;
 use crate::library::{FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery};
@@ -488,20 +488,6 @@ impl Api {
                 self.analysis.prioritize(&ids);
                 respond(self.analysis.status())
             }
-            "reanalyze_photos" => {
-                let ReanalyzeArgs { photo_ids } = if args.is_null() {
-                    ReanalyzeArgs::default()
-                } else {
-                    parse_args(command, args)?
-                };
-                let ids: Option<Vec<PhotoId>> =
-                    photo_ids.map(|ids| ids.into_iter().map(PhotoId).collect());
-                let photos = self
-                    .analysis
-                    .reanalyze(ids.as_deref())
-                    .map_err(catalog_error)?;
-                respond(ReanalyzeResult { photos })
-            }
             "photo_series" => {
                 let PhotoArgs { photo_id } = parse_args(command, args)?;
                 self.require_photo(photo_id)?;
@@ -697,6 +683,7 @@ mod tests {
             "plan_reject_move",
             "move_rejects",
             "undo_reject_move",
+            "reanalyze_photos",
         ] {
             let err = api().call(command, json!({})).unwrap_err();
             assert_eq!(err.code, ApiErrorCode::UnknownCommand, "{command}");

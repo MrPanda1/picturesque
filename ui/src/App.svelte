@@ -18,7 +18,7 @@
 
   type Tab = "library" | "activity" | "statistics" | "settings";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
-    { id: "library", label: "Library", icon: "photo" },
+    { id: "library", label: "Review", icon: "photo" },
     { id: "activity", label: "Activity", icon: "arrow-path" },
     { id: "statistics", label: "Statistics", icon: "chart-bar" },
     { id: "settings", label: "Settings", icon: "cog-6-tooth" },

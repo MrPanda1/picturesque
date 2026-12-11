@@ -10,7 +10,6 @@ import type { PipelineStatus } from "./generated/PipelineStatus";
 import type { PhotoDetail } from "./generated/PhotoDetail";
 import type { LibraryStats } from "./generated/LibraryStats";
 import type { PhotoFacets } from "./generated/PhotoFacets";
-import type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
 import type { SeriesEditView } from "./generated/SeriesEditView";
@@ -20,7 +19,6 @@ import type { SettingsUpdate } from "./generated/SettingsUpdate";
 import { selectTransport, type ImageSize, type PairView } from "./transport";
 
 export { ApiError } from "./error";
-export type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 export type { GearStats } from "./generated/GearStats";
 export type { LibraryStats } from "./generated/LibraryStats";
 export type { AnalysisStatus } from "./generated/AnalysisStatus";
@@ -171,17 +169,6 @@ export function photoFacets(filter?: PhotoQuery): Promise<PhotoFacets> {
 /** Photos per camera and lens, and focal lengths per camera. */
 export function libraryStats(): Promise<LibraryStats> {
   return transport.call<LibraryStats>("library_stats");
-}
-
-/**
- * Analyzes photos again (every photo without `photoIds`); earlier results
- * stay in use until replaced.
- */
-export function reanalyzePhotos(photoIds?: number[]): Promise<ReanalyzeResult> {
-  return transport.call<ReanalyzeResult>(
-    "reanalyze_photos",
-    photoIds ? { photo_ids: photoIds } : undefined,
-  );
 }
 
 /** How many photos background analysis has finished. */

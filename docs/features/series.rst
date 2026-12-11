@@ -57,7 +57,7 @@ Whether this matches your own choices can be measured on a shoot of yours
 with :repo:`spikes/ranking/README.md`.
 
 You can **choose the best photo** yourself. Your choice wins over the
-ranking and is kept when photos are re-analyzed; if a series contains
+ranking and is kept when series are recomputed; if a series contains
 several photos you chose (after joining series), the latest choice wins.
 Withdrawing a choice returns the series to the ranking. The best photo is
 recomputed when scores arrive and when the weights change.
@@ -81,7 +81,7 @@ When the automatic grouping is wrong, mark a photo:
   if it was taken later or looks different.
 
 Corrections are saved per photo and applied every time series are
-recomputed, so they survive re-analysis, new photos and threshold
+recomputed, so they survive new photos and threshold
 changes. Removing a correction returns that photo to automatic grouping.
 
 In the timeline, select a photo and press **S** to split before it or
@@ -91,7 +91,7 @@ removes the correction (:doc:`/reference/keyboard-shortcuts`).
 Series in the grid
 ------------------
 
-In the Library timeline:
+In the Review timeline:
 
 - The photos of a series sit inside a **frame**. When a series continues
   on the next row, the frame's edge there is dashed and open.

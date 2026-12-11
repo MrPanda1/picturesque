@@ -9,7 +9,7 @@ the best shot of a series using only the keyboard.
 Opening it
 ----------
 
-In the Library, press **C** (or click **Compare** above the timeline):
+In the Review tab, press **C** (or click **Compare** above the timeline):
 
 - with **two or more photos selected**, they are compared in timeline
   order;

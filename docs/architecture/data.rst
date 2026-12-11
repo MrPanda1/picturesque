@@ -61,9 +61,8 @@ task that introduces them. The rest is in the schema today
    One analyzer's result for a photo: analyzer name, version and a JSON
    result (or ``{"error": ...}``). A photo is analyzed again when an
    analyzer's version changes
-   (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`),
-   or when the user asks (``stale``: the result stays in use until the
-   analyzer replaces it).
+   (:doc:`ADR-0011 </architecture/decisions/0011-resumable-background-analysis>`).
+   The ``stale`` column is no longer set (re-analysis was removed).
 
 ``scores`` (planned)
    Technical scores are stored as the ``technical`` analysis result
@@ -177,8 +176,8 @@ how many have run. Each migration runs in its own transaction.
        the column is no longer written)
    * - 15
      - ``0015_analysis_stale.sql``
-     - ``analysis.stale`` (results to analyze again;
-       :ref:`features-library-reanalyze`)
+     - ``analysis.stale`` (results to analyze again; unused since
+       re-analysis was removed)
    * - 18
      - ``0018_photo_critique_score.sql``
      - ``photo_score.critique`` (critique score, nullable; written with the
