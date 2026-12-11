@@ -1,6 +1,6 @@
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export async function call<T>(
@@ -17,6 +17,8 @@ export async function call<T>(
 
 interface Job {
   source_path: string;
+  /** File names of the job: a RAW+JPEG pair is one job. */
+  files: string[];
   stage: string;
 }
 
@@ -62,7 +64,8 @@ export async function importFiles(
         return paths.every((p) =>
           jobs.some(
             (j) =>
-              j.source_path === p &&
+              dirname(j.source_path) === dirname(p) &&
+              j.files.includes(basename(p)) &&
               ["imported", "duplicate", "failed"].includes(j.stage),
           ),
         );

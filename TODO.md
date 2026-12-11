@@ -28,7 +28,8 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Docs for the removals: ADR-0018 (review folder only), deleted pages for removed features, README rewritten
   - Note: the docs build (`make docs-check`) has not run; no Sphinx here. Links were checked with a script.
 - [x] Run the infra and devserver tests on Windows (all pass; they caught a column-index bug left by the geocoder removal)
-- [ ] Run the e2e suite and `npx tauri dev` on Windows
+- [x] Run the e2e suite on Windows (31 pass)
+- [ ] Try `npx tauri dev` on Windows by hand
 - [ ] Split `crates/app/src/pipeline.rs` (~1100 lines) and `pipeline/tests.rs` (~535) under the ~400-line guideline
 
 ## Phase 2 — Review interface

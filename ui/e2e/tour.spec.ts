@@ -14,7 +14,7 @@ test("tours the library once, and again from Settings", async ({
 
   await page.goto("/");
   const tour = page.getByTestId("tour");
-  await expect(tour).toContainText("1 of 7");
+  await expect(tour).toContainText("1 of 6");
   await expect(tour).toContainText("Your photos");
   await expect(page.getByTestId("tour-highlight")).toBeVisible();
 
@@ -35,7 +35,7 @@ test("tours the library once, and again from Settings", async ({
   await page.keyboard.press("ArrowRight");
   await expect(tour).toContainText("Pick, reject, rate");
   await expect(page.getByTestId("loupe")).toHaveCount(0);
-  for (let i = 2; i < 7; i++) {
+  for (let i = 2; i < 6; i++) {
     await page.getByTestId("tour-next").click();
     await expect.poll(onScreen).toBe(true);
   }
@@ -59,7 +59,7 @@ test("tours the library once, and again from Settings", async ({
     .getByRole("button", { name: "Settings" })
     .click();
   await page.getByTestId("open-tour").click();
-  await expect(tour).toContainText("1 of 7");
+  await expect(tour).toContainText("1 of 6");
   await page.keyboard.press("Escape");
   await expect(tour).toBeHidden();
 });

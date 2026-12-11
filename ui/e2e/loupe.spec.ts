@@ -62,6 +62,10 @@ test("culls in the loupe with buttons, keys and auto-advance", async ({
   const pick = page.getByTestId("loupe-pick");
   const reject = page.getByTestId("loupe-reject");
 
+  // The first photo is shared with culling.spec.ts, which rates it 3
+  // stars; clear that, since clicking the current rating removes it.
+  await page.keyboard.press("0");
+
   // Buttons show and change the photo's decision.
   await pick.click();
   await expect(pick).toHaveAttribute("aria-pressed", "true");
