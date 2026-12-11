@@ -2,7 +2,7 @@
 //! extraction only (ADR-0005). This is the only module in the workspace
 //! that uses `unsafe`.
 
-use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
+use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use std::path::Path;
 
 #[repr(C)]
@@ -68,7 +68,8 @@ fn check(code: c_int, what: &str) -> Result<(), String> {
 /// Extracts the largest embedded preview. `Ok(None)` when the file has none.
 #[cfg(not(windows))]
 fn open(handle: &Handle, path: &Path) -> Result<c_int, String> {
-    let c_path = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+    let c_path =
+        std::ffi::CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
     // SAFETY: handle.0 is a live LibRaw handle; c_path outlives the call.
     Ok(unsafe { libraw_open_file(handle.0, c_path.as_ptr()) })
 }
