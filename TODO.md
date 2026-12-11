@@ -1,0 +1,81 @@
+# TODO — Photo Review & Print Station
+
+Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section numbers below refer to it). Tick items as they land; add new findings under the phase they belong to.
+
+## Phase 1 — Fork and simplification
+
+- [x] Fork Picturesque
+- [x] Windows build runs
+- [x] Check Cull in Place picks up new files while open (works)
+- [x] Adapt CLAUDE.md, agents and Claude config for the fork
+- [ ] Fix: photos moved out of Review stay in the UI (`scan_source` only adds; reconcile catalog rows against the folder, never delete files)
+- [ ] Remove AI (§2.3), deleting rather than stubbing:
+  - [ ] Critic: `crates/critic`, `app/critic*`, `core/critic_protocol.rs`, `core/critique.rs`, Makefile `critic-libs`
+  - [ ] ONNX runtime: `ort` dependency, `crates/ort-dylib`, model downloads and model-management UI (`app/models*`)
+  - [ ] CLIP, text search, embeddings, similarity (`core/clip*`, `app/search.rs`, `app/embeddings.rs`)
+  - [ ] Faces and eyes (`core/faces.rs`)
+  - [ ] Taste and scoring (`core/taste.rs`, `app/taste.rs`, `core/ranking.rs`, `core/quality.rs` if AI-only), insights
+  - [ ] AI settings, screens, docs pages
+  - [ ] Keep non-AI perceptual hashing for series (`core/hash.rs`)
+- [ ] Decide what else from upstream goes: Clean library and import-copy mode, export, templates, reverse geocoder (ask first)
+- [ ] Disable XMP sidecar writing (§10)
+- [ ] Simplify the Makefile for Windows once the AI crates are gone
+
+## Phase 2 — Review interface
+
+- [ ] Strip AI scores and panels and library-management controls from the review screen (§4.1)
+- [ ] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
+- [ ] Keep thumbnail strip, series navigation and comparison
+- [ ] Show filename, position and the count of photos awaiting review
+- [ ] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
+- [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
+- [ ] Series grouping default threshold of 10 seconds (§5.1)
+- [ ] Check new arrivals don't jump the current position or break series (§4.3)
+
+## Phase 3 — Immediate file routing
+
+- [ ] Settings: Review, Print, Reject and Completed folders, with validation (no overlap, no watching our own output) (§3)
+- [ ] Settings table from §11 (defaults, persisted)
+- [ ] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
+- [ ] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
+- [ ] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
+- [ ] Reject (X): immediate move to Reject, with collision-safe naming (§7)
+- [ ] Moves across volumes: copy, verify, delete
+- [ ] Remove the catalog row in the same operation as the move; update the UI and series
+- [ ] Auto-advance after an action
+- [ ] Optional reject confirmation (off by default)
+
+## Phase 4 — Recovery and reliability
+
+- [ ] Undo (U) for Reject: move the photo back and restore its catalog row directly (`offer_job` dedupe would skip it)
+- [ ] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
+- [ ] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
+- [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
+- [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
+- [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption
+
+## Phase 5 — Packaging and deployment
+
+- [ ] Windows installer (`npx tauri build --bundles msi,nsis`) without the critic config
+- [ ] Test on a clean Windows install
+- [ ] Verify with the actual printer software
+- [ ] Docs: setup and routine use; remove upstream pages that no longer apply
+- [ ] Rebrand app name, icon and README (keep GPL notices and upstream credit)
+
+## Acceptance (§13)
+
+- [ ] 1 Builds and runs on Windows 10/11
+- [ ] 2 Opens a folder with Cull in Place
+- [ ] 3 New JPEGs appear without a restart
+- [ ] 4 Browse individually and in series
+- [ ] 5 Compare within a series
+- [ ] 6 P with 1 copy: one JPEG in Print, original in Completed
+- [ ] 7 P with 3 copies: three JPEGs in Print, original in Completed
+- [ ] 8 X moves the original to Reject
+- [ ] 9 Nothing is ever overwritten
+- [ ] 10 No partial files are exposed to the printer
+- [ ] 11 A failed print leaves the original in Review
+- [ ] 12 Undo works while the files are still available
+- [ ] 13 Graceful recovery from an unexpected shutdown
+- [ ] 14 No AI models or dependencies are required
+- [ ] 15 Works offline

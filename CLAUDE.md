@@ -11,7 +11,8 @@ Everything runs offline. The external printer software owns printing and its own
 
 1. **`SRD - Fork Picturesque.md`** is the product spec: behavior, keys, folders, defaults and acceptance criteria. `SRD - Novel Implementation.md` is background only; where the two disagree, the fork SRD wins.
 2. **`docs/architecture/`** and its ADRs describe how upstream Picturesque is built (layers, ports, catalog, pipeline). Use them to understand the code. Where the fork SRD changes upstream behavior, write a new ADR rather than silently diverging.
-3. If the code, the docs and the SRD disagree in a way the SRD doesn't settle, stop and ask.
+3. **`TODO.md`** tracks progress. Tick items when they land, and add new findings to it in the same commit.
+4. If the code, the docs and the SRD disagree in a way the SRD doesn't settle, stop and ask.
 
 Guiding principle (SRD §15): **keep Picturesque's review capabilities, replace its photo-management workflow.** This must not grow back into a library manager.
 
