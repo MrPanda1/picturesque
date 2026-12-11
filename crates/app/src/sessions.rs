@@ -277,7 +277,7 @@ impl Host {
         api.call("get_settings", Value::Null)
     }
 
-    /// Writes pending sidecars and stops background work (on exit).
+    /// Stops background work (on exit).
     pub fn shutdown(&self) {
         let current = self.current.read().expect("session lock");
         current.api.shutdown();

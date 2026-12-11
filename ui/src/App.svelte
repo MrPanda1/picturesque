@@ -36,7 +36,7 @@
   /** Bumped when another folder (or the library) is opened, so every
    * view starts over with that session's photos. */
   let sessionRevision = $state(0);
-  /** The folder menu, also opened from Finish folder. */
+  /** The folder menu. */
   let switcherOpen = $state(false);
   const inFolder = $derived(!!settings?.open_folder);
   // The grid, loupe and compare show the file of a pair the settings choose.
@@ -199,8 +199,7 @@
             importing={pipeline.busy}
             {analysis}
             {inFolder}
-            autoLabel={settings?.labels.auto_pick ?? null}
-            onnextfolder={() => (switcherOpen = true)}
+            libraryRoot={settings?.library_root ?? null}
             folder={settings?.open_folder ?? null}
             canClear={settings?.delete_after_copy !== "never"}
             {tour}

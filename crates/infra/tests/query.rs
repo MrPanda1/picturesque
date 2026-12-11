@@ -344,55 +344,6 @@ fn decisions_update_in_place_and_need_an_existing_photo() {
 }
 
 #[test]
-fn decisions_read_from_sidecars_are_not_written_back() {
-    let c = sample();
-    let read = Decision {
-        flag: Flag::Reject,
-        rating: Rating::new(2).unwrap(),
-    };
-
-    c.set_decision_saved(PhotoId(1), read).unwrap();
-
-    assert_eq!(c.decision(PhotoId(1)).unwrap(), read);
-    assert!(c.dirty_decisions().unwrap().is_empty());
-    // A later change by the user is written as usual.
-    c.set_decision(PhotoId(1), Decision::default()).unwrap();
-    assert_eq!(c.dirty_decisions().unwrap().len(), 1);
-}
-
-#[test]
-fn auto_labels_mark_exactly_the_given_photos_and_dirty_the_changes() {
-    let c = sample();
-    for d in c.dirty_decisions().unwrap() {
-        c.mark_sidecar_written(d.id, &d.token).unwrap();
-    }
-
-    // Photo 6 has no decision yet: it gets the default one.
-    assert_eq!(c.set_auto_labeled(&[PhotoId(1), PhotoId(6)]).unwrap(), 2);
-    assert_eq!(
-        c.auto_labeled().unwrap(),
-        [PhotoId(1), PhotoId(6)].into_iter().collect()
-    );
-    let dirty = c.dirty_decisions().unwrap();
-    assert_eq!(
-        dirty
-            .iter()
-            .map(|d| (d.id, d.auto_labeled))
-            .collect::<Vec<_>>(),
-        [(PhotoId(1), true), (PhotoId(6), true)]
-    );
-    for d in dirty {
-        c.mark_sidecar_written(d.id, &d.token).unwrap();
-    }
-
-    // Unchanged marks stay clean; a removed one is dirty again.
-    assert_eq!(c.set_auto_labeled(&[PhotoId(6)]).unwrap(), 1);
-    let dirty = c.dirty_decisions().unwrap();
-    assert_eq!(dirty.len(), 1);
-    assert_eq!((dirty[0].id, dirty[0].auto_labeled), (PhotoId(1), false));
-}
-
-#[test]
 fn copies_are_recorded_and_go_with_their_photo() {
     use picturesque_app::ports::catalog::CopyRecord;
     use picturesque_core::hash::ContentHash;

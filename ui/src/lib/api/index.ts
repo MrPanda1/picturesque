@@ -1,9 +1,6 @@
 import type { AnalysisStatus } from "./generated/AnalysisStatus";
-import type { SidecarStatus } from "./generated/SidecarStatus";
-import type { FinishResult } from "./generated/FinishResult";
 import type { ClearPlan } from "./generated/ClearPlan";
 import type { ClearResult } from "./generated/ClearResult";
-import type { FinishStatus } from "./generated/FinishStatus";
 import type { RejectMovePlan } from "./generated/RejectMovePlan";
 import type { RejectMoveResult } from "./generated/RejectMoveResult";
 import type { AppEvent } from "./generated/AppEvent";
@@ -65,8 +62,6 @@ export type { SeriesEditView } from "./generated/SeriesEditView";
 export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";
-export type { ColorLabel } from "./generated/ColorLabel";
-export type { FinishResult } from "./generated/FinishResult";
 export type { ClearPlan } from "./generated/ClearPlan";
 export type { ClearResult } from "./generated/ClearResult";
 export type { DeleteAfterImport } from "./generated/DeleteAfterImport";
@@ -75,9 +70,6 @@ export type { OriginalsOffer } from "./generated/OriginalsOffer";
 export type { OriginalsPlan } from "./generated/OriginalsPlan";
 export type { OriginalsStatus } from "./generated/OriginalsStatus";
 export type { DeleteAfterCopy } from "./generated/DeleteAfterCopy";
-export type { FinishStatus } from "./generated/FinishStatus";
-export type { LabelSettings } from "./generated/LabelSettings";
-export type { SidecarStatus } from "./generated/SidecarStatus";
 export type { SettingsUpdate } from "./generated/SettingsUpdate";
 export type { TemplatePresetView } from "./generated/TemplatePresetView";
 export type { TemplatePreview } from "./generated/TemplatePreview";
@@ -128,19 +120,6 @@ export function clearPlan(): Promise<ClearPlan> {
  */
 export function clearFolder(): Promise<ClearResult> {
   return transport.call<ClearResult>("clear_folder");
-}
-
-/** What finishing the folder would do. */
-export function finishStatus(): Promise<FinishStatus> {
-  return transport.call<FinishStatus>("finish_status");
-}
-
-/**
- * Gives auto-picked photos the auto-pick colour label and writes every
- * pending sidecar.
- */
-export function finishFolder(): Promise<FinishResult> {
-  return transport.call<FinishResult>("finish_folder");
 }
 
 /** Goes back to the library from a folder culled in place. */
@@ -329,11 +308,6 @@ export function reanalyzePhotos(photoIds?: number[]): Promise<ReanalyzeResult> {
     "reanalyze_photos",
     photoIds ? { photo_ids: photoIds } : undefined,
   );
-}
-
-/** Whether decisions have been written to their XMP sidecars. */
-export function sidecarStatus(): Promise<SidecarStatus> {
-  return transport.call<SidecarStatus>("sidecar_status");
 }
 
 /** How many photos background analysis has finished. */

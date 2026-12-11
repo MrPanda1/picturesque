@@ -413,10 +413,6 @@ use crate::settings::tests::MemorySettings;
 pub struct MemoryCatalog {
     pub photos: Mutex<Vec<Photo>>,
     pub decisions: Mutex<HashMap<PhotoId, picturesque_core::decision::Decision>>,
-    /// (revision, revision the sidecar reflects) per decision.
-    pub revisions: Mutex<HashMap<PhotoId, (u64, Option<u64>)>>,
-    /// Photos marked to carry the auto-pick label.
-    pub auto_labeled: Mutex<StdHashSet<PhotoId>>,
     /// Verified copies out of a folder session.
     pub copies: Mutex<Vec<crate::ports::catalog::CopyRecord>>,
     /// (photo, analyzer) → (version, result).
@@ -648,51 +644,12 @@ impl PhotoCatalog for MemoryCatalog {
             return Err(CatalogError::Storage(format!("no photo {}", id.0)));
         }
         self.decisions.lock().unwrap().insert(id, decision);
-        self.revisions
-            .lock()
-            .unwrap()
-            .entry(id)
-            .or_insert((0, None))
-            .0 += 1;
         Ok(())
-    }
-
-    fn set_decision_saved(
-        &self,
-        id: PhotoId,
-        decision: picturesque_core::decision::Decision,
-    ) -> Result<(), CatalogError> {
-        self.set_decision(id, decision)?;
-        if let Some((rev, written)) = self.revisions.lock().unwrap().get_mut(&id) {
-            *written = Some(*rev);
-        }
-        Ok(())
-    }
-
-    fn dirty_decisions(&self) -> Result<Vec<crate::ports::catalog::DirtyDecision>, CatalogError> {
-        let decisions = self.decisions.lock().unwrap();
-        let auto = self.auto_labeled.lock().unwrap();
-        let mut dirty: Vec<_> = self
-            .revisions
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(_, (rev, written))| *written != Some(*rev))
-            .map(|(id, (rev, _))| crate::ports::catalog::DirtyDecision {
-                id: *id,
-                decision: decisions.get(id).copied().unwrap_or_default(),
-                token: rev.to_string(),
-                auto_labeled: auto.contains(id),
-            })
-            .collect();
-        dirty.sort_by_key(|d| d.id);
-        Ok(dirty)
     }
 
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.photos.lock().unwrap().retain(|p| p.id != id);
         self.decisions.lock().unwrap().remove(&id);
-        self.revisions.lock().unwrap().remove(&id);
         self.copies.lock().unwrap().retain(|c| c.photo_id != id);
         Ok(())
     }
@@ -711,61 +668,6 @@ impl PhotoCatalog for MemoryCatalog {
 
     fn copies(&self) -> Result<Vec<crate::ports::catalog::CopyRecord>, CatalogError> {
         Ok(self.copies.lock().unwrap().clone())
-    }
-
-    fn auto_labeled(&self) -> Result<StdHashSet<PhotoId>, CatalogError> {
-        Ok(self.auto_labeled.lock().unwrap().clone())
-    }
-
-    fn set_auto_labeled(&self, ids: &[PhotoId]) -> Result<usize, CatalogError> {
-        let wanted: StdHashSet<PhotoId> = ids.iter().copied().collect();
-        let mut auto = self.auto_labeled.lock().unwrap();
-        let changed: Vec<PhotoId> = auto.symmetric_difference(&wanted).copied().collect();
-        let mut revisions = self.revisions.lock().unwrap();
-        for id in &changed {
-            revisions.entry(*id).or_insert((0, None)).0 += 1;
-        }
-        *auto = wanted;
-        Ok(changed.len())
-    }
-
-    fn mark_sidecar_written(&self, id: PhotoId, token: &str) -> Result<(), CatalogError> {
-        if let Some((rev, written)) = self.revisions.lock().unwrap().get_mut(&id)
-            && rev.to_string() == token
-        {
-            *written = Some(*rev);
-        }
-        Ok(())
-    }
-
-    fn upsert_sidecar(
-        &self,
-        id: PhotoId,
-        path: &Path,
-        size: u64,
-        hash: &ContentHash,
-    ) -> Result<(), CatalogError> {
-        let mut photos = self.photos.lock().unwrap();
-        let photo = photos
-            .iter_mut()
-            .find(|p| p.id == id)
-            .ok_or_else(|| CatalogError::Storage("no photo".into()))?;
-        let mut assets: Vec<picturesque_core::photo::Asset> = photo.assets.clone().into();
-        match assets.iter_mut().find(|a| a.path == path) {
-            Some(a) => {
-                a.size = size;
-                a.hash = *hash;
-            }
-            None => assets.push(picturesque_core::photo::Asset {
-                format: MediaFormat::Xmp,
-                path: path.to_path_buf(),
-                size,
-                hash: *hash,
-            }),
-        }
-        photo.assets = picturesque_core::photo::PhotoAssets::new(assets)
-            .map_err(|e| CatalogError::Storage(e.to_string()))?;
-        Ok(())
     }
 
     fn pending_analysis(
@@ -1117,31 +1019,11 @@ impl crate::ports::pixels::PixelLoader for FakePixels {
 
 /// Sidecars kept in memory: path → decision.
 #[derive(Default)]
-pub struct MemorySidecars(
-    pub Mutex<HashMap<PathBuf, picturesque_core::decision::Decision>>,
-    /// The colour label last written to each sidecar.
-    pub Mutex<HashMap<PathBuf, Option<crate::ports::sidecars::ColorLabel>>>,
-);
+pub struct MemorySidecars(pub Mutex<HashMap<PathBuf, picturesque_core::decision::Decision>>);
 
 impl crate::ports::sidecars::SidecarStore for MemorySidecars {
     fn read(&self, path: &Path) -> Result<Option<picturesque_core::decision::Decision>, String> {
         Ok(self.0.lock().unwrap().get(path).copied())
-    }
-
-    fn write(
-        &self,
-        path: &Path,
-        values: crate::ports::sidecars::SidecarValues,
-    ) -> Result<(ContentHash, u64), String> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert(path.to_path_buf(), values.decision);
-        self.1
-            .lock()
-            .unwrap()
-            .insert(path.to_path_buf(), values.label);
-        Ok((fake_hash(path.to_string_lossy().as_bytes()), 1))
     }
 }
 

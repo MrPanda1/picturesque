@@ -215,29 +215,6 @@ impl PhotoCatalog for SqliteCatalog {
         self.store_decision(id, decision)
     }
 
-    fn set_decision_saved(
-        &self,
-        id: PhotoId,
-        decision: picturesque_core::decision::Decision,
-    ) -> Result<(), CatalogError> {
-        self.store_decision(id, decision)?;
-        self.conn()
-            .execute(
-                "UPDATE decision SET sidecar_revision = revision,
-                     sidecar_written_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-                 WHERE photo_id = ?1",
-                [id.0],
-            )
-            .map_err(storage)?;
-        Ok(())
-    }
-
-    fn dirty_decisions(
-        &self,
-    ) -> Result<Vec<picturesque_app::ports::catalog::DirtyDecision>, CatalogError> {
-        self.load_dirty()
-    }
-
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.conn()
             .execute("DELETE FROM photo WHERE id = ?1", [id.0])
@@ -305,37 +282,6 @@ impl PhotoCatalog for SqliteCatalog {
             })
         })
         .collect()
-    }
-
-    fn auto_labeled(&self) -> Result<HashSet<PhotoId>, CatalogError> {
-        self.load_auto_labeled()
-    }
-
-    fn set_auto_labeled(&self, ids: &[PhotoId]) -> Result<usize, CatalogError> {
-        self.store_auto_labeled(ids)
-    }
-
-    fn mark_sidecar_written(&self, id: PhotoId, token: &str) -> Result<(), CatalogError> {
-        self.mark_written(id, token)
-    }
-
-    fn upsert_sidecar(
-        &self,
-        id: PhotoId,
-        path: &Path,
-        size: u64,
-        hash: &ContentHash,
-    ) -> Result<(), CatalogError> {
-        let path = to_library_path(path)?;
-        self.conn()
-            .execute(
-                "INSERT INTO asset (photo_id, role, format, path, size, hash) VALUES (?1, 'sidecar', 'xmp', ?2, ?3, ?4)
-                 ON CONFLICT (path) DO UPDATE SET size = excluded.size, hash = excluded.hash
-                 WHERE asset.photo_id = excluded.photo_id",
-                params![id.0, path, i64::try_from(size).map_err(storage)?, hash.as_bytes().as_slice()],
-            )
-            .map_err(storage)?;
-        Ok(())
     }
 
     fn set_dimensions(&self, id: PhotoId, width: u32, height: u32) -> Result<(), CatalogError> {

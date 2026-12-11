@@ -154,12 +154,12 @@ fn settings_changed_in_a_folder_apply_everywhere() {
     host.call("open_folder", json!({ "path": "/shoot" }))
         .unwrap();
 
-    host.call("update_settings", json!({ "sidecar_naming": "base_name" }))
+    host.call("update_settings", json!({ "pair_view": "raw" }))
         .unwrap();
     host.call("open_library", serde_json::Value::Null).unwrap();
 
     let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
-    assert_eq!(settings["sidecar_naming"], "base_name");
+    assert_eq!(settings["pair_view"], "raw");
     assert_eq!(settings["library_root"], "/lib");
 }
 
@@ -221,13 +221,13 @@ fn a_replaced_session_sends_no_more_events() {
         .unwrap();
     let before = f.world.events.0.lock().unwrap().len();
 
-    // Reports the library's sidecar status, unless silenced.
-    old.flush_sidecars();
+    // Reports the library's series, unless silenced.
+    old.recompute_series().unwrap();
 
     let events = f.world.events.0.lock().unwrap();
     let from_library = events[before..]
         .iter()
-        .any(|e| matches!(e, AppEvent::SidecarProgress(s) if s.folder.as_deref() == Some("/lib")));
+        .any(|e| matches!(e, AppEvent::SeriesChanged(_)));
     assert!(!from_library, "{:?}", &events[before..]);
 }
 

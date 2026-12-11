@@ -14,21 +14,7 @@
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import PathInput from "../components/PathInput.svelte";
   import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
-  import type {
-    ColorLabel,
-    DeleteAfterCopy,
-    DeleteAfterImport,
-    PairView,
-  } from "../api";
-
-  const LABELS: { value: ColorLabel | ""; label: string }[] = [
-    { value: "", label: "No label" },
-    { value: "red", label: "Red" },
-    { value: "yellow", label: "Yellow" },
-    { value: "green", label: "Green" },
-    { value: "blue", label: "Blue" },
-    { value: "purple", label: "Purple" },
-  ];
+  import type { DeleteAfterCopy, DeleteAfterImport, PairView } from "../api";
 
   interface Props {
     /** Called whenever settings are loaded or saved. */
@@ -47,9 +33,6 @@
   let presets = $state<TemplatePresetView[]>([]);
   let libraryRoot = $state("");
   let template = $state("");
-  let sidecarNaming = $state<Settings["sidecar_naming"]>("file_extension");
-  let pickLabel = $state<ColorLabel | null>("green");
-  let autoLabel = $state<ColorLabel | null>("yellow");
   let deleteAfterCopy = $state<DeleteAfterCopy>("verified");
   let deleteAfterImport = $state<DeleteAfterImport>("never");
   /** Choosing deleting right after importing waits for a confirmation. */
@@ -99,9 +82,6 @@
     saved !== null &&
       (libraryRoot.trim() !== (saved.library_root ?? "") ||
         template.trim() !== saved.path_template ||
-        sidecarNaming !== saved.sidecar_naming ||
-        pickLabel !== saved.labels.pick ||
-        autoLabel !== saved.labels.auto_pick ||
         deleteAfterCopy !== saved.delete_after_copy ||
         deleteAfterImport !== saved.delete_after_import ||
         pairView !== saved.pair_view ||
@@ -137,9 +117,6 @@
     saved = settings;
     libraryRoot = settings.library_root ?? "";
     template = settings.path_template;
-    sidecarNaming = settings.sidecar_naming;
-    pickLabel = settings.labels.pick;
-    autoLabel = settings.labels.auto_pick;
     deleteAfterCopy = settings.delete_after_copy;
     deleteAfterImport = settings.delete_after_import;
     pairView = settings.pair_view;
@@ -174,13 +151,6 @@
         };
       if (rescanMinutes !== saved.import.rescan_minutes)
         update.import = { rescan_minutes: rescanMinutes };
-      if (sidecarNaming !== saved.sidecar_naming)
-        update.sidecar_naming = sidecarNaming;
-      if (
-        pickLabel !== saved.labels.pick ||
-        autoLabel !== saved.labels.auto_pick
-      )
-        update.labels = { pick: pickLabel, auto_pick: autoLabel };
       if (deleteAfterCopy !== saved.delete_after_copy)
         update.delete_after_copy = deleteAfterCopy;
       if (deleteAfterImport !== saved.delete_after_import)
@@ -303,62 +273,6 @@
     <p class="hint muted">
       When a camera saves a RAW and a JPEG of each photo, the grid, loupe and
       compare show this one. In the loupe, <kbd>R</kbd> switches to the other file.
-    </p>
-  </div>
-
-  <div class="field">
-    <label class="label" for="sidecar-naming">New XMP sidecars</label>
-    <select
-      id="sidecar-naming"
-      bind:value={sidecarNaming}
-      data-testid="sidecar-naming"
-    >
-      <option value="file_extension"
-        >IMG_0042.CR3.xmp (darktable, digiKam)</option
-      >
-      <option value="base_name">IMG_0042.xmp (Lightroom, Bridge)</option>
-    </select>
-    <p class="hint muted">
-      Picks, rejects and ratings are written to sidecars so other photo tools
-      see them.
-    </p>
-  </div>
-
-  <div class="field">
-    <span class="label">Colour labels in sidecars</span>
-    <div class="labels">
-      <label>
-        Picks
-        <select
-          value={pickLabel ?? ""}
-          onchange={(e) =>
-            (pickLabel = (e.currentTarget.value || null) as ColorLabel | null)}
-          data-testid="pick-label"
-        >
-          {#each LABELS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
-          {/each}
-        </select>
-      </label>
-      <label>
-        Auto-picked
-        <select
-          value={autoLabel ?? ""}
-          onchange={(e) =>
-            (autoLabel = (e.currentTarget.value || null) as ColorLabel | null)}
-          data-testid="auto-pick-label"
-        >
-          {#each LABELS as option (option.value)}
-            <option value={option.value}>{option.label}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-    <p class="hint muted">
-      darktable has no pick flag: it shows picks by this colour label (Lightroom
-      and digiKam show it too). Auto-picked photos get theirs when you finish a
-      folder. Labels you set in another tool are kept; changes apply to sidecars
-      written from now on.
     </p>
   </div>
 
@@ -486,8 +400,8 @@
     <p class="hint muted">
       The best photo of each series (or a photo in none) closed is shown as <em
         >Auto-picked</em
-      > until you pick or reject it. It is only a suggestion: it is not written to
-      sidecars or exported as a pick.
+      > until you pick or reject it. It is only a suggestion: it never counts as a
+      pick.
     </p>
   </fieldset>
 
@@ -625,17 +539,5 @@
     padding: 0.7rem 0.9rem;
     border-radius: var(--radius);
     background: var(--surface-2);
-  }
-
-  .labels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1.4rem;
-  }
-
-  .labels label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
   }
 </style>

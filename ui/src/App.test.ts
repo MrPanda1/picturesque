@@ -20,7 +20,6 @@ vi.mock("./lib/api", async (importOriginal) => {
       Promise.resolve({
         library_root: null,
         path_template: "{name}.{ext}",
-        sidecar_naming: "file_extension",
         series: { max_gap_seconds: 10, max_distance: 16 },
         ranking: { sharpness: 0.6, exposure: 0.3, noise: 0.1 },
         import: { rescan_minutes: 5 },
@@ -28,7 +27,6 @@ vi.mock("./lib/api", async (importOriginal) => {
         onboarding: { tour_done: false },
         open_folder: null,
         recent_folders: [],
-        labels: { pick: "green", auto_pick: "yellow" },
         delete_after_copy: "verified",
         delete_after_import: "never",
         pair_view: "image",

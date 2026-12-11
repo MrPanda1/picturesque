@@ -7,7 +7,6 @@ use crate::analysis::AnalysisStatus;
 use crate::originals::OriginalsStatus;
 use crate::pipeline::PipelineStatus;
 use crate::series::SeriesStatus;
-use crate::sidecars::SidecarStatus;
 
 /// An event for the UI. Serialized with a `type` field, for example
 /// `{ "type": "pipeline_progress", "queued": 3, ... }`.
@@ -19,7 +18,6 @@ pub enum AppEvent {
     SeriesChanged(SeriesStatus),
     OriginalsProgress(OriginalsStatus),
     PipelineProgress(PipelineStatus),
-    SidecarProgress(SidecarStatus),
 }
 
 /// Delivers events to the UI: Tauri events in the desktop app,

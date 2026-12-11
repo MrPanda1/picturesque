@@ -3,12 +3,10 @@ import type { AutoPickSettings } from "./AutoPickSettings";
 import type { DeleteAfterCopy } from "./DeleteAfterCopy";
 import type { DeleteAfterImport } from "./DeleteAfterImport";
 import type { ImportSettings } from "./ImportSettings";
-import type { LabelSettings } from "./LabelSettings";
 import type { OnboardingSettings } from "./OnboardingSettings";
 import type { RankingSettings } from "./RankingSettings";
 import type { RecentFolder } from "./RecentFolder";
 import type { SeriesSettings } from "./SeriesSettings";
-import type { SidecarNaming } from "./SidecarNaming";
 
 /**
  * User settings. Missing fields in stored settings take their defaults,
@@ -23,10 +21,6 @@ library_root: string | null,
  * Template for paths inside the library.
  */
 path_template: string, 
-/**
- * How new XMP sidecars are named.
- */
-sidecar_naming: SidecarNaming, 
 /**
  * When photos form a series.
  */
@@ -57,10 +51,6 @@ open_folder: string | null,
  * Folders culled in place, most recently opened first.
  */
 recent_folders: Array<RecentFolder>, 
-/**
- * Colour labels written to sidecars.
- */
-labels: LabelSettings, 
 /**
  * What clearing a folder after copying may delete (ADR-0014).
  */

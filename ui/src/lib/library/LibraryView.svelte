@@ -2,11 +2,8 @@
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import { AnalysisProgress } from "./analysis.svelte";
-  import { SidecarProgress } from "./sidecars.svelte";
   import { flagForKey } from "./keys";
   import Compare from "./Compare.svelte";
-  import FinishDialog from "../session/FinishDialog.svelte";
-  import DarktableNote from "../session/DarktableNote.svelte";
   import ClearDialog from "../session/ClearDialog.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import Tour from "../tour/Tour.svelte";
@@ -38,12 +35,10 @@
     selection?: Selection;
     /** Background analysis progress, shared with the header. */
     analysis?: AnalysisProgress;
-    /** Whether a folder is culled in place (offers Finish folder). */
+    /** Whether a folder is culled in place. */
     inFolder?: boolean;
-    /** The auto-pick colour label from the settings. */
-    autoLabel?: api.ColorLabel | null;
-    /** Opens the folder menu, to go on with the next folder. */
-    onnextfolder?: () => void;
+    /** The library (or open) folder photo paths are relative to. */
+    libraryRoot?: string | null;
     /** The open folder, and whether clearing it is allowed (ADR-0014). */
     folder?: string | null;
     canClear?: boolean;
@@ -60,17 +55,14 @@
     selection = new Selection(),
     analysis = new AnalysisProgress(api),
     inFolder = false,
-    autoLabel = null,
-    onnextfolder,
+    libraryRoot = null,
     folder = null,
     canClear = false,
   }: Props = $props();
 
-  let finishing = $state(false);
   let clearing = $state(false);
 
   const filters = new Filters();
-  const sidecars = new SidecarProgress(api);
   let showFilters = $state(true);
 
   // Reload whenever the filters change; indices change, so selection resets.
@@ -351,7 +343,7 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view handles its own keys.
-    if (!section?.offsetParent || compare || finishing || clearing) return;
+    if (!section?.offsetParent || compare || clearing) return;
     let used = cull(e);
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
     if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
@@ -388,14 +380,12 @@
     // Loading and following events is idempotent, so a shared progress
     // can be followed here too.
     void analysis.load();
-    void sidecars.load();
     const unsubscribe = api.onAppEvent((event) => {
       if (event.type === "pipeline_progress") {
         if (event.imported !== lastImported) photosImported();
         lastImported = event.imported;
       } else if (event.type === "series_changed") void store.refresh();
       analysis.handle(event);
-      sidecars.handle(event);
     });
     return () => {
       unsubscribe();
@@ -442,7 +432,6 @@
       {/if}
     </div>
   {:else if store.facets}
-    {#if inFolder}<DarktableNote />{/if}
     <div class="bar">
       <button
         class="small"
@@ -514,15 +503,6 @@
           disabled={selectedIds.length === 0}
           title="Analyze the selected photos again (quality, series, faces and AI scores)"
         />
-        {#if inFolder}
-          <button
-            class="small"
-            onclick={() => (finishing = true)}
-            title="Label the auto-picked photos and write every sidecar"
-            data-testid="open-finish"
-            ><Icon name="check-circle" /> Finish folder…</button
-          >
-        {/if}
         {#if inFolder && canClear && folder}
           <button
             class="small danger"
@@ -539,23 +519,6 @@
       </div>
       <!-- Status and history stay together at the right, even when the bar wraps. -->
       <div class="trailing">
-        {#if sidecars.label}
-          {@const folder = sidecars.status?.folder}
-          {#if api.canReveal() && folder}
-            <button
-              class="link sidecars {sidecars.label.tone}"
-              onclick={() => void api.revealInFolder(folder)}
-              title={`${sidecars.label.title}. Click to open the folder.`}
-              data-testid="sidecar-status">{sidecars.label.text}</button
-            >
-          {:else}
-            <span
-              class="sidecars {sidecars.label.tone}"
-              title={sidecars.label.title}
-              data-testid="sidecar-status">{sidecars.label.text}</span
-            >
-          {/if}
-        {/if}
         {#if seriesError}
           <span class="error-text" role="alert">{seriesError}</span>
         {/if}
@@ -628,13 +591,6 @@
         oncleared={() => void store.refresh()}
       />
     {/if}
-    {#if finishing}
-      <FinishDialog
-        {autoLabel}
-        onclose={() => (finishing = false)}
-        {onnextfolder}
-      />
-    {/if}
     {#if compare}
       <Compare
         ids={compare.ids}
@@ -647,7 +603,7 @@
     {#if loupe !== null}
       <Loupe
         {store}
-        libraryFolder={sidecars.status?.folder ?? null}
+        libraryFolder={libraryRoot}
         index={loupe}
         onnavigate={(i) => {
           loupe = i;
@@ -793,34 +749,12 @@
     padding: 0.2rem 0.55rem;
   }
 
-  .link.warn {
-    color: var(--warn);
-  }
-
   .no-match {
     margin-top: 3rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.6rem;
-  }
-
-  .sidecars {
-    font-size: 0.85rem;
-    white-space: nowrap;
-  }
-
-  .sidecars.ok {
-    color: var(--accent);
-  }
-
-  .sidecars.busy {
-    color: var(--muted);
-  }
-
-  .sidecars.error {
-    color: var(--danger);
-    font-weight: 600;
   }
 
   .empty {

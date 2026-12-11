@@ -30,7 +30,7 @@ impl WorkTracker {
             AppEvent::PipelineProgress(s) => latest.pipeline = Some(s.clone()),
             AppEvent::AnalysisProgress(s) => latest.analysis = Some(s.clone()),
             AppEvent::OriginalsProgress(s) => latest.originals = Some(s.clone()),
-            AppEvent::SeriesChanged(_) | AppEvent::SidecarProgress(_) => {}
+            AppEvent::SeriesChanged(_) => {}
         }
     }
 

@@ -162,9 +162,9 @@
     {#if inFolder}
       <p class="muted hint" data-testid="in-place-hint">
         Photos in this folder and its subfolders are culled where they are:
-        nothing is copied, and only XMP sidecars are written next to them. New
-        photos show up when the folder is watched. To cull another folder, use
-        the folder menu at the top left.
+        nothing is copied or written next to them; decisions stay in the app.
+        New photos show up when the folder is watched. To cull another folder,
+        use the folder menu at the top left.
       </p>
     {:else}
       <p class="muted hint">

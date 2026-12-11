@@ -697,7 +697,7 @@ impl OriginalsService {
                     }
                 }
             }
-            // A sidecar has no library hash (the app rewrites its own), so
+            // A sidecar has no library hash (other tools may rewrite it), so
             // the stamp checked above is all that tells it is as imported.
             checked.push((file.clone(), stamp));
         }

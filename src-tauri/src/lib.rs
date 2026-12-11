@@ -83,7 +83,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to start Picturesque")
         .run(|app, event| {
-            // Decisions made in the last moments still reach their sidecars.
+            // Background work stops cleanly before the catalog closes.
             if let RunEvent::Exit = event
                 && let Some(host) = app.try_state::<Arc<Host>>()
             {

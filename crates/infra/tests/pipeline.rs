@@ -329,7 +329,7 @@ fn imports_real_files_into_a_real_library() {
 }
 
 #[test]
-fn sidecars_are_read_on_import_and_updated_with_decisions() {
+fn decisions_in_sidecars_are_read_on_import() {
     let dir = tempfile::tempdir().unwrap();
     let (src, lib) = (dir.path().join("src"), dir.path().join("lib"));
     std::fs::create_dir_all(&lib).unwrap();
@@ -357,40 +357,8 @@ fn sidecars_are_read_on_import_and_updated_with_decisions() {
 
     // The darktable rating came in with the photo.
     let page = call(&api, "query_photos", json!({ "sort": "captured_asc" }));
-    let (first, second) = (&page["photos"][0], &page["photos"][1]);
-    assert_eq!(first["rating"], 2);
-
-    // Picking both photos updates the imported sidecar and creates the other.
-    call(
-        &api,
-        "set_decisions",
-        json!({ "changes": [{ "photo_id": first["id"], "flag": "pick" }, { "photo_id": second["id"], "flag": "pick", "rating": 5 }] }),
-    );
-    let report = api.flush_sidecars();
-    assert_eq!((report.written, report.failed.len()), (2, 0), "{report:?}");
-
-    let updated = std::fs::read_to_string(lib.join("IMG_7.JPG.xmp")).unwrap();
-    assert!(
-        updated.contains(r#"darktable:xmp_version="5""#),
-        "{updated}"
-    );
-    assert!(
-        updated.contains(r#"xmp:Rating="2""#) && updated.contains(r#"digiKam:PickLabel="3""#),
-        "{updated}"
-    );
-    let created = std::fs::read_to_string(lib.join("IMG_8.JPG.xmp")).unwrap();
-    assert!(created.contains(r#"xmp:Rating="5""#), "{created}");
-    // The new sidecar is now one of the photo's files.
-    let detail = call(&api, "get_photo", json!({ "photo_id": second["id"] }));
-    assert!(
-        detail["files"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| f["path"] == "IMG_8.JPG.xmp"),
-        "{detail}"
-    );
-    assert_eq!(api.flush_sidecars().written, 0);
+    assert_eq!(page["photos"][0]["rating"], 2);
+    assert_eq!(page["photos"][1]["rating"], 0);
 }
 
 #[test]

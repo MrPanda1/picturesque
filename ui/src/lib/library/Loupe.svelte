@@ -11,7 +11,7 @@
     type PhotoDetail,
   } from "../api";
   import { isPair, pairSetting, photoUrl, viewLabel } from "./pair-view.svelte";
-  import { joinPath } from "./sidecars.svelte";
+  import { joinPath } from "../path";
   import type { LibraryStore } from "./store.svelte";
 
   type Flag = "pick" | "reject" | "unflagged";

@@ -212,8 +212,8 @@
               >Or cull a folder where it is, without a library…</button
             >
             <span class="muted small-note"
-              >Nothing is copied; ratings go to XMP sidecars next to the photos
-              (for example a darktable folder or a memory card).</span
+              >Nothing is copied; decisions stay in Picturesque (for example a
+              camera folder or a memory card).</span
             >
           {/if}
         </div>

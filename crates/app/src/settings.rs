@@ -14,7 +14,6 @@ use ts_rs::TS;
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::fs::FileSystem;
 use crate::ports::settings::SettingsStore;
-use crate::ports::sidecars::ColorLabel;
 
 /// Folder structure used until the user picks another template (the first
 /// preset): `2026/2026-10-12/IMG_0042.CR3`.
@@ -31,8 +30,6 @@ pub struct Settings {
     pub library_root: Option<PathBuf>,
     /// Template for paths inside the library.
     pub path_template: String,
-    /// How new XMP sidecars are named.
-    pub sidecar_naming: SidecarNaming,
     /// When photos form a series.
     pub series: SeriesSettings,
     /// How the best photo of a series is chosen.
@@ -50,8 +47,6 @@ pub struct Settings {
     pub open_folder: Option<PathBuf>,
     /// Folders culled in place, most recently opened first.
     pub recent_folders: Vec<RecentFolder>,
-    /// Colour labels written to sidecars.
-    pub labels: LabelSettings,
     /// What clearing a folder after copying may delete (ADR-0014).
     pub delete_after_copy: DeleteAfterCopy,
     /// Whether to offer deleting originals once imported (ADR-0017).
@@ -108,27 +103,6 @@ impl DeleteAfterImport {
         [Self::Never, Self::Ask, Self::Immediately]
             .into_iter()
             .find(|m| m.as_str() == name)
-    }
-}
-
-/// Colour labels written to XMP sidecars, so tools without a pick flag
-/// (darktable) show picks (`docs/reference/settings.rst`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(default)]
-#[ts(export)]
-pub struct LabelSettings {
-    /// For picks; `None` writes no label.
-    pub pick: Option<ColorLabel>,
-    /// For auto-picked photos, written when a folder is finished.
-    pub auto_pick: Option<ColorLabel>,
-}
-
-impl Default for LabelSettings {
-    fn default() -> Self {
-        Self {
-            pick: Some(ColorLabel::Green),
-            auto_pick: Some(ColorLabel::Yellow),
-        }
     }
 }
 
@@ -252,24 +226,11 @@ impl SeriesSettings {
     }
 }
 
-/// How new XMP sidecars are named. Existing sidecars are always updated in place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum SidecarNaming {
-    /// `IMG_0042.CR3.xmp`: read by darktable and digiKam.
-    #[default]
-    FileExtension,
-    /// `IMG_0042.xmp`: read by Lightroom and Bridge.
-    BaseName,
-}
-
 impl Default for Settings {
     fn default() -> Self {
         Self {
             library_root: None,
             path_template: DEFAULT_PATH_TEMPLATE.to_owned(),
-            sidecar_naming: SidecarNaming::default(),
             series: SeriesSettings::default(),
             ranking: RankingSettings::default(),
             import: ImportSettings::default(),
@@ -277,7 +238,6 @@ impl Default for Settings {
             onboarding: OnboardingSettings::default(),
             open_folder: None,
             recent_folders: Vec::new(),
-            labels: LabelSettings::default(),
             delete_after_copy: DeleteAfterCopy::default(),
             delete_after_import: DeleteAfterImport::default(),
             pair_view: PairView::default(),
@@ -295,8 +255,6 @@ pub struct SettingsUpdate {
     #[ts(optional)]
     pub path_template: Option<String>,
     #[ts(optional)]
-    pub sidecar_naming: Option<SidecarNaming>,
-    #[ts(optional)]
     pub series: Option<SeriesSettings>,
     #[ts(optional)]
     pub ranking: Option<RankingSettings>,
@@ -307,8 +265,6 @@ pub struct SettingsUpdate {
     pub auto_pick: Option<AutoPickSettings>,
     #[ts(optional)]
     pub onboarding: Option<OnboardingSettings>,
-    #[ts(optional)]
-    pub labels: Option<LabelSettings>,
     #[ts(optional)]
     pub delete_after_copy: Option<DeleteAfterCopy>,
     #[ts(optional)]
@@ -405,9 +361,6 @@ impl SettingsService {
                 .map_err(|e| SettingsError::Invalid(e.to_string()))?;
             settings.path_template = parsed.as_str().to_owned();
         }
-        if let Some(naming) = update.sidecar_naming {
-            settings.sidecar_naming = naming;
-        }
         if let Some(series) = update.series {
             if !(1..=3600).contains(&series.max_gap_seconds) {
                 return Err(SettingsError::Invalid(format!(
@@ -452,9 +405,6 @@ impl SettingsService {
         }
         if let Some(onboarding) = update.onboarding {
             settings.onboarding = onboarding;
-        }
-        if let Some(labels) = update.labels {
-            settings.labels = labels;
         }
         if let Some(mode) = update.delete_after_import {
             settings.delete_after_import = mode;

@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { folder, jpeg } from "./fixtures";
@@ -42,45 +41,6 @@ test("culls a folder in place and goes back to the library", async ({
     null,
   );
   expect(settings.open_folder).toBe(dir);
-
-  // Decisions go to sidecars next to the originals.
-  await page.locator("[data-photo-id]").first().click();
-  await page.keyboard.press("p");
-  await expect
-    .poll(
-      () =>
-        existsSync(join(dir, "a.JPG.xmp")) ||
-        existsSync(join(dir, "b.JPG.xmp")),
-      { timeout: 10_000 },
-    )
-    .toBe(true);
-
-  // Finishing writes every sidecar and labels the auto-picks.
-  await page.getByTestId("open-finish").click();
-  await page.getByTestId("finish-go").click();
-  await expect(page.getByTestId("finish-result")).toContainText(
-    "every decision is in the XMP sidecars",
-  );
-  // Copy the keepers out, each with a sidecar holding its decision.
-  await page.getByTestId("finish-export").click();
-  const out = folder({});
-  await page.getByTestId("export-keepers").check();
-  await page.getByTestId("export-destination").fill(out);
-  await page.getByTestId("export-start").click();
-  await expect(page.getByTestId("export-status")).toContainText("all verified");
-  const picked = existsSync(join(out, "a.JPG")) ? "a.JPG" : "b.JPG";
-  expect(existsSync(join(out, picked))).toBe(true);
-  expect(existsSync(join(out, `${picked}.xmp`))).toBe(true);
-  await page.getByTestId("export-done").click();
-
-  // Clear the folder: the copied original goes, its copy stays.
-  await page.getByTestId("open-clear").click();
-  await expect(page.getByTestId("clear-summary")).toContainText("Deletes");
-  await page.getByTestId("clear-go").click();
-  await expect(page.getByTestId("clear-result")).toContainText("Deleted");
-  expect(existsSync(join(dir, picked))).toBe(false);
-  expect(existsSync(join(out, picked))).toBe(true);
-  await page.getByRole("button", { name: "Done" }).click();
 
   // Back to the library; the folder is in the recent list.
   await switcher.click();

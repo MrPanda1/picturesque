@@ -1095,7 +1095,7 @@ impl ImportPipeline {
             .library_root
             .ok_or("choose a library folder in Settings")?;
         if settings.open_folder.is_some() {
-            // Nothing is written there but sidecars, which may fail alone.
+            // Nothing is written there by importing.
             self.deps.fs.list_dir(&root).map_err(|reason| {
                 format!("the folder {} is not available ({reason})", root.display())
             })?;
@@ -1350,13 +1350,7 @@ impl ImportPipeline {
             Err(e) => return fail(e.to_string()),
         };
         if let Some(decision) = photo.decision {
-            // In place, the sidecar the decision came from is the user's
-            // other tool's file: leave it as it is until the user decides.
-            let _ = if self.in_place().is_some() {
-                self.deps.catalog.set_decision_saved(photo_id, decision)
-            } else {
-                self.deps.catalog.set_decision(photo_id, decision)
-            };
+            let _ = self.deps.catalog.set_decision(photo_id, decision);
         }
         if let Some(sizes) = self.media_sizes.lock().expect("sizes lock").as_mut() {
             sizes.extend(copied.iter().map(|(f, _)| f.size));
