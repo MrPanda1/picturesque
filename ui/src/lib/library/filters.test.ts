@@ -137,8 +137,6 @@ describe("Filters", () => {
       sharpness: 0.5,
       exposure: 0,
       noise: 0.25,
-      aesthetic: 0,
-      critique: 0.7,
     };
     f.bestOnly = true;
     f.sort = "quality_desc";
@@ -146,14 +144,12 @@ describe("Filters", () => {
     expect(f.toQuery()).toEqual({
       min_sharpness: 0.5,
       min_noise: 0.25,
-      min_critique: 0.7,
       best_only: true,
       sort: "quality_desc",
     });
     expect(f.chips.map((c) => c.label)).toEqual([
       "Sharpness ≥ 50%",
       "Low noise ≥ 25%",
-      "Critique score ≥ 70%",
       "Best only",
     ]);
     f.save();
@@ -164,37 +160,5 @@ describe("Filters", () => {
     f.clear();
     // Sorting is not a filter.
     expect(f.toQuery()).toEqual({ sort: "quality_desc" });
-  });
-
-  it("keeps the search as a chip, outside the query", () => {
-    const f = new Filters(memoryStorage());
-    f.search = "dog on a beach";
-    expect(f.toQuery()).toEqual({});
-    expect(f.active).toBe(true);
-    expect(f.chips.map((c) => c.label)).toEqual(["“dog on a beach”"]);
-    f.chips[0]!.clear();
-    expect(f.search).toBe("");
-  });
-
-  it("filters on AI signals", () => {
-    const storage = memoryStorage();
-    const f = new Filters(storage);
-    f.minScores = { ...f.minScores, aesthetic: 0.5 };
-    f.hideClosedEyes = true;
-    f.people = false;
-    expect(f.toQuery()).toEqual({
-      min_aesthetic: 0.5,
-      hide_closed_eyes: true,
-      people: false,
-    });
-    expect(f.chips.map((c) => c.label)).toEqual([
-      "Aesthetic ≥ 50%",
-      "No closed eyes",
-      "Without people",
-    ]);
-    f.save();
-    expect(new Filters(storage).toQuery()).toEqual(f.toQuery());
-    f.clear();
-    expect(f.toQuery()).toEqual({});
   });
 });

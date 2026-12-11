@@ -7,9 +7,7 @@
 use std::sync::Mutex;
 
 use crate::analysis::AnalysisStatus;
-use crate::critic::background::BackgroundCritiqueStatus;
 use crate::export::{ExportState, ExportStatus};
-use crate::models::{ModelState, ModelView};
 use crate::originals::{OriginalsState, OriginalsStatus};
 use crate::pipeline::PipelineStatus;
 use crate::ports::events::AppEvent;
@@ -18,11 +16,8 @@ use crate::ports::events::AppEvent;
 struct Latest {
     pipeline: Option<PipelineStatus>,
     analysis: Option<AnalysisStatus>,
-    critique: Option<BackgroundCritiqueStatus>,
     export: Option<ExportStatus>,
     originals: Option<OriginalsStatus>,
-    /// Models being downloaded, by id.
-    downloads: Vec<(String, String)>,
 }
 
 /// Tracks the latest progress of every kind of long job.
@@ -36,10 +31,8 @@ impl WorkTracker {
         match event {
             AppEvent::PipelineProgress(s) => latest.pipeline = Some(s.clone()),
             AppEvent::AnalysisProgress(s) => latest.analysis = Some(s.clone()),
-            AppEvent::BackgroundCritiqueProgress(s) => latest.critique = Some(s.clone()),
             AppEvent::ExportProgress(s) => latest.export = Some(s.clone()),
             AppEvent::OriginalsProgress(s) => latest.originals = Some(s.clone()),
-            AppEvent::ModelProgress(m) => latest.model(m),
             AppEvent::SeriesChanged(_) | AppEvent::SidecarProgress(_) => {}
         }
     }
@@ -56,13 +49,6 @@ impl WorkTracker {
 }
 
 impl Latest {
-    fn model(&mut self, m: &ModelView) {
-        self.downloads.retain(|(id, _)| *id != m.id);
-        if m.state == ModelState::Downloading {
-            self.downloads.push((m.id.clone(), m.name.clone()));
-        }
-    }
-
     fn summary(&self) -> Option<String> {
         // Import first: it is what the user waits for.
         if let Some(p) = &self.pipeline
@@ -88,23 +74,12 @@ impl Latest {
         {
             return Some(format!("Exporting {} of {}", e.done, e.total));
         }
-        if let Some((_, name)) = self.downloads.first() {
-            return Some(format!("Downloading {name}"));
-        }
         if let Some(a) = &self.analysis
             && a.running
             && a.paused.is_none()
             && a.analyzed < a.total
         {
             return Some(format!("Analyzing {} of {}", a.analyzed, a.total));
-        }
-        if let Some(c) = &self.critique
-            && c.enabled
-            && c.running
-            && c.paused.is_none()
-        {
-            let done = c.critiqued;
-            return Some(format!("Critiquing {done} of {}", c.total));
         }
         None
     }
@@ -134,8 +109,6 @@ mod tests {
             total,
             running,
             paused: None,
-            waiting_for_models: Vec::new(),
-            ai_unavailable: None,
         }
     }
 
@@ -154,19 +127,6 @@ mod tests {
 
     #[test]
     fn the_summary_names_the_running_job() {
-        let model = |state| ModelView {
-            id: "clip".into(),
-            name: "CLIP".into(),
-            purpose: String::new(),
-            version: 1,
-            license: String::new(),
-            license_url: String::new(),
-            homepage: String::new(),
-            size: 1,
-            state,
-            downloaded: 0,
-            error: None,
-        };
         let cases = [
             (
                 AppEvent::PipelineProgress(pipeline(780, 120)),
@@ -175,10 +135,6 @@ mod tests {
             (
                 AppEvent::AnalysisProgress(analysis(true, 4, 10)),
                 "Analyzing 4 of 10",
-            ),
-            (
-                AppEvent::ModelProgress(model(ModelState::Downloading)),
-                "Downloading CLIP",
             ),
         ];
         for (event, line) in cases {

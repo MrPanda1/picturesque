@@ -77,8 +77,6 @@ fn exports_verified_originals_and_upright_jpegs_with_metadata() {
     let api = Api::new(AppContext {
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
-        critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
-        power: Arc::new(picturesque_infra::power::SystemPower),
         settings_store: catalog.clone(),
         catalog: catalog.clone(),
         fs: Arc::new(StdFileSystem),
@@ -89,11 +87,6 @@ fn exports_verified_originals_and_upright_jpegs_with_metadata() {
         sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
         pixels: Arc::new(VipsPixels),
         analyzers: Vec::new(),
-        inference: Arc::new(picturesque_infra::inference::OrtEngine::new(1)),
-        models: Vec::new(),
-        model_store: Arc::new(picturesque_infra::models::HttpModelStore::new(
-            dir.path().join("models"),
-        )),
         cache_dir: dir.path().join("cache"),
     })
     .unwrap();

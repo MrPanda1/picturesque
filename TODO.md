@@ -9,17 +9,20 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Check Cull in Place picks up new files while open (works)
 - [x] Adapt CLAUDE.md, agents and Claude config for the fork
 - [x] Fix: photos moved out of Review stay in the UI (`scan_source` only adds; reconcile catalog rows against the folder, never delete files)
-- [ ] Remove AI (§2.3), deleting rather than stubbing:
-  - [ ] Critic: `crates/critic`, `app/critic*`, `core/critic_protocol.rs`, `core/critique.rs`, Makefile `critic-libs`
-  - [ ] ONNX runtime: `ort` dependency, `crates/ort-dylib`, model downloads and model-management UI (`app/models*`)
-  - [ ] CLIP, text search, embeddings, similarity (`core/clip*`, `app/search.rs`, `app/embeddings.rs`)
-  - [ ] Faces and eyes (`core/faces.rs`)
-  - [ ] Taste and scoring (`core/taste.rs`, `app/taste.rs`, `core/ranking.rs`, `core/quality.rs` if AI-only), insights
-  - [ ] AI settings, screens, docs pages
-  - [ ] Keep non-AI perceptual hashing for series (`core/hash.rs`)
+- [x] Remove AI (§2.3), deleting rather than stubbing:
+  - [x] Critic: `crates/critic`, `app/critic*`, `core/critic_protocol.rs`, `core/critique.rs`, Makefile `critic-libs`
+  - [x] ONNX runtime: `ort` dependency, `crates/ort-dylib`, model downloads and model-management UI (`app/models*`)
+  - [x] CLIP, text search, embeddings, similarity (`core/clip*`, `app/search.rs`, `app/embeddings.rs`)
+  - [x] Faces and eyes (`core/faces.rs`)
+  - [x] Taste, insights; ranking and auto-pick now use technical scores only
+  - [x] AI settings and screens (Settings, setup wizard, loupe, filters, search box, Insights tab)
+  - [ ] AI docs pages and ADR notes (ADR-0006, 0015, 0016 superseded)
+  - [x] Keep non-AI perceptual hashing for series (`core/hash.rs`)
+  - Note: the AI columns of `photo_score` (`aesthetic`, `eyes_closed`, `faces`, `critique`) stay in shipped migrations and are no longer written.
+  - Note: infra and devserver tests compile but were not run (WSL lacks libvips/LibRaw to link); run them on Windows.
 - [ ] Decide what else from upstream goes: Clean library and import-copy mode, export, templates, reverse geocoder (ask first)
 - [ ] Disable XMP sidecar writing (§10)
-- [ ] Simplify the Makefile for Windows once the AI crates are gone
+- [ ] Simplify the Makefile for Windows (AI targets already removed)
 
 ## Phase 2 — Review interface
 
@@ -29,7 +32,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [ ] Show filename, position and the count of photos awaiting review
 - [ ] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
 - [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
-- [ ] Series grouping default threshold of 10 seconds (§5.1)
+- [x] Series grouping default threshold of 10 seconds (§5.1)
 - [ ] Check new arrivals don't jump the current position or break series (§4.3)
 
 ## Phase 3 — Immediate file routing
@@ -56,7 +59,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 
 ## Phase 5 — Packaging and deployment
 
-- [ ] Windows installer (`npx tauri build --bundles msi,nsis`) without the critic config
+- [ ] Windows installer (`npx tauri build --bundles msi,nsis`)
 - [ ] Test on a clean Windows install
 - [ ] Verify with the actual printer software
 - [ ] Docs: setup and routine use; remove upstream pages that no longer apply

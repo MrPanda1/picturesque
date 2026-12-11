@@ -77,21 +77,6 @@ pub struct PhotoQuery {
     /// Hide photos that are in a series but not its best photo.
     #[ts(optional)]
     pub best_only: Option<bool>,
-    /// Minimum aesthetic score, 0–1; photos not analyzed by the CLIP model
-    /// never match.
-    #[ts(optional)]
-    pub min_aesthetic: Option<f32>,
-    /// Minimum critique score, 0–1 (the critic's rating as a percentile of
-    /// the library's critiques); photos without a critique never match.
-    #[ts(optional)]
-    pub min_critique: Option<f32>,
-    /// Hide photos where someone important has closed eyes.
-    #[ts(optional)]
-    pub hide_closed_eyes: Option<bool>,
-    /// `true`: only photos with faces; `false`: only photos without (or
-    /// not yet analyzed by the face models).
-    #[ts(optional)]
-    pub people: Option<bool>,
     /// Only these photos (at most 1000).
     #[ts(optional, type = "number[]")]
     pub photo_ids: Option<Vec<i64>>,
@@ -126,8 +111,6 @@ impl PhotoQuery {
             ("min_sharpness", self.min_sharpness),
             ("min_exposure", self.min_exposure),
             ("min_noise", self.min_noise),
-            ("min_aesthetic", self.min_aesthetic),
-            ("min_critique", self.min_critique),
         ] {
             if value.is_some_and(|v| !(0.0..=1.0).contains(&v)) {
                 return Err(format!("`{name}` must be between 0 and 1."));
@@ -183,13 +166,6 @@ pub struct PhotoSummary {
     pub series_size: u32,
     /// Combined quality score, 0–1; `null` until analyzed.
     pub quality: Option<f32>,
-    /// Aesthetic score, 0–1, once the CLIP model ran.
-    pub aesthetic: Option<f32>,
-    /// Whether someone important has closed eyes; `null` when undecided
-    /// or without faces.
-    pub eyes_closed: Option<bool>,
-    /// Faces found (0 also before the face models ran).
-    pub faces: u32,
     /// Suggested as a keeper by auto-pick. It shows as *auto-picked* while
     /// the photo is unflagged; the user's pick or reject wins.
     pub keeper: bool,
@@ -303,22 +279,9 @@ pub struct PhotoDetail {
     pub files: Vec<PhotoFileView>,
     /// Technical scores, once analyzed.
     pub quality: Option<crate::analysis::technical::QualityView>,
-    /// How good the photo looks, once the CLIP model analyzed it.
-    pub aesthetic: Option<crate::analysis::clip::AestheticView>,
-    /// How well the photo matches the user's taste, 0–1, once enough picks
-    /// and rejects taught it (`taste_status`).
-    pub taste: Option<f32>,
-    /// The critique's percentile among the library's critiques, 0–1; null
-    /// without a critique or while critiques are off.
-    pub critique_score: Option<f32>,
-    /// Faces found, largest first; `null` until the face models analyzed
-    /// the photo.
-    pub faces: Option<Vec<crate::analysis::faces::FaceView>>,
     /// Combined quality, 0–1, from every analysis so far
     /// (`core::ranking::photo_quality`); `null` before technical analysis.
     pub score: Option<f32>,
-    /// Why the photo scored as it did, most important first.
-    pub reasons: Vec<crate::explain::ReasonView>,
 }
 
 /// Arguments of commands that act on one photo.
@@ -443,12 +406,7 @@ impl PhotoDetail {
             flag: decision.flag,
             rating: decision.rating.stars(),
             quality: None,
-            aesthetic: None,
-            taste: None,
-            critique_score: None,
-            faces: None,
             score: None,
-            reasons: Vec::new(),
             files: photo
                 .assets
                 .iter()
@@ -497,8 +455,6 @@ mod tests {
         assert!(q(|q| q.photo_ids = Some(vec![1; 1000])).is_ok());
         assert!(q(|q| q.min_sharpness = Some(1.5)).is_err());
         assert!(q(|q| q.min_noise = Some(f32::NAN)).is_err());
-        assert!(q(|q| q.min_critique = Some(1.5)).is_err());
-        assert!(q(|q| q.min_critique = Some(0.5)).is_ok());
         assert!(q(|q| q.min_exposure = Some(0.0)).is_ok());
     }
 

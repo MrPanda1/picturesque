@@ -1,16 +1,11 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
-  import Critique from "./Critique.svelte";
   import SeriesRibbon from "./SeriesRibbon.svelte";
   import { SeriesStrip, stripPrefs } from "./series-strip.svelte";
   import {
     ApiError,
     canReveal,
-    criticStatus,
-    critiquePhoto,
-    getCritique,
     getPhoto,
-    type CriticStatus,
     revealInFolder,
     type PairView,
     type PhotoDetail,
@@ -84,13 +79,6 @@
   function toggleCompare() {
     if (inSeries) stripPrefs.compareBest = !stripPrefs.compareBest;
   }
-  /** Whether critiques are on; checked once per loupe. */
-  let critic = $state<CriticStatus | null>(null);
-  $effect(() => {
-    criticStatus()
-      .then((s) => (critic = s))
-      .catch(() => {});
-  });
   const PAIR_BUTTONS: [PairView, string][] = [
     ["image", "Show the camera's JPEG (R)"],
     ["raw", "Show the RAW (R)"],
@@ -477,10 +465,7 @@
           {/if}
           {#if detail.score !== null}
             <dt>Score</dt>
-            <dd
-              data-testid="loupe-score"
-              title="Combined quality: technical, aesthetic and faces"
-            >
+            <dd data-testid="loupe-score" title="Combined technical quality">
               {percent(detail.score)}
             </dd>
           {/if}
@@ -493,45 +478,6 @@
               Sharpness {percent(detail.quality.sharpness)} · Exposure {percent(
                 detail.quality.exposure,
               )} · Low noise {percent(detail.quality.noise)}
-            </dd>
-          {/if}
-          {#if detail.aesthetic}
-            <dt>Aesthetic</dt>
-            <dd
-              data-testid="loupe-aesthetic"
-              title={`Rated ${detail.aesthetic.rating.toFixed(1)} of 10 by the aesthetic model`}
-            >
-              {percent(detail.aesthetic.score)}
-            </dd>
-          {/if}
-          {#if detail.critique_score !== null}
-            <dt>Critic</dt>
-            <dd
-              data-testid="loupe-critic"
-              title="Where the critic ranks it among your critiqued photos"
-            >
-              {percent(detail.critique_score)}
-            </dd>
-          {/if}
-          {#if detail.taste !== null}
-            <dt>Your taste</dt>
-            <dd
-              data-testid="loupe-taste"
-              title="How much it looks like the photos you pick rather than the ones you reject"
-            >
-              {percent(detail.taste)}
-            </dd>
-          {/if}
-          {#if detail.faces && detail.faces.length > 0}
-            {@const closed = detail.faces.filter((f) => f.eyes_closed).length}
-            <dt>Faces</dt>
-            <dd data-testid="loupe-faces">
-              {detail.faces.length}
-              {detail.faces.length === 1 ? "face" : "faces"}{closed > 0
-                ? ` · ${closed} with closed eyes`
-                : ""} · sharpest {percent(
-                Math.max(...detail.faces.map((f) => f.sharpness)),
-              )}
             </dd>
           {/if}
           {#if detail.width && detail.height}<dt>Size</dt>
@@ -564,30 +510,6 @@
         </dl>
       {:else if detailError}
         <p class="error-text">{detailError}</p>
-      {/if}
-      {#if detail && detail.reasons.length > 0}
-        <h3 class="why">Why this score</h3>
-        <ul class="reasons" data-testid="loupe-reasons">
-          {#each detail.reasons as reason (reason.text)}
-            <li class={reason.tone}>
-              <span class="mark" aria-hidden="true"
-                >{#if reason.tone === "good"}<Icon
-                    name="check"
-                  />{:else if reason.tone === "bad"}<Icon
-                    name="x-mark"
-                  />{:else}•{/if}</span
-              >{reason.text}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if photo}
-        <Critique
-          photoId={photo.id}
-          status={critic}
-          load={getCritique}
-          run={critiquePhoto}
-        />
       {/if}
       <p class="keys muted">
         ← → move · P or ↑ pick · X or ↓ reject · U unflag · 0–5 stars ·
@@ -846,50 +768,6 @@
 
   .file {
     margin-bottom: 0.2rem;
-  }
-
-  .why {
-    margin: 1.2rem 0 0.4rem;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #9a9a94;
-  }
-
-  .reasons {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-
-  .reasons li {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .mark {
-    width: 1rem;
-    flex-shrink: 0;
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    font-weight: 700;
-    --icon-size: 0.95rem;
-  }
-
-  .reasons .good .mark {
-    color: #3fb36b;
-  }
-
-  .reasons .bad .mark {
-    color: #ef6a5b;
-  }
-
-  .reasons .info .mark {
-    color: #9a9a94;
   }
 
   .keys {

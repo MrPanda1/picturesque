@@ -17,10 +17,7 @@ picturesque-app = { path = "crates/app" }
 picturesque-infra = { path = "crates/infra" }
 picturesque-devserver = { path = "crates/devserver" }
 serde = { version = "1.0.228", features = ["derive"] }
-# preserve_order: the critic's JSON Schema key order decides what the model
-# writes first (crates/app/src/critic/prompt.rs). Adds `indexmap` (MIT or
-# Apache-2.0), which the lockfile already has through schemars.
-serde_json = { version = "1.0.151", features = ["preserve_order"] }
+serde_json = "1.0.151"
 rusqlite = { version = "0.40.2", features = ["bundled"] }
 tempfile = "3.27.0"
 kamadak-exif = "0.6.1"
@@ -37,16 +34,8 @@ tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "net", "s
 tower = { version = "0.5.3", features = ["util"] }
 http-body-util = "0.1"
 futures-util = { version = "0.3.34", default-features = false }
-ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
-sha2 = "0.10.9"
 fs4 = "1.1.0"
 notify = "8.2.0"
-# llama.cpp for the critic helper (ADR-0016); GPU features per target in
-# crates/critic.
-llama-cpp-2 = { version = "=0.1.160", default-features = false, features = ["common", "mtmd", "dynamic-backends"] }
-# ONNX Runtime, statically linked from prebuilt binaries downloaded at build
-# time; execution-provider features are chosen per target in infra.
-ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "download-binaries", "tls-rustls", "copy-dylibs", "api-24"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -57,12 +46,6 @@ all = { level = "warn", priority = -1 }
 
 # Native and hashing code is slow unoptimized; keep debug builds and tests
 # representative.
-# Release llama.cpp in dev builds too: its build script picks CMake's build
-# type from `debug`.
-[profile.dev.package.llama-cpp-sys-2]
-opt-level = 3
-debug = false
-
 [profile.dev.package.libsqlite3-sys]
 opt-level = 3
 

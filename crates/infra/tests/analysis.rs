@@ -23,8 +23,6 @@ fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
     Api::new(AppContext {
         pipeline_store: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
-        critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
-        power: Arc::new(picturesque_infra::power::SystemPower),
         settings_store: catalog.clone(),
         catalog: catalog.clone(),
         fs: Arc::new(StdFileSystem),
@@ -35,11 +33,6 @@ fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
         sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
         pixels: Arc::new(VipsPixels),
         analyzers: picturesque_app::analysis::default_analyzers(),
-        inference: Arc::new(picturesque_infra::inference::OrtEngine::new(1)),
-        models: Vec::new(),
-        model_store: Arc::new(picturesque_infra::models::HttpModelStore::new(
-            cache_dir.join("models"),
-        )),
         cache_dir,
     })
     .unwrap()
@@ -117,9 +110,6 @@ fn scores_separate_sharp_from_blurred_photos() {
         api.call("analysis_status", Value::Null).unwrap(),
         json!({
             "analyzed": 2, "total": 2, "running": false, "paused": null,
-            // No AI model is downloaded here.
-            "waiting_for_models": ["AI scores and similar photos", "faces and closed eyes"],
-            "ai_unavailable": null,
         })
     );
 }

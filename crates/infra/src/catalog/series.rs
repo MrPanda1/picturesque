@@ -210,22 +210,11 @@ impl SqliteCatalog {
         tx.execute("DELETE FROM photo_score", []).map_err(storage)?;
         {
             let mut insert = tx
-                .prepare(
-                    "INSERT INTO photo_score (photo_id, score, aesthetic, eyes_closed, faces, keeper, critique)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                )
+                .prepare("INSERT INTO photo_score (photo_id, score, keeper) VALUES (?1, ?2, ?3)")
                 .map_err(storage)?;
             for s in scores {
                 insert
-                    .execute(params![
-                        s.id.0,
-                        f64::from(s.score),
-                        s.aesthetic.map(f64::from),
-                        s.eyes_closed,
-                        s.faces,
-                        s.keeper,
-                        s.critique.map(f64::from)
-                    ])
+                    .execute(params![s.id.0, f64::from(s.score), s.keeper])
                     .map_err(storage)?;
             }
         }

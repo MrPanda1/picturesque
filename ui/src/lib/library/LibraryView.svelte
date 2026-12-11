@@ -10,7 +10,6 @@
   import DarktableNote from "../session/DarktableNote.svelte";
   import ClearDialog from "../session/ClearDialog.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
-  import { waitingNote } from "../analysis/models";
   import Tour from "../tour/Tour.svelte";
   import { CULLING_TOUR } from "../tour/steps";
   import RejectsMove from "./RejectsMove.svelte";
@@ -26,8 +25,6 @@
   interface Props {
     /** Opens the import activity. */
     onimport?: () => void;
-    /** Opens Settings (to download AI models). */
-    onsettings?: () => void;
     /** Opens the setup wizard. */
     onsetup?: () => void;
     /** Whether an output (library) folder is set; importing waits for one. */
@@ -55,7 +52,6 @@
 
   let {
     onimport,
-    onsettings,
     onsetup,
     hasLibrary = true,
     tour = false,
@@ -78,50 +74,17 @@
   const sidecars = new SidecarProgress(api);
   let showFilters = $state(true);
 
-  /** The search box's text; searching starts on Enter. */
-  let searchText = $state(filters.search);
-  let searchInput: HTMLInputElement | undefined = $state();
-  let searchError = $state<string | null>(null);
-  let searching = $state(false);
-  let searchRun = 0;
-
-  /** Shows the photos matching the filters, or the search results. */
-  async function apply(query: api.PhotoQuery, text: string) {
-    const run = ++searchRun;
-    if (!text) {
-      searchError = null;
-      searching = false;
-      return store.setFilter(query);
-    }
-    searching = true;
-    try {
-      const found = await api.searchPhotos(text);
-      if (run !== searchRun) return;
-      searchError = null;
-      await store.setFilter(query, {
-        ids: found.map((f) => f.photo_id),
-        label: `Matching “${text}”`,
-      });
-    } catch (e) {
-      if (run === searchRun) searchError = api.ApiError.from(e).message;
-    } finally {
-      if (run === searchRun) searching = false;
-    }
-  }
-
   // Reload whenever the filters change; indices change, so selection resets.
   let lastFilter: string | null = null;
   $effect(() => {
     const query = filters.toQuery();
-    const text = filters.search;
-    const key = JSON.stringify([query, text]);
+    const key = JSON.stringify(query);
     if (key === lastFilter) return;
     const first = lastFilter === null;
     lastFilter = key;
     filters.save();
-    searchText = text;
     if (!first) selection.clear();
-    void apply(query, text);
+    void store.setFilter(query);
   });
 
   /** Ids of the selected photos that are loaded. */
@@ -392,11 +355,6 @@
     // view handles its own keys.
     if (!section?.offsetParent || compare || exporting || finishing || clearing)
       return;
-    if (e.key === "/" && loupe === null) {
-      e.preventDefault();
-      searchInput?.focus();
-      return;
-    }
     let used = cull(e);
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
     if (!used && !e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
@@ -495,44 +453,9 @@
         onclick={() => (showFilters = !showFilters)}
         data-testid="toggle-filters"><Icon name="funnel" /> Filters</button
       >
-      <form
-        class="search"
-        role="search"
-        onsubmit={(e) => {
-          e.preventDefault();
-          filters.search = searchText.trim();
-        }}
-      >
-        <Icon name="magnifying-glass" /><input
-          type="search"
-          bind:value={searchText}
-          bind:this={searchInput}
-          placeholder="Search photos… (/)"
-          aria-label="Search photos by description"
-          data-testid="search"
-          oninput={() => {
-            // Clearing the box (also with its ✕) ends the search.
-            if (!searchText) filters.search = "";
-          }}
-          onkeydown={(e) => {
-            if (e.key === "Escape") {
-              searchText = "";
-              filters.search = "";
-              searchInput?.blur();
-            }
-          }}
-        />
-      </form>
       <span data-testid="library-count"
-        >{searching
-          ? "Searching…"
-          : `${store.total} ${store.total === 1 ? "photo" : "photos"}`}</span
+        >{`${store.total} ${store.total === 1 ? "photo" : "photos"}`}</span
       >
-      {#if searchError}
-        <span class="error-text" role="alert" data-testid="search-error"
-          >{searchError}</span
-        >
-      {/if}
       {#each filters.chips as chip (chip.label)}
         <span class="chip"
           >{chip.label}
@@ -647,24 +570,6 @@
             >
           {/if}
         {/if}
-        {#if analysis.status?.ai_unavailable}
-          <!-- #154: the AI runtime cannot run on this processor. -->
-          <button
-            class="link warn"
-            onclick={() => onsettings?.()}
-            title={analysis.status.ai_unavailable}
-            data-testid="analysis-ai-unavailable"
-            ><Icon name="exclamation-triangle" /> AI analysis unavailable</button
-          >
-        {:else if analysis.status && analysis.status.waiting_for_models.length > 0}
-          <button
-            class="link warn"
-            onclick={() => onsettings?.()}
-            title={waitingNote(analysis.status.waiting_for_models)}
-            data-testid="analysis-needs-models"
-            ><Icon name="exclamation-triangle" /> AI analysis needs models</button
-          >
-        {/if}
         {#if seriesError}
           <span class="error-text" role="alert">{seriesError}</span>
         {/if}
@@ -703,9 +608,7 @@
         {#if store.total === 0}
           <div class="no-match">
             <p class="muted" data-testid="no-match">
-              {filters.search
-                ? `No photos match “${filters.search}”.`
-                : "No photos match these filters."}
+              No photos match these filters.
             </p>
             {#if filters.active}
               <button
@@ -749,9 +652,7 @@
     {/if}
     {#if exporting}
       <ExportDialog
-        view={filters.search
-          ? { photo_ids: store.photos.map((p) => p.id) }
-          : filters.toQuery()}
+        view={filters.toQuery()}
         viewCount={store.total}
         selected={selectedIds}
         picks={store.facets.flags.find((f) => f.flag === "pick")?.count ?? 0}
@@ -842,28 +743,6 @@
     justify-content: flex-end;
     align-items: center;
     gap: 0.5rem 0.75rem;
-  }
-
-  /* The magnifier sits inside the box, on the left. */
-  .search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    color: var(--muted);
-    --icon-size: 1rem;
-  }
-
-  .search :global(.icon) {
-    position: absolute;
-    left: 0.55rem;
-    pointer-events: none;
-  }
-
-  .search input {
-    width: 14rem;
-    height: 2rem;
-    padding: 0.25rem 0.6rem 0.25rem 1.9rem;
-    font-size: 0.88rem;
   }
 
   .small {

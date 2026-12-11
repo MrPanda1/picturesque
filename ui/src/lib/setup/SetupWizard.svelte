@@ -7,7 +7,6 @@
     Settings,
     TemplatePresetView,
   } from "../api";
-  import ModelList from "../ai/ModelList.svelte";
   import PathInput from "../components/PathInput.svelte";
   import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
 
@@ -43,7 +42,7 @@
     else if (picked[0]) await openInPlace(picked[0]);
   }
 
-  const STEPS = ["Output folder", "Your photos", "AI models"] as const;
+  const STEPS = ["Output folder", "Your photos"] as const;
   let step = $state(0);
 
   let saved = $state<Settings | null>(null);
@@ -236,7 +235,7 @@
           {/each}
         </fieldset>
       </section>
-    {:else if step === 1}
+    {:else}
       <section aria-label="Your photos">
         <h3>Where are your photos now?</h3>
         <p class="muted">
@@ -309,17 +308,6 @@
             data-testid="setup-add-source">Add</button
           >
         </div>
-      </section>
-    {:else}
-      <section aria-label="AI models">
-        <h3>Download AI models? (optional)</h3>
-        <p class="muted">
-          Aesthetic scores, similar photos, text search and closed-eye detection
-          need AI models. They are downloaded once, then run on this computer
-          offline. Downloads continue in the background; you can also get them
-          later in Settings → AI models.
-        </p>
-        <ModelList />
       </section>
     {/if}
 

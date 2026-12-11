@@ -3,15 +3,12 @@
 use std::sync::{Arc, OnceLock};
 
 use crate::analysis::AnalysisService;
-use crate::embeddings::EmbeddingIndex;
-use crate::models::ModelState;
 use crate::ports::events::{AppEvent, EventSink};
 use crate::series::SeriesService;
 
 /// Forwards events to the UI and starts follow-up work:
 ///
-/// - a photo was analyzed: recompute series (debounced), reload embeddings;
-/// - a model was downloaded or removed: analyzers using it start or stop.
+/// - a photo was analyzed: recompute series (debounced).
 ///
 /// Services are set after construction because they emit through this
 /// sink themselves.
@@ -19,7 +16,6 @@ pub struct EventHooks {
     pub inner: Arc<dyn EventSink>,
     pub analysis: OnceLock<Arc<AnalysisService>>,
     pub series: OnceLock<Arc<SeriesService>>,
-    pub embeddings: OnceLock<Arc<EmbeddingIndex>>,
 }
 
 impl EventHooks {
@@ -28,7 +24,6 @@ impl EventHooks {
             inner,
             analysis: OnceLock::new(),
             series: OnceLock::new(),
-            embeddings: OnceLock::new(),
         }
     }
 }
@@ -47,29 +42,12 @@ impl EventSink for EventHooks {
                 if let Some(series) = self.series.get() {
                     series.notify();
                 }
-                if let Some(embeddings) = self.embeddings.get() {
-                    embeddings.invalidate();
-                }
-            }
-            // A model came or went: analyzers using it start or stop.
-            AppEvent::ModelProgress(model)
-                if matches!(
-                    model.state,
-                    ModelState::Installed | ModelState::NotInstalled
-                ) =>
-            {
-                if let Some(analysis) = self.analysis.get() {
-                    analysis.wake();
-                    analysis.report();
-                }
             }
             AppEvent::SeriesChanged(_)
-            | AppEvent::ModelProgress(_)
             | AppEvent::ExportProgress(_)
             | AppEvent::OriginalsProgress(_)
             | AppEvent::PipelineProgress(_)
-            | AppEvent::SidecarProgress(_)
-            | AppEvent::BackgroundCritiqueProgress(_) => {}
+            | AppEvent::SidecarProgress(_) => {}
         }
     }
 }

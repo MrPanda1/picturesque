@@ -74,7 +74,6 @@ pub fn run() {
                 app.path().app_cache_dir()?,
                 catalog.clone(),
                 Arc::new(TauriEvents(app.handle().clone())),
-                picturesque_app::models::catalog(),
             );
             let host = Host::start(Arc::new(sessions), catalog)?;
             app.manage(Arc::new(host));

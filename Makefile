@@ -1,4 +1,4 @@
-.PHONY: ort-dylib critic-libs screenshots dist dist-deb dist-rpm dist-appimage dist-linux dist-macos dist-windows smoke help format format-check test lint build doc check clean ui-deps ui-check e2e bindings-check dev-web app-dev docs docs-serve docs-check
+.PHONY: screenshots dist dist-deb dist-rpm dist-appimage dist-linux dist-macos dist-windows smoke help format format-check test lint build doc check clean ui-deps ui-check e2e bindings-check dev-web app-dev docs docs-serve docs-check
 
 DOCS_DIR := docs
 SPHINX := uv run --project $(DOCS_DIR) --frozen
@@ -15,8 +15,6 @@ help:
 	@echo "  doc           Build Rust API docs with warnings as errors"
 	@echo "  check         format-check + lint + test + build + ui-check"
 	@echo "  ui-deps       Install front-end dependencies and the Playwright browser"
-	@echo "  ort-dylib     Make ONNX Runtime's shared library (Linux x86-64; ORT_PROFILE=release)"
-	@echo "  critic-libs   Build the critic helper with llama.cpp into target/<profile>/critic"
 	@echo "  ui-check      Front-end type check, lint, format check and tests"
 	@echo "  e2e           Browser end-to-end tests against the dev server (Playwright)"
 	@echo "  bindings-check Fail if generated TypeScript API types are out of date"
@@ -43,25 +41,14 @@ format:
 format-check:
 	cargo fmt --all --check
 
-# ONNX Runtime as a shared library, loaded at first use on Linux x86-64
-# (ADR-0015); a no-op elsewhere. ORT_PROFILE is debug or release.
-ORT_PROFILE ?= debug
-ort-dylib:
-	scripts/ort-dylib.sh $(ORT_PROFILE)
-
-# The built-in critic's helper with llama.cpp's libraries and backends, in
-# target/<profile>/critic (ADR-0016).
-critic-libs:
-	scripts/critic-libs.sh $(ORT_PROFILE)
-
-test: ort-dylib
+test:
 	cargo test --workspace --all-targets $(CARGO_FLAGS)
 	cargo test --workspace --doc $(CARGO_FLAGS)
 
 lint:
 	cargo clippy --workspace --all-targets --all-features $(CARGO_FLAGS) -- -D warnings
 
-build: ort-dylib
+build:
 	cargo build --workspace --all-targets $(CARGO_FLAGS)
 
 doc:
@@ -78,7 +65,7 @@ ui-check:
 	npm run lint -w ui
 	npm run test -w ui
 
-e2e: ort-dylib critic-libs
+e2e:
 	npm run e2e -w ui
 
 # ts-rs regenerates ui/src/lib/api/generated when tests run.
@@ -87,18 +74,16 @@ bindings-check: test
 	@test -z "$$(git ls-files --others --exclude-standard -- ui/src/lib/api/generated)" || \
 		(echo "untracked generated bindings; commit them" && exit 1)
 
-dev-web: ort-dylib critic-libs
+dev-web:
 	cargo build -p picturesque-devserver
 	trap 'kill 0' EXIT INT TERM; \
 		cargo run --quiet -p picturesque-devserver & \
 		npm run dev -w ui
 
-# Screenshots for the website and docs (docs/development/website.rst): a
-# demo card from CC0 photos, imported into an empty dev server whose models
+# demo card from CC0 photos, imported into an empty dev server.
 # are kept between runs.
 SHOTS := target/screenshots
 screenshots:
-	scripts/ort-dylib.sh release
 	cargo build --release -p picturesque-devserver
 	python3 scripts/screenshots/build-demo.py $(SHOTS)/card
 	rm -rf $(SHOTS)/data/catalog.sqlite* $(SHOTS)/data/cache $(SHOTS)/library $(SHOTS)/Iceland
@@ -115,7 +100,6 @@ screenshots:
 # The real app on a virtual display; WAYLAND_DISPLAY is cleared so no
 # window reaches a real screen.
 smoke:
-	scripts/ort-dylib.sh release
 	npx tauri build --no-bundle
 	@# Start Xvfb unless one is running (a socket alone may be stale).
 	@if ! { [ -e /tmp/.X99-lock ] && kill -0 $$(tr -d ' ' < /tmp/.X99-lock) 2>/dev/null; }; then \
@@ -125,7 +109,7 @@ smoke:
 	env -u WAYLAND_DISPLAY DISPLAY=:99 GDK_BACKEND=x11 \
 		node ui/smoke/app-smoke.mjs target/release/picturesque-desktop target/smoke-results
 
-app-dev: ort-dylib critic-libs
+app-dev:
 	npx tauri dev
 
 # Installers (docs/development/packaging.rst). Each must be built on the OS
@@ -151,39 +135,29 @@ endif
 
 dist-deb:
 	$(call require-os,Linux)
-	scripts/ort-dylib.sh release
-	scripts/critic-libs.sh release
 	npx tauri build --bundles deb
 
 dist-rpm:
 	$(call require-os,Linux)
-	scripts/ort-dylib.sh release
-	scripts/critic-libs.sh release
 	npx tauri build --bundles rpm
 
 # linuxdeploy runs extracted so no FUSE is needed.
 dist-appimage:
 	$(call require-os,Linux)
-	scripts/ort-dylib.sh release
-	scripts/critic-libs.sh release
 	APPIMAGE_EXTRACT_AND_RUN=1 npx tauri build --bundles appimage
 
 dist-linux:
 	$(call require-os,Linux)
-	scripts/ort-dylib.sh release
-	scripts/critic-libs.sh release
 	APPIMAGE_EXTRACT_AND_RUN=1 npx tauri build --bundles deb,rpm,appimage
 
 dist-macos:
 	$(call require-os,Darwin)
-	scripts/critic-libs.sh release
 	npx tauri build --bundles app
 	scripts/bundle-macos.sh
 
 dist-windows:
 	$(call require-os,Windows)
-	scripts/critic-libs.sh release
-	npx tauri build --bundles msi,nsis --config src-tauri/tauri.critic.windows.conf.json
+	npx tauri build --bundles msi,nsis
 
 clean:
 	cargo clean

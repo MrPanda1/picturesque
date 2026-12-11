@@ -30,9 +30,6 @@ function photo(
     best_in_series: false,
     series_size: 0,
     quality: null,
-    aesthetic: null,
-    eyes_closed: null,
-    faces: 0,
     keeper: false,
   };
 }

@@ -120,15 +120,11 @@ fn sample() -> SqliteCatalog {
     c
 }
 
-/// A combined score without AI signals.
+/// A combined score.
 fn score(id: i64, score: f32) -> PhotoScore {
     PhotoScore {
         id: PhotoId(id),
         score,
-        aesthetic: Some(score),
-        critique: None,
-        eyes_closed: None,
-        faces: 0,
         keeper: false,
     }
 }
@@ -588,11 +584,7 @@ fn queries_over_ten_thousand_photos_are_fast() {
         .unwrap();
     }
     let all_scores: Vec<PhotoScore> = (0..10_000u64)
-        .map(|n| PhotoScore {
-            eyes_closed: Some(n % 10 == 0),
-            faces: (n % 3) as u32,
-            ..score(n as i64 + 1, ((n * 7919) % 1000) as f32 / 1000.0)
-        })
+        .map(|n| score(n as i64 + 1, ((n * 7919) % 1000) as f32 / 1000.0))
         .collect();
     c.replace_scores(&all_scores).unwrap();
     let queries = [
@@ -1032,59 +1024,6 @@ fn score_thresholds_best_only_and_quality_sort() {
 }
 
 #[test]
-fn ai_signals_filter_and_show_in_summaries() {
-    let c = sample();
-    c.replace_scores(&[
-        PhotoScore {
-            aesthetic: Some(0.8),
-            critique: None,
-            eyes_closed: Some(false),
-            faces: 2,
-            ..score(1, 0.9)
-        },
-        PhotoScore {
-            aesthetic: Some(0.3),
-            critique: None,
-            eyes_closed: Some(true),
-            faces: 1,
-            ..score(2, 0.4)
-        },
-        PhotoScore {
-            aesthetic: None,
-            critique: None,
-            ..score(3, 0.5)
-        },
-    ])
-    .unwrap();
-    let q = |f: &dyn Fn(&mut PhotoQuery)| {
-        let mut q = PhotoQuery::default();
-        f(&mut q);
-        ids(&c, q)
-    };
-    assert_eq!(q(&|q| q.min_aesthetic = Some(0.5)), [1]);
-    assert_eq!(q(&|q| q.hide_closed_eyes = Some(true)), [1, 3, 5, 6, 4]);
-    assert_eq!(q(&|q| q.people = Some(true)), [1, 2]);
-    assert_eq!(q(&|q| q.people = Some(false)), [3, 5, 6, 4]);
-    let facets = c
-        .facets(Some(&PhotoQuery {
-            people: Some(true),
-            ..Default::default()
-        }))
-        .unwrap();
-    assert_eq!(facets.total, 2);
-
-    let photos = c.query(&PhotoQuery::default()).unwrap().photos;
-    let by_id = |id: i64| photos.iter().find(|p| p.id == id).unwrap();
-    assert_eq!(by_id(1).aesthetic, Some(0.8));
-    assert_eq!((by_id(1).eyes_closed, by_id(1).faces), (Some(false), 2));
-    assert_eq!((by_id(2).eyes_closed, by_id(2).faces), (Some(true), 1));
-    assert_eq!(
-        (by_id(4).aesthetic, by_id(4).eyes_closed, by_id(4).faces),
-        (None, None, 0)
-    );
-}
-
-#[test]
 fn auto_picked_photos_are_keepers_without_a_flag() {
     use picturesque_core::decision::{Decision, Flag};
     let c = sample();
@@ -1251,41 +1190,4 @@ fn auto_picked_works_with_stacked_series() {
     )
     .unwrap();
     assert_eq!(ids(&c, query), [2]);
-}
-
-#[test]
-fn the_critique_score_filters_and_photos_without_one_never_match() {
-    let c = sample();
-    c.replace_scores(&[
-        PhotoScore {
-            critique: Some(0.9),
-            ..score(1, 0.9)
-        },
-        PhotoScore {
-            critique: Some(0.4),
-            ..score(2, 0.4)
-        },
-        score(3, 0.5),
-    ])
-    .unwrap();
-    // (minimum, matching photos)
-    let cases = [
-        (0.0, vec![1, 2]),
-        (0.4, vec![1, 2]),
-        (0.5, vec![1]),
-        (0.9, vec![1]),
-        (1.0, vec![]),
-    ];
-    for (min, expected) in cases {
-        let got = ids(
-            &c,
-            PhotoQuery {
-                min_critique: Some(min),
-                ..Default::default()
-            },
-        );
-        let mut got_sorted = got.clone();
-        got_sorted.sort_unstable();
-        assert_eq!(got_sorted, expected, "min {min}");
-    }
 }

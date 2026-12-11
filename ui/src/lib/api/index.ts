@@ -1,20 +1,13 @@
-import type { AiStatus } from "./generated/AiStatus";
-import type { TasteStatus } from "./generated/TasteStatus";
-import type { CriticStatus } from "./generated/CriticStatus";
-import type { BackgroundCritiqueStatus } from "./generated/BackgroundCritiqueStatus";
-import type { CritiqueView } from "./generated/CritiqueView";
 import type { AnalysisStatus } from "./generated/AnalysisStatus";
 import type { SidecarStatus } from "./generated/SidecarStatus";
 import type { FinishResult } from "./generated/FinishResult";
 import type { ClearPlan } from "./generated/ClearPlan";
 import type { ClearResult } from "./generated/ClearResult";
 import type { FinishStatus } from "./generated/FinishStatus";
-import type { ModelView } from "./generated/ModelView";
 import type { ExportArgs } from "./generated/ExportArgs";
 import type { ExportStatus } from "./generated/ExportStatus";
 import type { RejectMovePlan } from "./generated/RejectMovePlan";
 import type { RejectMoveResult } from "./generated/RejectMoveResult";
-import type { SimilarPhoto } from "./generated/SimilarPhoto";
 import type { AppEvent } from "./generated/AppEvent";
 import type { AppInfo } from "./generated/AppInfo";
 import type { ImportSource } from "./generated/ImportSource";
@@ -31,7 +24,6 @@ import type { DecisionChange } from "./generated/DecisionChange";
 import type { DecisionView } from "./generated/DecisionView";
 import type { PhotoDetail } from "./generated/PhotoDetail";
 import type { LibraryStats } from "./generated/LibraryStats";
-import type { LibraryInsights } from "./generated/LibraryInsights";
 import type { PhotoFacets } from "./generated/PhotoFacets";
 import type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 import type { PhotoPage } from "./generated/PhotoPage";
@@ -45,37 +37,15 @@ import type { TemplatePreview } from "./generated/TemplatePreview";
 import { selectTransport, type ImageSize, type PairView } from "./transport";
 
 export { ApiError } from "./error";
-export type { AiStatus } from "./generated/AiStatus";
-export type { TasteStatus } from "./generated/TasteStatus";
-export type { TasteSettings } from "./generated/TasteSettings";
-export type { CriticStatus } from "./generated/CriticStatus";
-export type { BackgroundCritiqueStatus } from "./generated/BackgroundCritiqueStatus";
-export type { CriticIntensity } from "./generated/CriticIntensity";
-export type { CriticPreset } from "./generated/CriticPreset";
-export type { CritiqueView } from "./generated/CritiqueView";
-export type { Fixable } from "./generated/Fixable";
-export type { Issue } from "./generated/Issue";
-export type { CriticSettings } from "./generated/CriticSettings";
-export type { CriticEngine } from "./generated/CriticEngine";
-export type { SuggestedModel } from "./generated/SuggestedModel";
 export type { ReanalyzeResult } from "./generated/ReanalyzeResult";
 export type { GearStats } from "./generated/GearStats";
 export type { KeeperCounts } from "./generated/KeeperCounts";
 export type { LibraryStats } from "./generated/LibraryStats";
-export type { LibraryInsights } from "./generated/LibraryInsights";
-export type { IssueInsight } from "./generated/IssueInsight";
-export type { TrendBucket } from "./generated/TrendBucket";
-export type { SettingHabit } from "./generated/SettingHabit";
-export type { InsightSetting } from "./generated/InsightSetting";
 export type { AnalysisStatus } from "./generated/AnalysisStatus";
-export type { ModelView } from "./generated/ModelView";
 export type { ExportArgs } from "./generated/ExportArgs";
 export type { ExportStatus } from "./generated/ExportStatus";
 export type { RejectMovePlan } from "./generated/RejectMovePlan";
 export type { RejectMoveResult } from "./generated/RejectMoveResult";
-export type { SimilarPhoto } from "./generated/SimilarPhoto";
-export type { Provider } from "./generated/Provider";
-export type { ProviderChoice } from "./generated/ProviderChoice";
 export type { AppEvent } from "./generated/AppEvent";
 export type { AppInfo } from "./generated/AppInfo";
 export type { ImportSource } from "./generated/ImportSource";
@@ -347,11 +317,6 @@ export function libraryStats(): Promise<LibraryStats> {
   return transport.call<LibraryStats>("library_stats");
 }
 
-/** What the stored critiques say together; recent ones count more. */
-export function libraryInsights(): Promise<LibraryInsights> {
-  return transport.call<LibraryInsights>("library_insights");
-}
-
 /** Changes photos' flags and/or ratings; returns the resulting decisions. */
 export function setDecisions(
   changes: DecisionChange[],
@@ -414,73 +379,6 @@ export function chooseBest(
     photo_id: photoId,
     best,
   });
-}
-
-/** Which hardware local AI models run on (probes it when the choice changed). */
-export function aiStatus(): Promise<AiStatus> {
-  return transport.call<AiStatus>("ai_status");
-}
-
-/** What the personal taste model has learned from picks and rejects. */
-export function tasteStatus(): Promise<TasteStatus> {
-  return transport.call<TasteStatus>("taste_status");
-}
-
-/** Whether photo critiques can run (asks the model server when on). */
-export function criticStatus(): Promise<CriticStatus> {
-  return transport.call<CriticStatus>("critic_status");
-}
-
-/** Progress of critiquing the whole library in the background. */
-export function backgroundCritiqueStatus(): Promise<BackgroundCritiqueStatus> {
-  return transport.call<BackgroundCritiqueStatus>("background_critique_status");
-}
-
-/** Tells the app the user is active (the background critic yields). */
-export function reportActivity(): Promise<null> {
-  return transport.call<null>("report_activity");
-}
-
-/** The stored critique of a photo by the current model and rubric. */
-export function getCritique(photoId: number): Promise<CritiqueView | null> {
-  return transport.call<CritiqueView | null>("get_critique", {
-    photo_id: photoId,
-  });
-}
-
-/** Asks the model to critique a photo (or returns the stored critique). */
-export function critiquePhoto(
-  photoId: number,
-  refresh = false,
-): Promise<CritiqueView> {
-  return transport.call<CritiqueView>("critique_photo", {
-    photo_id: photoId,
-    refresh,
-  });
-}
-
-/** The AI models the app offers, with licenses and download state. */
-export function listModels(): Promise<ModelView[]> {
-  return transport.call<ModelView[]>("list_models");
-}
-
-/** Starts downloading a model; progress arrives as `model_progress`. */
-export function installModel(id: string): Promise<ModelView> {
-  return transport.call<ModelView>("install_model", { id });
-}
-
-export function cancelModel(id: string): Promise<ModelView> {
-  return transport.call<ModelView>("cancel_model", { id });
-}
-
-/** Deletes a downloaded model. */
-export function removeModel(id: string): Promise<ModelView> {
-  return transport.call<ModelView>("remove_model", { id });
-}
-
-/** Photos matching a description, best first (needs the CLIP models). */
-export function searchPhotos(text: string): Promise<SimilarPhoto[]> {
-  return transport.call<SimilarPhoto[]>("search_photos", { text });
 }
 
 /** How many rejected photos `moveRejects` would move, and what can be undone. */

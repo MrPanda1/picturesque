@@ -57,10 +57,7 @@ try {
   await until("the card is listed", async () =>
     (await window.text("[data-testid=setup-sources]")).includes(card),
   );
-  await window.click("[data-testid=setup-next]");
-
-  step("skip the AI models and finish");
-  await window.find("[data-testid=model-list]");
+  step("finish the wizard");
   await window.click("[data-testid=setup-next]");
   await until(
     "the wizard closed",

@@ -1,5 +1,4 @@
-import { readFileSync, utimesSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -86,37 +85,6 @@ export async function importFiles(
   });
   await call(request, "add_import_source", { path: src, watch: false });
   await waitForFolder(request, src);
-}
-
-/**
- * Serves the ONNX test fixtures at the URLs of fixtures/models.json
- * (http://127.0.0.1:5175/<file>).
- */
-export async function serveModels(): Promise<Server> {
-  const fixtures = new URL(
-    "../../crates/infra/tests/fixtures/onnx/",
-    import.meta.url,
-  );
-  const files = [
-    "affine.onnx",
-    "tiny_clip.onnx",
-    "tiny_clip_text.onnx",
-    "tiny_merges.txt",
-  ];
-  const server = createServer((req, res) => {
-    const name = files.find((f) => req.url === `/${f}`);
-    if (!name) {
-      res.writeHead(404).end();
-      return;
-    }
-    const body = readFileSync(new URL(name, fixtures));
-    res.writeHead(200, { "content-length": body.length });
-    res.end(body);
-  });
-  await new Promise<void>((resolve) =>
-    server.listen(5175, "127.0.0.1", resolve),
-  );
-  return server;
 }
 
 /** A detailed JPEG drawn in the browser, optionally blurred. */

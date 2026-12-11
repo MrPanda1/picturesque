@@ -31,8 +31,6 @@ fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderW
     Api::new(AppContext {
         pipeline_store: catalog.clone(),
         watcher,
-        critic: Arc::new(picturesque_infra::critic::CriticAdapter::new()),
-        power: Arc::new(picturesque_infra::power::SystemPower),
         settings_store: catalog.clone(),
         catalog: catalog.clone(),
         fs: Arc::new(StdFileSystem),
@@ -43,11 +41,6 @@ fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderW
         sidecars: Arc::new(picturesque_infra::xmp::XmpSidecars),
         pixels: Arc::new(picturesque_infra::images::VipsPixels),
         analyzers: Vec::new(),
-        inference: Arc::new(picturesque_infra::inference::OrtEngine::new(1)),
-        models: Vec::new(),
-        model_store: Arc::new(picturesque_infra::models::HttpModelStore::new(
-            cache.join("models"),
-        )),
         cache_dir: cache.to_path_buf(),
     })
     .unwrap()

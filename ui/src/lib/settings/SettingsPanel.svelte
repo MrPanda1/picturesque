@@ -1,32 +1,16 @@
 <script lang="ts">
   import {
-    aiStatus,
     ApiError,
-    criticStatus,
     getSettings,
     previewTemplate,
     reanalyzePhotos,
-    tasteStatus,
     templatePresets,
     updateSettings,
-    type AiStatus,
-    type BackgroundCritiqueStatus,
-    type CriticEngine,
-    type CriticIntensity,
-    type CriticPreset,
-    type CriticStatus,
-    type Provider,
-    type ProviderChoice,
     type Settings,
     type SettingsUpdate,
-    type TasteStatus,
     type TemplatePresetView,
     type TemplatePreview,
   } from "../api";
-  import { validPercent } from "./percent";
-  import TasteFields from "./TasteFields.svelte";
-  import CriticFields from "../ai/CriticFields.svelte";
-  import ModelList from "../ai/ModelList.svelte";
   import Reanalyze from "../analysis/Reanalyze.svelte";
   import PathInput from "../components/PathInput.svelte";
   import ImmediateDeleteConfirm from "../activity/ImmediateDeleteConfirm.svelte";
@@ -55,17 +39,9 @@
     ontour?: () => void;
     /** Whether a folder is culled in place (library settings do not apply). */
     inFolder?: boolean;
-    /** Progress of the background critic, from the app. */
-    critiqueProgress?: BackgroundCritiqueStatus | null;
   }
 
-  let {
-    onchange,
-    onsetup,
-    ontour,
-    inFolder = false,
-    critiqueProgress = null,
-  }: Props = $props();
+  let { onchange, onsetup, ontour, inFolder = false }: Props = $props();
 
   let saved = $state<Settings | null>(null);
   let presets = $state<TemplatePresetView[]>([]);
@@ -79,7 +55,7 @@
   /** Choosing deleting right after importing waits for a confirmation. */
   let confirmingImmediate = $state(false);
   let pairView = $state<PairView>("image");
-  let maxGap = $state(30);
+  let maxGap = $state(10);
   let maxDistance = $state(16);
   let rescanMinutes = $state(5);
   let autoPick = $state(true);
@@ -89,43 +65,12 @@
     sharpness: 0.6,
     exposure: 0.3,
     noise: 0.1,
-    aesthetic: 0.4,
   });
   const WEIGHT_LABELS = {
     sharpness: "Sharpness",
     exposure: "Exposure",
     noise: "Low noise",
-    aesthetic: "Aesthetic",
   } as const;
-  /** Share of the personal taste score in the aesthetic score, in percent. */
-  let tastePercent = $state<number | null>(50);
-  let taste = $state<TasteStatus | null>(null);
-  let critic = $state({
-    enabled: false,
-    backend: "builtin" as CriticEngine,
-    server: "",
-    model: "",
-    preset: "professional" as CriticPreset,
-    rubric: "",
-    background: false,
-    intensity: "gentle" as CriticIntensity,
-    /** Share of critiques in the aesthetic score, in percent. */
-    scorePercent: 25 as number | null,
-    /** Share of a RAW file's potential in its critique rating, in percent. */
-    potentialPercent: 15 as number | null,
-  });
-  const scoreValid = $derived(validPercent(critic.scorePercent));
-  const potentialValid = $derived(validPercent(critic.potentialPercent));
-  let criticState = $state<CriticStatus | null>(null);
-  let provider = $state<ProviderChoice>("auto");
-  let ai = $state<AiStatus | null>(null);
-  const PROVIDER_LABELS: Record<Provider, string> = {
-    cpu: "CPU",
-    directml: "DirectML",
-    coreml: "Core ML",
-    webgpu: "WebGPU",
-  };
-  const providers = $derived<Provider[]>(ai?.available ?? ["cpu"]);
   let preview = $state<TemplatePreview | null>(null);
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
@@ -143,42 +88,16 @@
     saved !== null &&
       (weights.sharpness !== saved.ranking.sharpness ||
         weights.exposure !== saved.ranking.exposure ||
-        weights.noise !== saved.ranking.noise ||
-        weights.aesthetic !== saved.ranking.aesthetic),
+        weights.noise !== saved.ranking.noise),
   );
   const autoPickChanged = $derived(
     saved !== null &&
       (autoPick !== saved.auto_pick.enabled ||
         autoPickPercent !== Math.round(saved.auto_pick.min_quality * 100)),
   );
-  const tasteValid = $derived(validPercent(tastePercent));
-  const tasteChanged = $derived(
-    saved !== null &&
-      tasteValid &&
-      tastePercent !== Math.round(saved.taste.personal_weight * 100),
-  );
-  const criticChanged = $derived(
-    saved !== null &&
-      (critic.enabled !== saved.critic.enabled ||
-        critic.backend !== saved.critic.backend ||
-        critic.server.trim() !== saved.critic.server ||
-        critic.model.trim() !== saved.critic.model ||
-        critic.preset !== saved.critic.preset ||
-        critic.rubric.trim() !== (saved.critic.rubric ?? "") ||
-        critic.background !== saved.critic.background ||
-        critic.intensity !== saved.critic.intensity ||
-        (scoreValid &&
-          critic.scorePercent !==
-            Math.round(saved.critic.score_weight * 100)) ||
-        (potentialValid &&
-          critic.potentialPercent !==
-            Math.round(saved.critic.potential_weight * 100))),
-  );
   const dirty = $derived(
     saved !== null &&
-      (tasteChanged ||
-        criticChanged ||
-        libraryRoot.trim() !== (saved.library_root ?? "") ||
+      (libraryRoot.trim() !== (saved.library_root ?? "") ||
         template.trim() !== saved.path_template ||
         sidecarNaming !== saved.sidecar_naming ||
         pickLabel !== saved.labels.pick ||
@@ -189,8 +108,7 @@
         seriesChanged ||
         rankingChanged ||
         rescanMinutes !== saved.import.rescan_minutes ||
-        autoPickChanged ||
-        provider !== saved.ai.provider),
+        autoPickChanged),
   );
 
   $effect(() => {
@@ -201,27 +119,6 @@
       })
       .catch((e: unknown) => (error = ApiError.from(e).message));
   });
-
-  function loadTaste() {
-    tasteStatus()
-      .then((status) => (taste = status))
-      .catch(() => {});
-  }
-
-  /** Asks the critic's server about the saved settings. */
-  function loadCritic() {
-    criticState = null;
-    criticStatus()
-      .then((status) => (criticState = status))
-      .catch((e: unknown) => (error = ApiError.from(e).message));
-  }
-
-  /** Probes the provider; slow the first time (it loads a test model). */
-  function loadAi() {
-    aiStatus()
-      .then((status) => (ai = status))
-      .catch((e: unknown) => (error = ApiError.from(e).message));
-  }
 
   // Live preview, debounced while typing.
   $effect(() => {
@@ -252,23 +149,6 @@
     autoPick = settings.auto_pick.enabled;
     autoPickPercent = Math.round(settings.auto_pick.min_quality * 100);
     weights = { ...settings.ranking };
-    provider = settings.ai.provider;
-    tastePercent = Math.round(settings.taste.personal_weight * 100);
-    critic = {
-      enabled: settings.critic.enabled,
-      backend: settings.critic.backend,
-      server: settings.critic.server,
-      model: settings.critic.model,
-      preset: settings.critic.preset,
-      rubric: settings.critic.rubric ?? "",
-      background: settings.critic.background,
-      intensity: settings.critic.intensity,
-      scorePercent: Math.round(settings.critic.score_weight * 100),
-      potentialPercent: Math.round(settings.critic.potential_weight * 100),
-    };
-    loadAi();
-    loadTaste();
-    loadCritic();
     onchange?.(settings);
   }
 
@@ -287,22 +167,6 @@
       if (seriesChanged)
         update.series = { max_gap_seconds: maxGap, max_distance: maxDistance };
       if (rankingChanged) update.ranking = { ...weights };
-      if (provider !== saved.ai.provider) update.ai = { provider };
-      if (tasteChanged)
-        update.taste = { personal_weight: (tastePercent ?? 0) / 100 };
-      if (criticChanged)
-        update.critic = {
-          enabled: critic.enabled,
-          backend: critic.backend,
-          server: critic.server.trim(),
-          model: critic.model.trim(),
-          preset: critic.preset,
-          rubric: critic.rubric.trim() || null,
-          background: critic.background,
-          intensity: critic.intensity,
-          score_weight: (critic.scorePercent ?? 0) / 100,
-          potential_weight: (critic.potentialPercent ?? 0) / 100,
-        };
       if (autoPickChanged)
         update.auto_pick = {
           enabled: autoPick,
@@ -583,7 +447,7 @@
     </p>
     <span class="label">Best photo of a series</span>
     <div class="weights">
-      {#each ["sharpness", "exposure", "noise", "aesthetic"] as const as key (key)}
+      {#each ["sharpness", "exposure", "noise"] as const as key (key)}
         <label class="inline">
           {WEIGHT_LABELS[key]}
           <input
@@ -620,9 +484,10 @@
       %
     </label>
     <p class="hint muted">
-      The best photo of each series (or a photo in none) with nobody's eyes
-      closed is shown as <em>Auto-picked</em> until you pick or reject it. It is only
-      a suggestion: it is not written to sidecars or exported as a pick.
+      The best photo of each series (or a photo in none) closed is shown as <em
+        >Auto-picked</em
+      > until you pick or reject it. It is only a suggestion: it is not written to
+      sidecars or exported as a pick.
     </p>
   </fieldset>
 
@@ -630,8 +495,7 @@
     <span class="label">Analysis</span>
     <p class="hint muted">
       Photos are analyzed once, after import. Analyze them again after a failed
-      analysis, or to get scores from new models. Earlier results are used until
-      the new ones are ready.
+      analysis,. Earlier results are used until the new ones are ready.
     </p>
     <Reanalyze
       reanalyze={reanalyzePhotos}
@@ -640,75 +504,11 @@
     />
   </div>
 
-  <div class="field">
-    <label class="label" for="ai-provider">AI acceleration</label>
-    <select id="ai-provider" bind:value={provider} data-testid="ai-provider">
-      <option value="auto">Automatic</option>
-      {#each providers as p (p)}
-        <option value={p}
-          >{p === "cpu" ? "CPU only" : PROVIDER_LABELS[p]}</option
-        >
-      {/each}
-    </select>
-    {#if ai}
-      <p class="hint muted" data-testid="ai-status">
-        {#if ai.provider}
-          Models run on {PROVIDER_LABELS[ai.provider]}.
-        {:else}
-          Local AI is not working on this computer.
-        {/if}
-        {#if ai.problem}
-          <span class="problem" title={ai.problem}>{ai.problem}</span>
-        {/if}
-      </p>
-    {:else}
-      <p class="hint muted">Checking…</p>
-    {/if}
-  </div>
-
-  <div class="field">
-    <span class="label">AI models</span>
-    <p class="hint muted">
-      Downloaded once when you ask, then used offline. Each model's license is
-      linked.
-    </p>
-    <ModelList />
-  </div>
-
-  <div class="field">
-    <TasteFields bind:percent={tastePercent} {taste} />
-  </div>
-
-  <div class="field">
-    <span class="label">AI critic</span>
-    <CriticFields
-      bind:enabled={critic.enabled}
-      bind:backend={critic.backend}
-      bind:server={critic.server}
-      bind:model={critic.model}
-      bind:preset={critic.preset}
-      bind:rubric={critic.rubric}
-      bind:background={critic.background}
-      bind:intensity={critic.intensity}
-      bind:scorePercent={critic.scorePercent}
-      bind:potentialPercent={critic.potentialPercent}
-      progress={critiqueProgress}
-      status={criticState}
-      oncheck={loadCritic}
-      unsaved={criticChanged}
-    />
-  </div>
-
   <div class="actions">
     <button
       class="primary"
       onclick={save}
-      disabled={!dirty ||
-        saving ||
-        !!preview?.error ||
-        !scoreValid ||
-        !potentialValid ||
-        !tasteValid}
+      disabled={!dirty || saving || !!preview?.error || !!preview?.error}
       data-testid="save-settings"
     >
       Save
@@ -771,12 +571,6 @@
   .hint {
     margin: 0;
     font-size: 0.85rem;
-  }
-
-  .problem {
-    display: block;
-    margin-top: 0.2rem;
-    overflow-wrap: anywhere;
   }
 
   .examples {

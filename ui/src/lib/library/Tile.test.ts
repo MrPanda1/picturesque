@@ -26,9 +26,6 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     best_in_series: false,
     series_size: 1,
     quality: null,
-    aesthetic: null,
-    eyes_closed: null,
-    faces: 0,
     keeper: false,
     ...over,
   };

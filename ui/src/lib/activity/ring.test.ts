@@ -18,8 +18,6 @@ function analysis(analyzed: number, total = 40): AnalysisStatus {
     total,
     running: analyzed < total,
     paused: null,
-    waiting_for_models: [],
-    ai_unavailable: null,
   };
 }
 

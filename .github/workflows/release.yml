@@ -16,7 +16,6 @@ on:
     paths:
       - .github/workflows/release.yml
       - src-tauri/tauri*.conf.json
-      - scripts/critic-libs.sh
       - scripts/bundle-macos.sh
       - scripts/setup-windows-libvips.sh
   workflow_dispatch:
@@ -61,12 +60,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
             libxdo-dev libssl-dev patchelf file \
-            libvips-dev libraw-dev libheif-dev libheif-plugin-libde265 \
-            glslc libvulkan-dev spirv-headers
+            libvips-dev libraw-dev libheif-dev libheif-plugin-libde265
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          cache-directories: ~/.cache/ort.pyke.io
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -75,32 +71,10 @@ jobs:
 
       - run: npm ci
 
-      - name: ONNX Runtime library
-        run: scripts/ort-dylib.sh release
-
-      - name: Critic helper with llama.cpp
-        run: scripts/critic-libs.sh release
-
       - name: Build deb and AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: npx tauri build --bundles deb,appimage
-
-      - name: The deb ships the critic helper with its libraries
-        run: |
-          contents=$(dpkg-deb -c target/release/bundle/deb/*.deb)
-          for f in picturesque-critic libllama.so.0 libmtmd.so.0 libggml-vulkan.so libggml-cpu-x64.so; do
-            grep -q "usr/lib/picturesque/critic/$f" <<<"$contents" || { echo "missing $f" >&2; exit 1; }
-          done
-
-      - name: No load-time ONNX Runtime or Dawn
-        # Loaded at first use, after a processor check (ADR-0015): linked at
-        # load time, they would end the app on older CPUs (#154).
-        run: |
-          if readelf -d target/release/picturesque-desktop | grep -E 'onnxruntime|webgpu_dawn'; then
-            echo "picturesque-desktop must not link ONNX Runtime or Dawn" >&2
-            exit 1
-          fi
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -122,7 +96,7 @@ jobs:
             webkit2gtk4.1-devel gtk3-devel libsoup3-devel librsvg2-devel libayatana-appindicator-gtk3-devel \
             openssl-devel \
             vips-devel LibRaw-devel libheif-devel \
-            cmake clang-devel patchelf glslc vulkan-headers vulkan-loader-devel spirv-headers-devel
+            patchelf
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
@@ -130,23 +104,8 @@ jobs:
 
       - run: npm ci
 
-      - name: ONNX Runtime library
-        run: scripts/ort-dylib.sh release
-
-      - name: Critic helper with llama.cpp
-        run: scripts/critic-libs.sh release
-
       - name: Build rpm
         run: npx tauri build --bundles rpm
-
-      - name: No load-time ONNX Runtime or Dawn
-        # Loaded at first use, after a processor check (ADR-0015): linked at
-        # load time, they would end the app on older CPUs (#154).
-        run: |
-          if readelf -d target/release/picturesque-desktop | grep -E 'onnxruntime|webgpu_dawn'; then
-            echo "picturesque-desktop must not link ONNX Runtime or Dawn" >&2
-            exit 1
-          fi
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -168,8 +127,6 @@ jobs:
           echo "LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          cache-directories: ~/.cache/ort.pyke.io
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -177,9 +134,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-
-      - name: Critic helper with llama.cpp
-        run: scripts/critic-libs.sh release
 
       - name: Build the app bundle
         run: npx tauri build --bundles app
@@ -221,8 +175,6 @@ jobs:
         run: scripts/setup-windows-libvips.sh
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          cache-directories: ~/.cache/ort.pyke.io
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -231,13 +183,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Critic helper with llama.cpp
-        run: scripts/critic-libs.sh release
-
       - name: Build the installers
-        # The critic folder (scripts/critic-libs.sh) is added only here: Tauri
-        # checks resources when the app compiles, and tests do not build it.
-        run: npx tauri build --bundles nsis,msi --config src-tauri/tauri.critic.windows.conf.json
+        run: npx tauri build --bundles nsis,msi
 
       - name: Install silently and start the app
         run: |

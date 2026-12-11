@@ -46,12 +46,7 @@
           "libraw23t64 | libraw23",
           "libheif1",
           "libayatana-appindicator3-1 | libappindicator3-1"
-        ],
-        "files": {
-          "/usr/lib/picturesque/libonnxruntime.so": "../target/release/libonnxruntime.so",
-          "/usr/lib/picturesque/libwebgpu_dawn.so": "../target/release/libwebgpu_dawn.so",
-          "/usr/lib/picturesque/critic": "../target/release/critic"
-        }
+        ]
       },
       "rpm": {
         "depends": [
@@ -59,19 +54,7 @@
           "LibRaw",
           "libheif",
           "libayatana-appindicator-gtk3"
-        ],
-        "files": {
-          "/usr/lib/picturesque/libonnxruntime.so": "../target/release/libonnxruntime.so",
-          "/usr/lib/picturesque/libwebgpu_dawn.so": "../target/release/libwebgpu_dawn.so",
-          "/usr/lib/picturesque/critic": "../target/release/critic"
-        }
-      },
-      "appimage": {
-        "files": {
-          "/usr/lib/picturesque/libonnxruntime.so": "../target/release/libonnxruntime.so",
-          "/usr/lib/picturesque/libwebgpu_dawn.so": "../target/release/libwebgpu_dawn.so",
-          "/usr/lib/picturesque/critic": "../target/release/critic"
-        }
+        ]
       }
     }
   }

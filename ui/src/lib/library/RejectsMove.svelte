@@ -2,7 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import * as api from "../api";
   import type { RejectMovePlan, RejectMoveResult } from "../api";
-  import { formatSize } from "../ai/models.svelte";
+  import { formatSize } from "../format";
 
   interface Props {
     /** Rejected photos in the library (from the facets). */

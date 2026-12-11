@@ -178,36 +178,6 @@ fn photo_filters(
             );
         }
     }
-    if let Some(min) = query.min_aesthetic {
-        add(
-            "(SELECT ps.aesthetic FROM photo_score ps WHERE ps.photo_id = p.id) >= ?",
-            vec![Value::Real(f64::from(min))],
-        );
-    }
-    if let Some(min) = query.min_critique {
-        add(
-            "(SELECT ps.critique FROM photo_score ps WHERE ps.photo_id = p.id) >= ?",
-            vec![Value::Real(f64::from(min))],
-        );
-    }
-    if query.hide_closed_eyes == Some(true) {
-        add(
-            "NOT EXISTS (SELECT 1 FROM photo_score ps WHERE ps.photo_id = p.id AND ps.eyes_closed = 1)",
-            Vec::new(),
-        );
-    }
-    if let Some(people) = query.people {
-        let with =
-            "EXISTS (SELECT 1 FROM photo_score ps WHERE ps.photo_id = p.id AND ps.faces > 0)";
-        add(
-            &if people {
-                with.to_owned()
-            } else {
-                format!("NOT {with}")
-            },
-            Vec::new(),
-        );
-    }
     if query.best_only == Some(true) {
         add(
             "NOT EXISTS (SELECT 1 FROM series_member bo WHERE bo.photo_id = p.id AND bo.best IS NULL)",
@@ -442,7 +412,6 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 sm.series_id, sm.best IS NOT NULL,
                 (SELECT count(*) FROM series_member x WHERE x.series_id = sm.series_id),
                 {QUALITY_SQL} AS quality,
-                pss.aesthetic, pss.eyes_closed, coalesce(pss.faces, 0),
                 coalesce(pss.keeper, 0),
                 EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image')
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
@@ -483,16 +452,13 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 width,
                 height,
                 has_raw: row.get(12)?,
-                has_image: row.get(22)?,
+                has_image: row.get(19)?,
                 file_name: path.rsplit('/').next().unwrap_or_default().to_owned(),
                 series_id: row.get(14)?,
                 best_in_series: row.get::<_, Option<bool>>(15)?.unwrap_or(false),
                 series_size: row.get::<_, u32>(16)?,
                 quality: quality.map(|q| q as f32),
-                aesthetic: row.get::<_, Option<f64>>(18)?.map(|a| a as f32),
-                eyes_closed: row.get(19)?,
-                faces: row.get(20)?,
-                keeper: row.get(21)?,
+                keeper: row.get(18)?,
             };
             // The exact stored score, for the cursor.
             Ok((summary, quality))

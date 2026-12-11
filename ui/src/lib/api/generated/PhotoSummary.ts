@@ -42,19 +42,6 @@ series_size: number,
  */
 quality: number | null, 
 /**
- * Aesthetic score, 0–1, once the CLIP model ran.
- */
-aesthetic: number | null, 
-/**
- * Whether someone important has closed eyes; `null` when undecided
- * or without faces.
- */
-eyes_closed: boolean | null, 
-/**
- * Faces found (0 also before the face models ran).
- */
-faces: number, 
-/**
  * Suggested as a keeper by auto-pick. It shows as *auto-picked* while
  * the photo is unflagged; the user's pick or reject wins.
  */

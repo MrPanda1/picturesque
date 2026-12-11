@@ -31,19 +31,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
             libxdo-dev libssl-dev patchelf \
-            libvips-dev libraw-dev libheif-dev libheif-plugin-libde265 \
-            mesa-vulkan-drivers \
-            glslc libvulkan-dev spirv-headers
-          # mesa-vulkan-drivers: a software Vulkan driver, so tests that probe
-          # ONNX Runtime's WebGPU provider find one (without any, Dawn
-          # crashes while the test process exits).
-          # glslc, libvulkan-dev, spirv-headers: llama.cpp's Vulkan backend
-          # for the critic helper (ADR-0016).
+            libvips-dev libraw-dev libheif-dev libheif-plugin-libde265
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          # Prebuilt ONNX Runtime downloaded by `ort` at build time.
-          cache-directories: ~/.cache/ort.pyke.io
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -91,8 +81,6 @@ jobs:
             webkit2gtk-driver xvfb
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          cache-directories: ~/.cache/ort.pyke.io
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -134,9 +122,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          # Prebuilt ONNX Runtime downloaded by `ort` at build time.
-          cache-directories: ~/.cache/ort.pyke.io
 
       - name: Install image libraries (macOS)
         if: runner.os == 'macOS'

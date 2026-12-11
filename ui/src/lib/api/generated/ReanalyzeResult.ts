@@ -7,8 +7,4 @@ export type ReanalyzeResult = {
 /**
  * Photos that will be analyzed again.
  */
-photos: number, 
-/**
- * What is not analyzed until its model is downloaded.
- */
-waiting_for_models: Array<string>, };
+photos: number, };

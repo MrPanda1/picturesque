@@ -261,8 +261,6 @@ fn analysis_progress_triggers_a_debounced_recompute_in_the_background() {
         total: 3,
         running: false,
         paused: None,
-        waiting_for_models: Vec::new(),
-        ai_unavailable: None,
     }));
     wait_until("debounced run", || {
         series(&world) == [vec![ids[0].0, ids[1].0, more[0].0]]
@@ -438,94 +436,6 @@ fn a_steady_stream_of_requests_waits_at_most_max_wait() {
     ));
 }
 
-fn set_faces(world: &TestWorld, id: i64, eyes_closed: bool, sharpness: f32) {
-    world
-        .catalog
-        .store_analysis(
-            PhotoId(id),
-            crate::analysis::faces::FaceAnalyzer::ID,
-            &json!({ "faces": [{
-                "x": 0.3, "y": 0.2, "width": 0.3, "height": 0.4, "score": 0.9,
-                "eyes_closed": eyes_closed, "eye_openness": 0.3, "sharpness": sharpness,
-            }] }),
-        )
-        .unwrap();
-}
-
-fn set_clip(world: &TestWorld, id: i64, embedding: &[f32], rating: f32) {
-    let e = picturesque_core::clip::Embedding::new(embedding).unwrap();
-    world
-        .catalog
-        .store_analysis(
-            PhotoId(id),
-            crate::analysis::clip::ClipAnalyzer::ID,
-            &json!({ "embedding": e.encode(), "aesthetic": rating }),
-        )
-        .unwrap();
-}
-
-#[test]
-fn a_blink_loses_to_open_eyes() {
-    let (world, api, ids) = setup(&[0, 1]);
-    // The crispest frame has closed eyes.
-    set_scores(&world, ids[0], 8_000.0, 1.0);
-    set_scores(&world, ids[1], 6_000.0, 1.0);
-    set_faces(&world, ids[0], true, 0.9);
-    set_faces(&world, ids[1], false, 0.9);
-    api.recompute_series().unwrap();
-    assert_eq!(best_of(&api, ids[0]).0, json!(ids[1]));
-
-    // The loupe explains it.
-    let reasons = |id: i64| -> Vec<String> {
-        api.call("get_photo", json!({ "photo_id": id })).unwrap()["reasons"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| {
-                format!(
-                    "{}: {}",
-                    r["tone"].as_str().unwrap(),
-                    r["text"].as_str().unwrap()
-                )
-            })
-            .collect()
-    };
-    let blink = reasons(ids[0]);
-    assert_eq!(blink[0], "info: Ranked 2 of 2 in its series");
-    assert!(blink.contains(&"bad: The best photo of the series has open eyes".to_owned()));
-    assert!(blink.contains(&"bad: Eyes closed: the score is halved".to_owned()));
-    assert_eq!(reasons(ids[1])[0], "good: Best of its series of 2");
-}
-
-#[test]
-fn embeddings_join_retakes_and_scores_are_stored() {
-    let (world, api, ids) = setup(&[0, 5, 10]);
-    // Hashes far apart: only the embeddings say the first two match.
-    set_signature(&world, PhotoId(ids[0]), 0);
-    set_signature(&world, PhotoId(ids[1]), u64::MAX);
-    set_signature(&world, PhotoId(ids[2]), 0xFFFF_FFFF);
-    set_clip(&world, ids[0], &[1.0, 0.05, 0.0], 6.5);
-    set_clip(&world, ids[1], &[1.0, 0.0, 0.05], 4.5);
-    set_clip(&world, ids[2], &[0.0, 1.0, 0.0], 5.5);
-    for id in &ids {
-        set_scores(&world, *id, 1_000.0, 1.0);
-    }
-    api.recompute_series().unwrap();
-    assert_eq!(series(&world), [vec![ids[0], ids[1]]]);
-
-    // Combined scores: technical overall 1.0 averaged with the aesthetic
-    // score (6.5 → 1.0, 4.5 → 0.0, 5.5 → 0.5).
-    let scores = world.catalog.scores.lock().unwrap().clone();
-    let score = |id: i64| scores[&PhotoId(id)].score;
-    assert!((score(ids[0]) - 1.0).abs() < 1e-6);
-    assert!((score(ids[1]) - 0.5).abs() < 1e-6);
-    assert!((score(ids[2]) - 0.75).abs() < 1e-6);
-    let detail = api
-        .call("get_photo", json!({ "photo_id": ids[2] }))
-        .unwrap();
-    assert!((detail["score"].as_f64().unwrap() - 0.75).abs() < 1e-6);
-}
-
 fn keepers(world: &TestWorld) -> Vec<i64> {
     let mut ids: Vec<i64> = world
         .catalog
@@ -596,62 +506,4 @@ fn keepers_are_the_good_best_and_single_photos() {
         )
         .unwrap_err();
     assert_eq!(err.code, ApiErrorCode::InvalidArguments);
-}
-
-#[test]
-fn picks_and_rejects_teach_the_aesthetic_score_your_taste() {
-    // 40 decided photos a minute apart, and two undecided ones: the user
-    // picks photos leaning one way and rejects those leaning the other,
-    // while the general aesthetic score rates them all the same.
-    let seconds: Vec<i64> = (0..42).map(|i| i * 60).collect();
-    let (world, api, ids) = setup(&seconds);
-    let lean = |i: usize| if i.is_multiple_of(2) { 1.0 } else { -1.0 };
-    for (i, id) in ids.iter().enumerate() {
-        let noise = (i * 7 % 11) as f32 / 10.0;
-        set_clip(&world, *id, &[lean(i), noise, 1.0 - noise, 0.3], 5.5);
-        set_overall(&world, *id, 0.5);
-    }
-    let changes: Vec<Value> = ids[..40]
-        .iter()
-        .enumerate()
-        .map(|(i, id)| {
-            json!({ "photo_id": id, "flag": if lean(i) > 0.0 { "pick" } else { "reject" } })
-        })
-        .collect();
-    let status = api.call("taste_status", Value::Null).unwrap();
-    assert_eq!(status["learned"], json!(false));
-    api.call("set_decisions", json!({ "changes": changes }))
-        .unwrap();
-    api.recompute_series().unwrap();
-
-    let status = api.call("taste_status", Value::Null).unwrap();
-    assert_eq!(
-        (&status["picks"], &status["rejects"], &status["learned"]),
-        (&json!(20), &json!(20), &json!(true))
-    );
-    let (liked, disliked) = (ids[40], ids[41]);
-    let aesthetic = |id: i64| {
-        world.catalog.scores.lock().unwrap()[&PhotoId(id)]
-            .aesthetic
-            .unwrap()
-    };
-    // General 0.5 blended half and half with the personal score.
-    assert!(aesthetic(liked) > 0.6, "{}", aesthetic(liked));
-    assert!(aesthetic(disliked) < 0.4, "{}", aesthetic(disliked));
-    let detail = api.call("get_photo", json!({ "photo_id": liked })).unwrap();
-    assert!(detail["taste"].as_f64().unwrap() > 0.7);
-    assert!(detail["reasons"].as_array().unwrap().iter().any(|r| {
-        r["text"]
-            .as_str()
-            .unwrap()
-            .starts_with("Like the photos you pick")
-    }));
-
-    // With no weight on the personal score, only the general one counts.
-    api.call(
-        "update_settings",
-        json!({ "taste": { "personal_weight": 0.0 } }),
-    )
-    .unwrap();
-    assert!((aesthetic(liked) - 0.5).abs() < 1e-6);
 }

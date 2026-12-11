@@ -1,5 +1,4 @@
-//! Background analysis of photos (technical scores, similarity, and later
-//! AI models).
+//! Background analysis of photos (technical scores and perceptual hashes).
 //!
 //! Each [`Analyzer`] turns a photo's preview into a JSON result, stored per
 //! photo, analyzer and version. A photo is pending while any analyzer lacks
@@ -21,8 +20,6 @@ use crate::ports::events::{AppEvent, EventSink};
 use crate::ports::pixels::PixelLoader;
 use crate::thumbnails::{ImageSize, ThumbnailService};
 
-pub mod clip;
-pub mod faces;
 pub mod similarity;
 pub mod technical;
 
@@ -81,11 +78,6 @@ pub struct AnalysisStatus {
     pub running: bool,
     /// Why analysis waits (a disk is full), or `null`.
     pub paused: Option<String>,
-    /// What is not analyzed until its model is downloaded (for example
-    /// "faces and closed eyes").
-    pub waiting_for_models: Vec<String>,
-    /// Why AI analysis cannot run on this machine, or `null`.
-    pub ai_unavailable: Option<String>,
 }
 
 /// Arguments of `prioritize_analysis`.
@@ -113,8 +105,6 @@ pub struct ReanalyzeArgs {
 pub struct ReanalyzeResult {
     /// Photos that will be analyzed again.
     pub photos: usize,
-    /// What is not analyzed until its model is downloaded.
-    pub waiting_for_models: Vec<String>,
 }
 
 struct Queue {
@@ -197,15 +187,6 @@ impl AnalysisService {
         self.active().iter().map(|a| a.id()).collect()
     }
 
-    /// What the analyzers that wait for their model add.
-    pub fn waiting_for_models(&self) -> Vec<String> {
-        self.analyzers
-            .iter()
-            .filter(|a| !a.ready() && a.unavailable().is_none())
-            .map(|a| a.purpose().to_owned())
-            .collect()
-    }
-
     pub fn status(&self) -> AnalysisStatus {
         let (pending, total) = self
             .catalog
@@ -217,8 +198,6 @@ impl AnalysisService {
             total,
             running: q.busy > 0,
             paused: q.paused.clone(),
-            waiting_for_models: self.waiting_for_models(),
-            ai_unavailable: self.analyzers.iter().find_map(|a| a.unavailable()),
         }
     }
 

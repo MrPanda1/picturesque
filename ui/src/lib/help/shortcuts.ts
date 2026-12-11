@@ -39,7 +39,6 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["Home"], action: "First photo (End: last)" },
       { keys: ["Enter"], action: "Open the photo in the loupe" },
       { keys: ["Esc"], action: "Clear the selection" },
-      { keys: ["/"], action: "Search photos" },
     ],
   },
   {

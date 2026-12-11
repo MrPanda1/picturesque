@@ -23,8 +23,6 @@ export default defineConfig({
       cwd: "..",
       env: {
         PICTURESQUE_DATA_DIR: "target/e2e-data",
-        // Models served by the tests themselves (e2e/models.spec.ts).
-        PICTURESQUE_MODEL_MANIFEST: "ui/e2e/fixtures/models.json",
       },
       url: "http://127.0.0.1:5174/api/health",
       reuseExistingServer: !process.env.CI,

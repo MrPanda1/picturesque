@@ -12,8 +12,6 @@ function status(analyzed: number, total = 10): AnalysisStatus {
     total,
     running: analyzed < total,
     paused: null,
-    waiting_for_models: [],
-    ai_unavailable: null,
   };
 }
 

@@ -4,8 +4,4 @@
  * How much each score counts when choosing the best photo of a series
  * (`docs/features/series.rst`). Only the ratios matter.
  */
-export type RankingSettings = { sharpness: number, exposure: number, noise: number, 
-/**
- * The aesthetic score (when the CLIP model ran).
- */
-aesthetic: number, };
+export type RankingSettings = { sharpness: number, exposure: number, noise: number, };

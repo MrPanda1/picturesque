@@ -8,8 +8,6 @@ use std::sync::Arc;
 use picturesque_app::api::AppContext;
 use picturesque_app::ports::events::EventSink;
 use picturesque_app::ports::geocoder::ReverseGeocoder;
-use picturesque_app::ports::inference::InferenceEngine;
-use picturesque_app::ports::models::{ModelSpec, ModelStore};
 use picturesque_app::sessions::ContextFactory;
 
 use crate::catalog::SqliteCatalog;
@@ -25,16 +23,13 @@ pub fn session_file(folder: &Path) -> String {
 }
 
 /// Builds the library's and folder sessions' contexts with the standard
-/// adapters. Services that are global (AI models, inference, geocoding)
-/// are shared by all sessions.
+/// adapters. Services that are global (geocoding) are shared by all
+/// sessions.
 pub struct StandardSessions {
     data_dir: PathBuf,
     cache_dir: PathBuf,
     library: Arc<SqliteCatalog>,
     events: Arc<dyn EventSink>,
-    models: Vec<ModelSpec>,
-    model_store: Arc<dyn ModelStore>,
-    inference: Arc<dyn InferenceEngine>,
     geocoder: Arc<dyn ReverseGeocoder>,
 }
 
@@ -53,17 +48,13 @@ impl StandardSessions {
         cache_dir: PathBuf,
         library: Arc<SqliteCatalog>,
         events: Arc<dyn EventSink>,
-        models: Vec<ModelSpec>,
     ) -> Self {
         Self {
-            model_store: Arc::new(crate::models::HttpModelStore::new(data_dir.join("models"))),
-            inference: Arc::new(crate::inference::OrtEngine::for_background()),
             geocoder: Arc::new(crate::geocode::GeoNamesGeocoder::default()),
             data_dir,
             cache_dir,
             library,
             events,
-            models,
         }
     }
 
@@ -91,8 +82,6 @@ impl ContextFactory for StandardSessions {
             settings_store: self.library.clone(),
             catalog,
             watcher: Arc::new(crate::watcher::NotifyWatcher::new()),
-            critic: Arc::new(crate::critic::CriticAdapter::new()),
-            power: Arc::new(crate::power::SystemPower),
             fs: Arc::new(crate::fs::StdFileSystem),
             metadata: Arc::new(crate::metadata::ExifMetadataReader),
             geocoder: Arc::clone(&self.geocoder),
@@ -101,9 +90,6 @@ impl ContextFactory for StandardSessions {
             sidecars: Arc::new(crate::xmp::XmpSidecars),
             pixels: Arc::new(crate::images::VipsPixels),
             analyzers: picturesque_app::analysis::default_analyzers(),
-            inference: Arc::clone(&self.inference),
-            models: self.models.clone(),
-            model_store: Arc::clone(&self.model_store),
             cache_dir: self.cache_dir.clone(),
         })
     }
@@ -148,7 +134,6 @@ mod tests {
             dir.path().join("cache"),
             library,
             Arc::new(picturesque_app::ports::events::NoEvents),
-            Vec::new(),
         );
         let kept = Path::new("/photos/kept");
         let gone = Path::new("/photos/gone");

@@ -8,25 +8,19 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-use crate::ai::AiService;
-use crate::analysis::clip::{AestheticView, ClipAnalyzer};
-use crate::analysis::faces::FaceAnalyzer;
 use crate::analysis::technical::{QualityView, TechnicalAnalyzer};
 use crate::analysis::{AnalysisService, Analyzer, PrioritizeArgs, ReanalyzeArgs, ReanalyzeResult};
-use crate::embeddings::{DEFAULT_LIMIT, EmbeddingIndex, MAX_LIMIT, SimilarArgs};
-use crate::explain::{self, SeriesPlace, Signals};
 use crate::export::{ExportArgs, ExportError, ExportService};
 use crate::hooks::EventHooks;
 use crate::info;
 use crate::library::{
     DecisionView, FacetsArgs, PhotoArgs, PhotoDetail, PhotoQuery, SetDecisionsArgs,
 };
-use crate::models::{ModelArgs, ModelError, ModelService};
 use crate::originals::OriginalsChoice;
 use crate::pipeline::{
     AddSourceArgs, ImportPipeline, JobsArgs, LogArgs, OriginalsArgs, OriginalsPlanArgs,
@@ -38,16 +32,13 @@ use crate::ports::events::EventSink;
 use crate::ports::fs::FileSystem;
 use crate::ports::geocoder::ReverseGeocoder;
 use crate::ports::images::ImageDecoder;
-use crate::ports::inference::InferenceEngine;
 use crate::ports::metadata::MetadataReader;
-use crate::ports::models::{ModelSpec, ModelStore};
 use crate::ports::pipeline::LogLevel;
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
 use crate::ports::sidecars::SidecarStore;
 use crate::rejects::{RejectsError, RejectsService, UndoRejectMoveArgs};
-use crate::search::{DEFAULT_LIMIT as SEARCH_LIMIT, SearchArgs, SearchError, TextSearch};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{DeleteAfterImport, SettingsError, SettingsService, SettingsUpdate};
 use crate::sidecars::SidecarService;
@@ -115,20 +106,10 @@ pub struct AppContext {
     pub pixels: Arc<dyn PixelLoader>,
     /// Analyses run in the background over every photo.
     pub analyzers: Vec<Arc<dyn Analyzer>>,
-    /// Runs local AI models.
-    pub inference: Arc<dyn InferenceEngine>,
-    /// Models the app offers for download (`models::catalog()`).
-    pub models: Vec<ModelSpec>,
-    /// Where downloaded models are kept.
-    pub model_store: Arc<dyn ModelStore>,
     /// Import sources, jobs and the pipeline log (usually the catalog).
     pub pipeline_store: Arc<dyn PipelineStore>,
     /// Change notifications for watched import folders.
     pub watcher: Arc<dyn crate::ports::watcher::FolderWatcher>,
-    /// The vision-language model server for critiques (ADR-0016).
-    pub critic: Arc<dyn crate::ports::critic::Critic>,
-    /// Whether the computer runs on battery (the background critic waits).
-    pub power: Arc<dyn crate::ports::power::PowerSource>,
 }
 
 impl fmt::Debug for AppContext {
@@ -140,28 +121,7 @@ impl fmt::Debug for AppContext {
 /// What analysis says about one photo (`get_photo`).
 struct Analyzed {
     quality: Option<QualityView>,
-    aesthetic: Option<AestheticView>,
-    /// How well the photo matches the user's taste, once learned.
-    taste: Option<f32>,
-    /// The critique's percentile among the library's critiques.
-    critique: Option<f32>,
-    /// The critique rating and potential of a RAW photo raised by it.
-    raw_potential: Option<(f32, f32)>,
-    faces: Option<Vec<crate::analysis::faces::FaceView>>,
     score: Option<f32>,
-}
-
-impl Analyzed {
-    fn signals(&self) -> Signals<'_> {
-        Signals {
-            quality: self.quality.as_ref(),
-            aesthetic: self.aesthetic.as_ref(),
-            taste: self.taste,
-            critique: self.critique,
-            raw_potential: self.raw_potential,
-            faces: self.faces.as_deref(),
-        }
-    }
 }
 
 /// Entry point for UI commands.
@@ -175,13 +135,6 @@ pub struct Api {
     sidecars: Arc<SidecarService>,
     analysis: Arc<AnalysisService>,
     series: Arc<SeriesService>,
-    ai: AiService,
-    critic: Arc<crate::critic::CritiqueService>,
-    background_critic: Arc<crate::critic::background::BackgroundCritic>,
-    activity: Arc<crate::critic::background::Activity>,
-    models: Arc<ModelService>,
-    embeddings: Arc<EmbeddingIndex>,
-    search: TextSearch,
     rejects: RejectsService,
     export: Arc<ExportService>,
     pipeline: Arc<ImportPipeline>,
@@ -209,23 +162,7 @@ impl Api {
             ctx.cache_dir,
         ));
         let events = Arc::new(EventHooks::new(ctx.events));
-        let models = Arc::new(ModelService::new(
-            ctx.models,
-            ctx.model_store,
-            Arc::clone(&events) as Arc<dyn EventSink>,
-        ));
-        // AI analyzers join once their models are downloaded.
-        let mut analyzers = ctx.analyzers;
-        analyzers.push(Arc::new(ClipAnalyzer::new(
-            Arc::clone(&models),
-            Arc::clone(&ctx.inference),
-            Arc::clone(&ctx.settings_store),
-        )));
-        analyzers.push(Arc::new(FaceAnalyzer::new(
-            Arc::clone(&models),
-            Arc::clone(&ctx.inference),
-            Arc::clone(&ctx.settings_store),
-        )));
+        let analyzers = ctx.analyzers;
         let export = Arc::new(ExportService::new(
             Arc::clone(&ctx.catalog),
             Arc::clone(&ctx.fs),
@@ -249,8 +186,6 @@ impl Api {
             Arc::clone(&events) as Arc<dyn EventSink>,
         ));
         let _ = events.series.set(Arc::clone(&series));
-        let embeddings = Arc::new(EmbeddingIndex::new(Arc::clone(&ctx.catalog)));
-        let _ = events.embeddings.set(Arc::clone(&embeddings));
         let pipeline = Arc::new(ImportPipeline::new(PipelineDeps {
             store: Arc::clone(&ctx.pipeline_store),
             catalog: Arc::clone(&ctx.catalog),
@@ -293,42 +228,12 @@ impl Api {
             Arc::clone(&ctx.sidecars),
             Arc::clone(&events) as Arc<dyn EventSink>,
         ));
-        let search = TextSearch::new(
-            Arc::clone(&models),
-            Arc::clone(&ctx.inference),
-            Arc::clone(&ctx.settings_store),
-            Arc::clone(&embeddings),
-        );
         let rejects = RejectsService::new(
             Arc::clone(&catalog),
             Arc::clone(&ctx.fs),
             Arc::clone(&ctx.settings_store),
         );
-        let critic = Arc::new(crate::critic::CritiqueService::new(
-            Arc::clone(&catalog),
-            Arc::clone(&ctx.settings_store),
-            Arc::clone(&thumbnails),
-            Arc::clone(&models),
-            ctx.critic,
-        ));
-        let activity = Arc::new(crate::critic::background::Activity::default());
-        let background_critic = Arc::new(crate::critic::background::BackgroundCritic::new(
-            crate::critic::background::BackgroundDeps {
-                critiques: Arc::clone(&critic),
-                catalog: Arc::clone(&catalog),
-                settings: Arc::clone(&ctx.settings_store),
-                series: Arc::clone(&series),
-                analysis: Arc::clone(&analysis),
-                pipeline: Arc::clone(&pipeline),
-                power: ctx.power,
-                activity: Arc::clone(&activity),
-                events: Arc::clone(&events) as Arc<dyn EventSink>,
-            },
-        ));
         Ok(Self {
-            critic,
-            background_critic,
-            activity,
             originals,
             clear: crate::clear::ClearService::new(
                 Arc::clone(&catalog),
@@ -338,17 +243,13 @@ impl Api {
             finish: crate::finish::FinishService::new(Arc::clone(&catalog), Arc::clone(&sidecars)),
             pipeline,
             export,
-            search,
             rejects,
-            ai: AiService::new(ctx.inference, Arc::clone(&ctx.settings_store)),
             settings: SettingsService::new(ctx.settings_store, ctx.fs, Arc::clone(&catalog)),
             thumbnails,
             catalog,
             sidecars,
             analysis,
             series,
-            models,
-            embeddings,
         })
     }
 
@@ -372,40 +273,13 @@ impl Api {
                 .map(|(_, _, result)| result)
         };
         let quality = current(TechnicalAnalyzer::ID).and_then(QualityView::from_result);
-        let aesthetic = current(ClipAnalyzer::ID).and_then(AestheticView::from_result);
-        let taste = current(ClipAnalyzer::ID)
-            .and_then(ClipAnalyzer::embedding)
-            .and_then(|e| self.series.taste().model()?.score(&e));
-        let settings = self.settings.get().map_err(settings_error)?;
-        let personal_weight = settings.taste.personal_weight;
-        let critique = self.series.critique_score(id);
-        let raw_potential = self.series.critique_lift(id);
-        let faces = current(FaceAnalyzer::ID).and_then(crate::analysis::faces::faces);
         let score = picturesque_core::ranking::photo_quality(&Candidate {
             id,
             scores: current(TechnicalAnalyzer::ID)
                 .and_then(|r| serde_json::from_value(r.clone()).ok()),
             rejected: false,
-            aesthetic: picturesque_core::taste::blend(
-                picturesque_core::taste::blend(
-                    aesthetic.map(|a| a.score),
-                    taste,
-                    personal_weight as f32,
-                ),
-                critique,
-                settings.critic.score_weight as f32,
-            ),
-            face: faces.as_deref().and_then(crate::analysis::faces::signal),
         });
-        Ok(Analyzed {
-            quality,
-            aesthetic,
-            taste,
-            critique,
-            raw_potential,
-            faces,
-            score,
-        })
+        Ok(Analyzed { quality, score })
     }
 
     /// Starts background work that should run while the app is open:
@@ -417,7 +291,6 @@ impl Api {
         self.analysis.start(analysis_workers());
         self.series.start();
         self.pipeline.start();
-        self.background_critic.start();
     }
 
     /// Writes pending sidecars and stops all background work, before the
@@ -429,7 +302,6 @@ impl Api {
         self.analysis.stop();
         self.series.stop();
         self.thumbnails.stop();
-        self.background_critic.stop();
     }
 
     /// Scans every import source and imports what it finds, on the calling
@@ -446,30 +318,6 @@ impl Api {
     /// Waits for background thumbnail generation (tests and tools).
     pub fn wait_for_thumbnails(&self) {
         self.thumbnails.wait_for_prefill();
-    }
-
-    /// The series service (tests).
-    #[cfg(test)]
-    pub(crate) fn series_service(&self) -> &Arc<SeriesService> {
-        &self.series
-    }
-
-    /// The background critic (tests).
-    #[cfg(test)]
-    pub(crate) fn background_critic(&self) -> &crate::critic::background::BackgroundCritic {
-        &self.background_critic
-    }
-
-    /// The critique service (tests).
-    #[cfg(test)]
-    pub(crate) fn critique_service(&self) -> &crate::critic::CritiqueService {
-        &self.critic
-    }
-
-    /// When the user was last active (tests).
-    #[cfg(test)]
-    pub(crate) fn activity(&self) -> &crate::critic::background::Activity {
-        &self.activity
     }
 
     /// Recomputes series now (tests and tools).
@@ -615,10 +463,7 @@ impl Api {
                 let update: SettingsUpdate = parse_args(command, args)?;
                 let series_changed = update.series.is_some()
                     || update.ranking.is_some()
-                    || update.auto_pick.is_some()
-                    || update.taste.is_some()
-                    || update.critic.is_some();
-                let critic_changed = update.critic.is_some() || update.ai.is_some();
+                    || update.auto_pick.is_some();
                 let deletes_now =
                     update.delete_after_import == Some(DeleteAfterImport::Immediately);
                 let settings = self.settings.update(update).map_err(settings_error)?;
@@ -627,9 +472,6 @@ impl Api {
                 }
                 if series_changed {
                     self.series.recompute().map_err(catalog_error)?;
-                }
-                if critic_changed {
-                    self.background_critic.wake();
                 }
                 respond(settings)
             }
@@ -672,38 +514,15 @@ impl Api {
                 let mut detail = PhotoDetail::new(&photo, decision);
                 let analyzed = self.analyzed(id)?;
                 detail.quality = analyzed.quality;
-                detail.aesthetic = analyzed.aesthetic;
-                detail.taste = analyzed.taste;
-                detail.critique_score = analyzed.critique;
-                detail.faces = analyzed.faces.clone();
                 detail.score = analyzed.score;
-                let series = self.series.view(id).map_err(catalog_error)?;
-                let best = match series.best_photo_id {
-                    Some(best) if best != photo_id => Some(self.analyzed(PhotoId(best))?),
-                    _ => None,
-                };
-                let place = series.best_photo_id.map(|best_id| SeriesPlace {
-                    rank: series
-                        .ranking
-                        .iter()
-                        .position(|r| r.photo_id == photo_id)
-                        .map_or(series.photo_ids.len(), |i| i + 1),
-                    size: series.photo_ids.len(),
-                    is_best: best_id == photo_id,
-                    best_chosen: series.best_chosen,
-                    best: best.as_ref().map(Analyzed::signals).unwrap_or_default(),
-                });
-                detail.reasons = explain::reasons(analyzed.signals(), place);
                 respond(detail)
             }
             "set_decisions" => {
                 let SetDecisionsArgs { changes } = parse_args(command, args)?;
                 let decisions = self.set_decisions(&changes)?;
                 self.sidecars.notify();
-                // Rejected photos are never chosen as best, nor critiqued in
-                // the background.
+                // Rejected photos are never chosen as best.
                 self.series.notify();
-                self.background_critic.wake();
                 respond(decisions)
             }
             "photo_facets" => {
@@ -722,31 +541,11 @@ impl Api {
                         .map_err(catalog_error)?,
                 )
             }
-            "library_insights" => {
-                no_args(command, &args)?;
-                respond(crate::insights::library_insights(&*self.catalog).map_err(catalog_error)?)
-            }
             "library_stats" => {
                 no_args(command, &args)?;
                 respond(crate::stats::summarize(
                     self.catalog.gear_usage().map_err(catalog_error)?,
                 ))
-            }
-            "similar_photos" => {
-                let SimilarArgs { photo_id, limit } = parse_args(command, args)?;
-                let limit = limit.unwrap_or(DEFAULT_LIMIT);
-                if !(1..=MAX_LIMIT).contains(&limit) {
-                    return Err(ApiError::new(
-                        ApiErrorCode::InvalidArguments,
-                        format!("`limit` must be 1-{MAX_LIMIT}."),
-                    ));
-                }
-                self.require_photo(photo_id)?;
-                respond(
-                    self.embeddings
-                        .similar(PhotoId(photo_id), limit)
-                        .map_err(catalog_error)?,
-                )
             }
             "list_import_sources" => {
                 no_args(command, &args)?;
@@ -916,69 +715,6 @@ impl Api {
                 let UndoRejectMoveArgs { batch } = parse_args(command, args)?;
                 respond(self.rejects.undo(batch).map_err(rejects_error)?)
             }
-            "search_photos" => {
-                let SearchArgs { text, limit } = parse_args(command, args)?;
-                respond(
-                    self.search
-                        .search(&text, limit.unwrap_or(SEARCH_LIMIT))
-                        .map_err(search_error)?,
-                )
-            }
-            "list_models" => {
-                no_args(command, &args)?;
-                respond(self.models.list())
-            }
-            "install_model" => {
-                let ModelArgs { id } = parse_args(command, args)?;
-                respond(self.models.install(&id).map_err(model_error)?)
-            }
-            "cancel_model" => {
-                let ModelArgs { id } = parse_args(command, args)?;
-                respond(self.models.cancel(&id).map_err(model_error)?)
-            }
-            "remove_model" => {
-                let ModelArgs { id } = parse_args(command, args)?;
-                respond(self.models.remove(&id).map_err(model_error)?)
-            }
-            "taste_status" => {
-                no_args(command, &args)?;
-                respond(self.series.taste().status())
-            }
-            "background_critique_status" => {
-                no_args(command, &args)?;
-                respond(self.background_critic.status().map_err(catalog_error)?)
-            }
-            "report_activity" => {
-                no_args(command, &args)?;
-                self.activity.touch();
-                respond(Value::Null)
-            }
-            "critic_status" => {
-                no_args(command, &args)?;
-                respond(self.critic.status().map_err(catalog_error)?)
-            }
-            "get_critique" => {
-                let PhotoArgs { photo_id } = parse_args(command, args)?;
-                respond(
-                    self.critic
-                        .cached(PhotoId(photo_id))
-                        .map_err(critique_error)?,
-                )
-            }
-            "critique_photo" => {
-                let CritiqueArgs { photo_id, refresh } = parse_args(command, args)?;
-                let view = self
-                    .critic
-                    .critique(PhotoId(photo_id), refresh)
-                    .map_err(critique_error)?;
-                // The critique counts in the scores (`photo_score`).
-                self.series.notify();
-                respond(view)
-            }
-            "ai_status" => {
-                no_args(command, &args)?;
-                respond(self.ai.status().map_err(catalog_error)?)
-            }
             "clear_plan" => {
                 no_args(command, &args)?;
                 respond(self.clear.plan().map_err(clear_error)?)
@@ -986,9 +722,8 @@ impl Api {
             "clear_folder" => {
                 no_args(command, &args)?;
                 let result = self.clear.clear().map_err(clear_error)?;
-                // Deleted photos leave their series and the search index.
+                // Deleted photos leave their series.
                 self.series.notify();
-                self.embeddings.invalidate();
                 respond(result)
             }
             "finish_status" => {
@@ -1011,7 +746,6 @@ impl Api {
                 let PrioritizeArgs { photo_ids } = parse_args(command, args)?;
                 let ids: Vec<PhotoId> = photo_ids.into_iter().map(PhotoId).collect();
                 self.analysis.prioritize(&ids);
-                self.background_critic.prioritize(&ids);
                 respond(self.analysis.status())
             }
             "reanalyze_photos" => {
@@ -1026,10 +760,7 @@ impl Api {
                     .analysis
                     .reanalyze(ids.as_deref())
                     .map_err(catalog_error)?;
-                respond(ReanalyzeResult {
-                    photos,
-                    waiting_for_models: self.analysis.waiting_for_models(),
-                })
+                respond(ReanalyzeResult { photos })
             }
             "photo_series" => {
                 let PhotoArgs { photo_id } = parse_args(command, args)?;
@@ -1100,23 +831,6 @@ fn rejects_error(e: RejectsError) -> ApiError {
     }
 }
 
-fn search_error(e: SearchError) -> ApiError {
-    match e {
-        SearchError::Invalid(_) | SearchError::ModelMissing(_) => {
-            ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
-        }
-        SearchError::Failed(_) => ApiError::internal(e.to_string()),
-    }
-}
-
-fn model_error(e: ModelError) -> ApiError {
-    match e {
-        ModelError::Unknown(_) => ApiError::new(ApiErrorCode::NotFound, e.to_string()),
-        ModelError::Busy(_) => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
-        ModelError::Storage(_) => ApiError::internal(e.to_string()),
-    }
-}
-
 fn catalog_error(e: crate::ports::catalog::CatalogError) -> ApiError {
     ApiError::internal(e.to_string())
 }
@@ -1128,29 +842,6 @@ fn clear_error(e: crate::clear::ClearError) -> ApiError {
         }
         crate::clear::ClearError::Failed(msg) => ApiError::internal(msg),
     }
-}
-
-fn critique_error(e: crate::critic::CritiqueError) -> ApiError {
-    use crate::critic::CritiqueError;
-    let code = match e {
-        CritiqueError::Disabled => ApiErrorCode::InvalidArguments,
-        CritiqueError::NotFound(_) => ApiErrorCode::NotFound,
-        _ => ApiErrorCode::Internal,
-    };
-    ApiError::new(code, e.to_string())
-}
-
-/// Arguments of `critique_photo`.
-#[derive(Debug, Clone, Copy, Deserialize, TS)]
-#[serde(deny_unknown_fields)]
-#[ts(export)]
-pub struct CritiqueArgs {
-    #[ts(type = "number")]
-    pub photo_id: i64,
-    /// Ask the model again even if a critique is stored.
-    #[serde(default)]
-    #[ts(as = "Option<bool>", optional)]
-    pub refresh: bool,
 }
 
 fn settings_error(e: SettingsError) -> ApiError {
@@ -1252,24 +943,10 @@ mod tests {
                 "library_root": null,
                 "path_template": crate::settings::DEFAULT_PATH_TEMPLATE,
                 "sidecar_naming": "file_extension",
-                "series": { "max_gap_seconds": 30, "max_distance": 16 },
-                "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1, "aesthetic": 0.4 },
-                "ai": { "provider": "auto" },
+                "series": { "max_gap_seconds": 10, "max_distance": 16 },
+                "ranking": { "sharpness": 0.6, "exposure": 0.3, "noise": 0.1 },
                 "import": { "rescan_minutes": 5 },
                 "auto_pick": { "enabled": true, "min_quality": 0.5 },
-                "taste": { "personal_weight": 0.5 },
-                "critic": {
-                    "enabled": false,
-                    "backend": "builtin",
-                    "server": "http://127.0.0.1:11434/v1",
-                    "model": "qwen3-vl:4b",
-                    "preset": "professional",
-                    "rubric": null,
-                    "background": false,
-                    "intensity": "gentle",
-                    "score_weight": 0.25,
-                    "potential_weight": 0.15
-                },
                 "onboarding": { "tour_done": false },
                 "open_folder": null,
                 "recent_folders": [],
@@ -1307,54 +984,6 @@ mod tests {
 
         assert_eq!(err.code, ApiErrorCode::InvalidArguments);
         assert!(err.message.contains("absolute"));
-    }
-
-    #[test]
-    fn taste_status_starts_with_nothing_learned() {
-        let status = api().call("taste_status", Value::Null).unwrap();
-        assert_eq!(
-            status,
-            json!({ "picks": 0, "rejects": 0, "needed": 10, "learned": false, "agreement": null })
-        );
-    }
-
-    #[test]
-    fn ai_status_follows_the_provider_setting() {
-        let api = api();
-        let status = api.call("ai_status", Value::Null).unwrap();
-        assert_eq!(status["choice"], "auto");
-        assert_eq!(status["provider"], "cpu");
-        assert_eq!(status["available"], json!(["cpu"]));
-
-        let settings = api
-            .call("update_settings", json!({ "ai": { "provider": "webgpu" } }))
-            .unwrap();
-        assert_eq!(settings["ai"]["provider"], "webgpu");
-        let status = api.call("ai_status", Value::Null).unwrap();
-        assert_eq!(status["choice"], "webgpu");
-        assert_eq!(status["provider"], "cpu");
-        assert!(status["problem"].as_str().unwrap().contains("WebGPU"));
-
-        let err = api
-            .call("update_settings", json!({ "ai": { "provider": "tpu" } }))
-            .unwrap_err();
-        assert_eq!(err.code, ApiErrorCode::InvalidArguments);
-    }
-
-    #[test]
-    fn an_unknown_critic_preset_is_rejected_and_settings_stay_unchanged() {
-        let api = api();
-        let before = api.call("get_settings", json!({})).unwrap();
-
-        let err = api
-            .call(
-                "update_settings",
-                json!({ "critic": { "preset": "custom" } }),
-            )
-            .unwrap_err();
-
-        assert_eq!(err.code, ApiErrorCode::InvalidArguments);
-        assert_eq!(api.call("get_settings", json!({})).unwrap(), before);
     }
 
     #[test]
@@ -1433,10 +1062,6 @@ mod tests {
             let keeper = |id: i64| crate::ports::catalog::PhotoScore {
                 id: picturesque_core::photo::PhotoId(id),
                 score: 0.9,
-                aesthetic: None,
-                critique: None,
-                eyes_closed: None,
-                faces: 0,
                 keeper: true,
             };
             world

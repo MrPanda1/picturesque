@@ -22,18 +22,7 @@ afterEach(() => {
 describe("SHORTCUTS", () => {
   it("lists culling, navigation, loupe and compare keys", () => {
     const keys = SHORTCUTS.flatMap((g) => g.items.map((i) => i.keys.join("+")));
-    for (const key of [
-      "P",
-      "X",
-      "U",
-      "1–5",
-      "C",
-      "B",
-      "Enter",
-      "/",
-      "Ctrl+Z",
-      "?",
-    ])
+    for (const key of ["P", "X", "U", "1–5", "C", "B", "Enter", "Ctrl+Z", "?"])
       expect(keys).toContain(key);
     expect(SHORTCUTS.map((g) => g.title)).toEqual([
       "Culling",

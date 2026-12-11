@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as api from "../api";
   import type { ClearPlan, ClearResult } from "../api";
-  import { formatSize } from "../ai/models.svelte";
+  import { formatSize } from "../format";
 
   interface Props {
     /** The folder being cleared, for the confirmation. */
