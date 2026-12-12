@@ -68,6 +68,24 @@ to Completed, the photo stays in Review and a dialog asks what to do:
 Until you choose, Print, Reject and Undo wait. The dialog comes back when
 the app starts again.
 
+After an unexpected stop
+------------------------
+
+If the app or the computer stopped during a print, the app sorts it out
+when it starts, before showing Review, and the banner says what it did. A
+copy is never sent again without asking:
+
+- If no copy had reached Print, the print is undone: the photo is in
+  Review and nothing is in Print.
+- If every copy reached Print and the photo had reached Completed, the
+  print is finished.
+- Otherwise the photo is put back in Review and the dialog above asks,
+  saying how many copies reached Print before the stop. Copies the printer
+  took meanwhile count as sent.
+
+An interrupted undo of a print is finished when the photo was already
+back in Review, otherwise undone, leaving the print as it was.
+
 Undo
 ----
 

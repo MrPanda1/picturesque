@@ -91,13 +91,29 @@ impl RoutingService {
             let _ = self.journal.set_state(op, rolled_back, Some(reason));
             return Undone::RolledBack(reason.to_owned());
         }
+        let all: Vec<&FileStep> = files.iter().collect();
+        let message = format!(
+            "{reason}. Its files could not all be put back: {}. Move them back together by hand.",
+            self.places(&all)
+        );
+        let _ = self
+            .journal
+            .set_state(op, OperationState::Attention, Some(&message));
+        Undone::Stuck(message)
+    }
+
+    /// Where each of `files` is, complete (our hash), for the operator.
+    pub(super) fn places(&self, files: &[&FileStep]) -> String {
         let places: Vec<String> = files
             .iter()
             .map(|f| {
-                let found: Vec<String> = [Some(&f.src), f.dst.as_ref(), f.temp.as_ref()]
+                let finals = [Some(f.src.clone()), f.dst.clone()];
+                let partials: Vec<_> = finals.iter().flatten().map(|p| partial(p)).collect();
+                let found: Vec<String> = finals
                     .into_iter()
                     .flatten()
-                    .filter(|p| self.fs.exists(p))
+                    .chain(partials)
+                    .filter(|p| self.holds(p, &f.hash))
                     .map(|p| format!("`{}`", p.display()))
                     .collect();
                 if found.is_empty() {
@@ -107,14 +123,7 @@ impl RoutingService {
                 }
             })
             .collect();
-        let message = format!(
-            "{reason}. Its files could not all be put back: {}. Move them back together by hand.",
-            places.join("; ")
-        );
-        let _ = self
-            .journal
-            .set_state(op, OperationState::Attention, Some(&message));
-        Undone::Stuck(message)
+        places.join("; ")
     }
 
     /// Moves `from` to the free name `to`, never replacing a file. On the
@@ -186,13 +195,15 @@ impl RoutingService {
     /// Undoes a move of `from` to `to`: removes our copy when the
     /// original is still at `from`, else moves the file back.
     ///
-    // recovery: a roll-back is not journaled step by step. A crash here can
-    // leave a file journaled `done` (or `placed`) that is back at `from`,
-    // or a copy at `partial(from)`. Startup recovery therefore finds each
-    // journaled file by its hash at `src`, `dst`, `partial(src)` and
-    // `partial(dst)`, and sweeps those partial names; the journal states
-    // only say how far the forward move got.
-    fn put_back(&self, from: &Path, to: &Path, hash: &ContentHash) -> Result<(), String> {
+    /// Not journaled step by step: a crash here can leave a file journaled
+    /// `done` that is back at `from`, or a copy at `partial(from)`, so
+    /// recovery (`recover.rs`) finds files by their hash.
+    pub(super) fn put_back(
+        &self,
+        from: &Path,
+        to: &Path,
+        hash: &ContentHash,
+    ) -> Result<(), String> {
         if self.fs.exists(from) {
             return match self.fs.hash_file(from) {
                 Ok((h, _)) if h == *hash => self.fs.remove_file(to),

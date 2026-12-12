@@ -310,3 +310,54 @@ fn refuses_a_review_folder_that_overlaps_an_output_folder() {
     let settings = host.call("get_settings", serde_json::Value::Null).unwrap();
     assert_eq!(settings["open_folder"], serde_json::Value::Null);
 }
+
+#[test]
+fn starting_recovers_an_interrupted_reject_before_the_first_scan() {
+    use crate::ports::journal::{
+        FileAction, FileState, FileStep, NewOperation, OperationJournal, OperationKind,
+    };
+    let f = factory();
+    let (hash, size) = f.world.fs.hash_file(Path::new("/shoot/IMG_1.JPG")).unwrap();
+    f.world.fs.write(Path::new("/reject/IMG_1.JPG"), b"one");
+    // A reject across drives stopped after the copy was in place.
+    let op = f
+        .world
+        .catalog
+        .begin(&NewOperation {
+            kind: OperationKind::Reject,
+            undoes: None,
+            photo_id: None,
+            photo_name: "IMG_1.JPG".into(),
+            copies: None,
+            files: vec![FileStep {
+                seq: 0,
+                action: FileAction::Move,
+                src: "/shoot/IMG_1.JPG".into(),
+                temp: Some("/reject/IMG_1.JPG.picturesque-partial".into()),
+                dst: Some("/reject/IMG_1.JPG".into()),
+                hash,
+                size,
+                state: FileState::Planned,
+            }],
+        })
+        .unwrap();
+    let mut settings = f.world.settings.load_settings().unwrap();
+    settings.open_folder = Some("/shoot".into());
+    settings.reject_folder = Some("/reject".into());
+    f.world.settings.save_settings(&settings).unwrap();
+
+    let host = host(&f);
+
+    assert!(!f.world.fs.exists(Path::new("/shoot/IMG_1.JPG")));
+    assert_eq!(
+        host.call("recovery_report", json!({})).unwrap(),
+        json!(["Finished rejecting IMG_1.JPG after an unexpected stop."])
+    );
+    assert_eq!(
+        f.world.catalog.operation(op).unwrap().unwrap().state,
+        crate::ports::journal::OperationState::Committed
+    );
+    // Only the photo left in Review is catalogued.
+    wait_for_photos(&f, &host, 1);
+    host.shutdown();
+}

@@ -87,13 +87,20 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 
 - [x] Undo (U) for Reject: move the photo back and restore its catalog row directly (`offer_job` dedupe would skip it)
   - Undo forgets the photo's import job when rejecting and runs a scan of the open folder itself, synchronously, so the photo is catalogued again with a new id.
-  - Open: a stale `.picturesque-partial` temp file left by a crash blocks that name ("is in the way") until startup recovery cleans it up.
+  - A stale `.picturesque-partial` left by a crash no longer blocks its name: startup recovery removes it (at journaled names only).
 - [x] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
   - The originals move back first; copies are removed only after, and only when they hold the journaled hash. A copy missing, changed or locked (the printer reading it) is reported as consumed, not an error.
   - Open (review): during a slow cross-volume move the scanner may drop the photo halfway and briefly catalogue a leftover pair/sidecar JPEG. Fix later by skipping sources of open operations in the scan.
-- [ ] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
-  - Ready: `open_operations` lists `running` ops, the UI shows the unfinished-print dialog at start for `attention` prints, and `resolve_operation` (`routing/resolve.rs`) finishes or cancels a print; extend it to `running` prints once their files are reconciled (it refuses them today). A `running` op blocks Print/Reject/Undo until then.
-  - Sweep `*.picturesque-partial` next to journaled src/dst; locate files by hash (roll-backs are not journaled, so a file journaled `done` may be back at src).
+- [x] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
+  - `routing/recover.rs`, run by `Host::start` (`Api::recover`) before the first scan, under the routing lock. Files are found by hash at src/dst; a file with another hash is never touched.
+  - Reject / undo of a reject: all at dst → roll forward and commit (reject forgets the photo); all at src or dst → put back, `failed`; a file missing or src taken → `attention` with where each file is.
+  - Print: no copy published → originals back, our staged copies removed, `failed`. Some published and every original in Completed → commit, taken copies listed. Otherwise originals back in Review, checked staged copies kept, `attention` ("k of N copies reached the Print folder before the app stopped"); finish/cancel apply and finish never re-copies a published step.
+  - Undo of a print: originals all in Review → remove our copies still in Print, commit (print `undone`); else originals back to Completed, `failed`.
+  - Partials swept only at journaled names, only when ours (hash, or shorter than our file) and only once every file is complete elsewhere. Recovery is idempotent: tested with a crash at every write, then at every write of recovery.
+  - `resolve_operation` `dismiss` closes an `attention` reject/undo fixed by hand (`failed`, error kept); refused for a print. The UI shows a dialog with "I've fixed it".
+  - `recovery_report` returns what recovery did once; the review screen shows it in the banner.
+  - Open: recovery runs only at app start, not when another folder is opened (a crash cannot happen between). A recovery step that fails (a locked file) leaves the op `attention` rather than retrying; the operator fixes and dismisses (or, for a print, finish/cancel).
+  - Open: recovery reconciles `running` ops only. A crash while finishing or cancelling an `attention` print leaves it `attention` with files possibly half-moved to Completed; finish then refuses ("not in Review") until the operator moves them back. Settling `attention` prints at startup too would close this.
 - [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
 - [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption

@@ -154,6 +154,9 @@ impl Host {
             },
             None => Self::build(&factory, &home, None)?,
         };
+        // Before the first scan, so Review shows the files where recovery
+        // left them.
+        session.api.recover();
         session.api.start_background_work();
         Ok(Self {
             factory,

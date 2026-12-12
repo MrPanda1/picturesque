@@ -136,6 +136,8 @@ pub struct Api {
     series: Arc<SeriesService>,
     pipeline: Arc<ImportPipeline>,
     routing: RoutingService,
+    /// What startup recovery did, until the UI asks (`recovery_report`).
+    recovered: std::sync::Mutex<Vec<String>>,
 }
 
 impl fmt::Debug for Api {
@@ -203,6 +205,7 @@ impl Api {
         Ok(Self {
             pipeline,
             routing,
+            recovered: std::sync::Mutex::default(),
             settings: SettingsService::new(ctx.settings_store, Arc::clone(&ctx.fs)),
             thumbnails,
             catalog: ctx.catalog,
@@ -247,6 +250,17 @@ impl Api {
                 .and_then(|r| serde_json::from_value(r.clone()).ok()),
         });
         Ok(Analyzed { quality, score })
+    }
+
+    /// Reconciles operations a crash interrupted with the files (ADR-0020).
+    /// Run once at startup, before the first scan of Review; the UI reads
+    /// what it did with `recovery_report`.
+    pub fn recover(&self) {
+        let lines = self.routing.recover();
+        self.recovered
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .extend(lines);
     }
 
     /// Starts background work that should run while the app is open:
@@ -580,6 +594,17 @@ impl Api {
                 let result = self.routing.resolve(operation, action);
                 self.series.notify();
                 respond(result.map_err(routing_error)?)
+            }
+            "recovery_report" => {
+                no_args(command, &args)?;
+                // Told once: the list empties as it is read.
+                let lines = std::mem::take(
+                    &mut *self
+                        .recovered
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner()),
+                );
+                respond(lines)
             }
             "undo_last" => {
                 no_args(command, &args)?;

@@ -190,3 +190,71 @@ fn prints_a_photo_and_undoes_it() {
     assert_eq!(left, ["IMG_0002_001.jpg"]);
     assert_eq!(photo_ids(&api), [undone["photo_id"].as_i64().unwrap()]);
 }
+
+#[test]
+fn recovers_an_interrupted_reject_at_startup() {
+    use picturesque_app::ports::fs::FileSystem;
+    use picturesque_app::ports::journal::{
+        FileAction, FileState, FileStep, NewOperation, OperationKind,
+    };
+    use picturesque_infra::fs::StdFileSystem;
+
+    let dir = tempfile::tempdir().unwrap();
+    let (review, reject) = (dir.path().join("Review"), dir.path().join("Reject"));
+    std::fs::create_dir_all(&reject).unwrap();
+    std::fs::create_dir_all(&review).unwrap();
+    let jpeg = review.join("IMG_0003.JPG");
+    write_jpeg(&jpeg, 16, 12, &[]);
+    let original = std::fs::read(&jpeg).unwrap();
+    let (hash, size) = StdFileSystem.hash_file(&jpeg).unwrap();
+    let home = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
+    let session = Arc::new(SqliteCatalog::open(&dir.path().join("session.sqlite")).unwrap());
+    home.save_settings(&Settings {
+        open_folder: Some(review.clone()),
+        reject_folder: Some(reject.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    // A move across drives stopped after the copy was renamed into place,
+    // before the original was removed; a second copy was cut short.
+    let dst = reject.join("IMG_0003.JPG");
+    let op = home
+        .begin(&NewOperation {
+            kind: OperationKind::Reject,
+            undoes: None,
+            photo_id: None,
+            photo_name: "IMG_0003.JPG".into(),
+            copies: None,
+            files: vec![FileStep {
+                seq: 0,
+                action: FileAction::Move,
+                src: jpeg.clone(),
+                temp: Some(reject.join("IMG_0003.JPG.picturesque-partial")),
+                dst: Some(dst.clone()),
+                hash,
+                size,
+                state: FileState::Planned,
+            }],
+        })
+        .unwrap();
+    home.set_file(op, 0, FileState::Placed).unwrap();
+    std::fs::copy(&jpeg, &dst).unwrap();
+    let partial = review.join("IMG_0003.JPG.picturesque-partial");
+    std::fs::write(&partial, &original[..original.len() / 2]).unwrap();
+
+    let api = api(&session, &home, &dir.path().join("cache"));
+    api.recover();
+
+    assert_eq!(
+        home.operation(op).unwrap().unwrap().state,
+        OperationState::Committed
+    );
+    assert_eq!(std::fs::read(&dst).unwrap(), original);
+    assert!(!jpeg.exists() && !partial.exists());
+    assert_eq!(
+        api.call("recovery_report", Value::Null).unwrap(),
+        json!(["Finished rejecting IMG_0003.JPG after an unexpected stop."])
+    );
+    api.run_imports();
+    assert!(photo_ids(&api).is_empty());
+}

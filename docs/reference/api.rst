@@ -144,12 +144,14 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    "photo_name": "IMG_0001.JPG", "copies": 3, "delivered": 1,
    "error": "1 of 3 copies … Choose Send the remaining or Cancel print." }]``.
    ``delivered`` counts the copies that reached (or may have reached)
-   Print. ``running`` ones
-   were interrupted by a crash; startup recovery handles them.
+   Print. Startup recovery leaves none ``running``.
 
 ``resolve_operation``
-   ``{ "operation": 14, "action": "finish" }`` or ``"cancel"``, for a print
-   in ``attention``. Finish refuses unless the originals in Review are
+   ``{ "operation": 14, "action": "finish" }``, ``"cancel"`` or
+   ``"dismiss"``, for an operation in ``attention``. A print is finished or
+   cancelled; a reject or undo whose files the operator put back together
+   by hand is dismissed (closed as ``failed``, its message kept), which a
+   print refuses. Finish refuses unless the originals in Review are
    unchanged, then sends the copies that never reached Print (keeping
    checked staged copies, else copying the original) and moves the photo
    to Completed; a copy that may already have reached Print is never sent
@@ -158,7 +160,14 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    Review. Returns ``{ "operation": 14, "file_names": [...],
    "completed_name": "IMG_0001.JPG", "consumed": [] }``; ``consumed`` lists
    our copies already taken by the printer.
-   Other operations are ``routing_failed``; unknown ones ``not_found``.
+   Dismiss returns empty lists. Other operations and actions are
+   ``routing_failed``; unknown ones ``not_found``.
+
+``recovery_report``
+   No arguments. What startup recovery did with actions an unexpected stop
+   interrupted, one sentence each, such as ``["Finished rejecting
+   IMG_0001.JPG after an unexpected stop."]``. Each is returned once; then
+   ``[]``.
 
 ``undo_last``
    No arguments. Undoes the latest print or reject not yet undone, moving

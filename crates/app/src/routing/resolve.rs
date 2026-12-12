@@ -1,5 +1,6 @@
 //! Unfinished operations: listing them, and finishing or cancelling a
-//! print that stopped after some copies reached Print (ADR-0020).
+//! print that stopped after some copies reached Print, or marking a
+//! reject or undo fixed by hand (ADR-0020).
 
 use super::{
     OpenOperation, ResolveAction, ResolveResult, RoutingError, RoutingService, check_unchanged,
@@ -36,23 +37,49 @@ impl RoutingService {
             .collect())
     }
 
-    /// Finishes or cancels an unfinished print.
+    /// Finishes or cancels an unfinished print, or dismisses a reject or
+    /// undo the operator put back together by hand.
     pub fn resolve(&self, id: i64, action: ResolveAction) -> Result<ResolveResult, RoutingError> {
         let _one = Self::lock();
         let op = self
             .journal
             .operation(id)?
             .ok_or_else(|| RoutingError::NotFound(format!("There is no operation {id}.")))?;
-        // recovery: a `running` print (interrupted by a crash) is resolved
-        // here too once startup recovery has reconciled its files with
-        // the journal.
-        if op.kind != OperationKind::Print || op.state != OperationState::Attention {
+        if op.state != OperationState::Attention {
             return Err(RoutingError::Failed(format!(
-                "The {} of {} is {}; only a print waiting for a choice can be finished or cancelled.",
+                "The {} of {} is {}; only an operation waiting for the operator can be resolved.",
                 op.kind.as_str(),
                 op.photo_name,
                 op.state.as_str()
             )));
+        }
+        // A reject or undo that could not be put back together: the
+        // operator fixed its files by hand and says so.
+        if op.kind != OperationKind::Print {
+            if action != ResolveAction::Dismiss {
+                return Err(RoutingError::Failed(format!(
+                    "The {} of {} is not a print; once its files are back in place, mark it fixed.",
+                    op.kind.as_str(),
+                    op.photo_name
+                )));
+            }
+            self.journal
+                .set_state(op.id, OperationState::Failed, op.error.as_deref())?;
+            return Ok(ResolveResult {
+                operation: id,
+                file_names: Vec::new(),
+                completed_name: None,
+                consumed: Vec::new(),
+            });
+        }
+        let not_dismissed = || {
+            RoutingError::Failed(format!(
+                "The print of {} cannot be dismissed: send the remaining copies or cancel it.",
+                op.photo_name
+            ))
+        };
+        if action == ResolveAction::Dismiss {
+            return Err(not_dismissed());
         }
         // A move to Completed that could not be put back: the operator
         // moves the files back first (the error says where they are).
@@ -105,6 +132,7 @@ impl RoutingService {
                 })
             }
             ResolveAction::Cancel => self.cancel(&op),
+            ResolveAction::Dismiss => Err(not_dismissed()),
         }
     }
 
@@ -113,7 +141,12 @@ impl RoutingService {
     fn cancel(&self, op: &Operation) -> Result<ResolveResult, RoutingError> {
         let name = &op.photo_name;
         let mut consumed = Vec::new();
-        for f in op.files.iter().filter(|f| f.action == FileAction::Copy) {
+        // A step already skipped was dealt with by a cancel that stopped.
+        let copies = op
+            .files
+            .iter()
+            .filter(|f| f.action == FileAction::Copy && f.state != FileState::Skipped);
+        for f in copies {
             // Decided before the staged copy is removed below.
             let published = self.may_be_published(f);
             if let Some(temp) = &f.temp {

@@ -51,6 +51,21 @@ If part of a photo had already moved, those files are put back first.
 Should even that fail, the message names where each file is, so they can be
 moved back together by hand.
 
+After an unexpected stop
+------------------------
+
+If the app or the computer stopped during a reject (or an undo), the app
+sorts it out when it starts, before showing Review, and the banner says
+what it did: the reject is finished when every file had reached the
+Reject folder, otherwise the photo is put back in Review. Leftover
+``.picturesque-partial`` copies of the photo are removed; other files
+are never touched.
+
+If a file cannot be found or put back (it was moved meanwhile, or another
+file took its name), a dialog says where each file is. Move them back
+together by hand and choose **I've fixed it**; until then Print, Reject
+and Undo wait.
+
 Undo
 ----
 

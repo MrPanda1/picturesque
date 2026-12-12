@@ -185,13 +185,57 @@ Decided by the maintainer (2026-12-11):
 Consequences
 ------------
 
-- Startup recovery (to be built) reads ``running`` and ``attention``
-  operations and, for each file, finds it by hash at ``src``, ``dst``,
-  ``partial(src)`` and ``partial(dst)`` (``temp``), whatever its journaled
-  state says, and sweeps leftover ``*.picturesque-partial`` files at those
-  names. For a print copy it follows the rule above: the rename into
-  Print is atomic, so a copy step past ``planned`` whose staged copy is
-  gone was published; it is delivered (or consumed), never regenerated.
+- **Startup recovery** (``routing/recover.rs``) runs once when the app
+  starts, before the first scan of Review, under the routing lock. For
+  each ``running`` operation it finds every ``move`` file by its hash at
+  ``src`` and ``dst``, whatever its journaled state says. A file with
+  another hash at one of those names is not ours and is never touched.
+
+  - **Reject, undo of a reject:** every file complete at ``dst``: roll
+    forward (a copy still at ``src`` after a placed move across drives is
+    removed, ``dst`` being verified), commit, and for a reject forget the
+    photo when the open session holds it. Otherwise, every file complete
+    at ``src`` or ``dst``: put the ``dst`` ones back with ``put_back``
+    (no replace; a taken ``src`` is ``attention``, never a rename) and end
+    ``failed``. A file found nowhere: ``attention``, the error naming where
+    each file is.
+  - **Print:** never sent again on its own. A copy step counts as
+    published by the rule above, or when Print holds our hash. None
+    published: originals back in Review, our staged copies removed (each
+    step reset to ``planned`` first, so a later recovery does not count
+    it published), ``failed``. Some published, and every original
+    complete in Completed: published copies still in Print become
+    ``done``, missing ones are named in the error as taken by the
+    printer, commit. Otherwise: originals back in Review, checked staged
+    copies kept, ``attention`` with "k of N copies reached the Print
+    folder before the app stopped"; finish and cancel then apply, and
+    finish never re-copies a published step.
+  - **Undo of a print:** every original back in Review: remove our copies
+    still in Print (the rest listed as taken), commit (which marks the
+    print ``undone``). Otherwise the originals go back to Completed and
+    the undo ends ``failed``; the copies are untouched, since removes
+    run only after every move.
+
+  **Partial copies** are swept only at the names an operation journaled
+  (``partial(src)``, ``partial(dst)`` and a copy's ``temp``), never by
+  listing a folder, only once every file of the operation is complete at
+  ``src`` or ``dst``, and only when the partial is ours: our hash, or
+  shorter than our file (a copy cut short). A stale partial therefore no
+  longer blocks its name after a restart. Each recovery step is one of
+  the checked, no-replace primitives and is journaled after it happens,
+  so a crash during recovery is recovered the same way at the next start.
+  A recovery step that fails (a locked file) leaves the operation in
+  ``attention``.
+
+  What recovery did, one sentence per operation ("Finished rejecting
+  IMG_0001.JPG after an unexpected stop."), is kept in memory and read
+  once by ``recovery_report``; the review screen shows it in its banner.
+  An event was not used: recovery runs before the UI is listening.
+
+- An ``attention`` reject or undo still blocks every action. After the
+  operator puts its files back together by hand, ``resolve_operation``
+  with ``dismiss`` closes it (``failed``, its error kept as history).
+  A print cannot be dismissed: only finish or cancel.
 - Removing our copy from Print (cancel, undo) hashes the file, then
   deletes it. Accepted: on Windows the hash read can briefly block
   printer software that opens the file exclusively at that moment (it
@@ -211,8 +255,8 @@ Consequences
 - The journal grows with every action; it is small (one row per file) and
   kept as history.
 - Commands: ``print_photo``, ``reject_photo``, ``undo_last``,
-  ``open_operations`` and ``resolve_operation``, failing with
+  ``open_operations``, ``resolve_operation`` and ``recovery_report``, failing with
   ``routing_failed`` or ``print_incomplete`` and an operator message
-  (:doc:`/reference/api`). ``resolve_operation`` only accepts
-  ``attention`` prints for now; startup recovery will extend it to
-  ``running`` ones after reconciling their files.
+  (:doc:`/reference/api`). ``resolve_operation`` accepts only
+  ``attention`` operations: finish or cancel for a print, dismiss for a
+  reject or undo; recovery leaves no operation ``running``.

@@ -9,6 +9,7 @@
 
 mod moves;
 mod print;
+mod recover;
 mod reject;
 mod resolve;
 mod undo;
@@ -103,7 +104,7 @@ pub struct OpenOperation {
     pub error: Option<String>,
 }
 
-/// What to do with an unfinished print.
+/// What to do with an operation waiting for the operator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -113,6 +114,9 @@ pub enum ResolveAction {
     Finish,
     /// Remove our copies still in Print; the original stays in Review.
     Cancel,
+    /// A reject or undo whose files the operator put back in place by
+    /// hand: it is closed (`failed`, its message kept). Not for a print.
+    Dismiss,
 }
 
 /// Arguments of `resolve_operation`.
