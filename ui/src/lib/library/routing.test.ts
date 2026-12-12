@@ -19,8 +19,39 @@ function api(failOn?: number) {
       return { operation: id, file_name: `${id}` };
     }),
     undoLast: vi.fn<RoutingApi["undoLast"]>(async () => null),
+    printPhoto: vi.fn<RoutingApi["printPhoto"]>(async (id, copies) => {
+      if (id === failOn)
+        throw new ApiError(
+          "print_incomplete",
+          "1 of 3 copies of IMG_2.JPG reached the Print folder.",
+        );
+      return {
+        operation: id,
+        file_names: Array.from({ length: copies }, (_, i) => `${id}_${i}`),
+        completed_name: `${id}`,
+      };
+    }),
+    openOperations: vi.fn<RoutingApi["openOperations"]>(async () => [
+      unfinished,
+    ]),
+    resolveOperation: vi.fn<RoutingApi["resolveOperation"]>(async (op) => ({
+      operation: op,
+      file_names: [],
+      completed_name: null,
+      consumed: ["IMG_2_001.JPG"],
+    })),
   };
 }
+
+const unfinished = {
+  operation: 7,
+  kind: "print" as const,
+  state: "attention" as const,
+  photo_name: "IMG_2.JPG",
+  copies: 3,
+  delivered: 1,
+  error: "1 of 3 copies of IMG_2.JPG reached the Print folder.",
+};
 
 describe("Routing", () => {
   it("rejects each photo in turn and stops at the first failure", async () => {
@@ -86,5 +117,53 @@ describe("Routing", () => {
     });
     await routing.undo();
     expect(routing.message?.text).toBe("IMG_1.JPG is back in /shoot/day1.");
+  });
+
+  it("prints each photo and says how many copies went", async () => {
+    const backend = api();
+    const routing = new Routing(backend);
+
+    expect(await routing.print(targets.slice(0, 1), 3)).toEqual([1]);
+    expect(backend.printPhoto).toHaveBeenCalledWith(1, 3);
+    expect(routing.message?.text).toBe("Sent 3 copies of IMG_1.JPG to Print.");
+
+    await routing.print(targets.slice(0, 1), 1);
+    expect(routing.message?.text).toBe("Sent 1 copy of IMG_1.JPG to Print.");
+    expect(await routing.print(targets, 1)).toEqual([1, 2, 3]);
+    expect(routing.message?.text).toBe("Printed 3 photos.");
+  });
+
+  it("asks what to do with a print that stopped halfway", async () => {
+    const backend = api(2);
+    const routing = new Routing(backend);
+
+    expect(await routing.print(targets, 3)).toEqual([1]);
+    expect(routing.message?.text).toContain("1 more not printed.");
+    expect(routing.unfinished).toEqual(unfinished);
+
+    expect(await routing.resolve("cancel")).toBe(true);
+    expect(backend.resolveOperation).toHaveBeenCalledWith(7, "cancel");
+    expect(routing.unfinished).toBeNull();
+    expect(routing.message?.text).toBe(
+      "Cancelled printing IMG_2.JPG; it is still in Review. Already taken by the printer: IMG_2_001.JPG.",
+    );
+  });
+
+  it("explains an undone print whose copies were taken", async () => {
+    const backend = api();
+    const routing = new Routing(backend);
+    backend.undoLast.mockResolvedValueOnce({
+      operation: 8,
+      kind: "print",
+      restored: "C:\\Review\\IMG_1.JPG",
+      photo_id: 3,
+      consumed: ["IMG_1_001.JPG", "IMG_1_002.JPG"],
+    });
+
+    await routing.undo();
+
+    expect(routing.message?.text).toBe(
+      "Undid printing IMG_1.JPG; it is back in Review. 2 copies were already taken by the printer and could not be removed: IMG_1_001.JPG, IMG_1_002.JPG.",
+    );
   });
 });

@@ -16,6 +16,10 @@
     onclose: (activeId: number | undefined) => void;
     /** X: rejects the active photo. */
     onreject?: (photo: { id: number; name: string }) => void;
+    /** Prints the active photo. */
+    onprint?: (photo: { id: number; name: string }) => void;
+    /** Copies Print (P) sends. */
+    copies?: number;
     /** U: undoes the latest action. */
     onundo?: () => void;
   }
@@ -26,6 +30,8 @@
     scores = {},
     onclose,
     onreject,
+    onprint,
+    copies = 1,
     onundo,
   }: Props = $props();
 
@@ -89,6 +95,8 @@
     else if (key === "b") action = chooseBest;
     else if (key === "x" && active && onreject)
       action = () => onreject({ id: active.id, name: active.file_name });
+    else if (key === "p" && active && onprint)
+      action = () => onprint({ id: active.id, name: active.file_name });
     else if (key === "u" && onundo) action = onundo;
     if (!action) return;
     e.preventDefault();
@@ -152,8 +160,9 @@
       <span class="error" role="alert">{error}</span>
     {/if}
     <span class="keys"
-      >← → photo · B best · X reject · U undo · L layout · Z zoom · Shift+arrows
-      pan · Esc close</span
+      >← → photo · B best · P print {copies}
+      {copies === 1 ? "copy" : "copies"} · X reject · U undo · L layout · Z zoom ·
+      Shift+arrows pan · Esc close</span
     >
     <button onclick={() => onclose(compare.activeId)} aria-label="Close compare"
       ><Icon name="x-mark" /></button

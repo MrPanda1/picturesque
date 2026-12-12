@@ -46,8 +46,10 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Maximise preview space; open maximised by default, plus full-screen mode (F / Esc)
 - [x] Keep thumbnail strip, series navigation and comparison (grid, loupe series ribbon, compare on C)
 - [x] Show filename, position and the count of photos awaiting review
-- [ ] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
-- [ ] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
+- [x] Inline copy-count selector: default 1, range 1–99, kept between photos (§6.2)
+  - Bottom left of the review screen, with − and + buttons; `copies.svelte.ts`. It starts at the default from Settings and resets only when that default changes; it clamps to the maximum.
+- [x] Shortcuts (§8): arrows, P, X, + / =, -, 1–9, U, F, Esc; audit conflicts with upstream keys
+  - P, + / =, - and 1–9 had been freed by ADR-0019; the copy keys also work in compare and the loupe. Shortcuts are not configurable (§8 "where practical"); not planned.
   - Note: Space toggles the focused photo in the selection (grid), so arrows and Space build a selection for C; keep it when P/X change meaning.
 - [x] Series grouping default threshold of 10 seconds (§5.1)
 - [x] Check new arrivals don't jump the current position or break series (§4.3)
@@ -59,7 +61,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Review is `open_folder` (Open folder… and Settings → Change… are the same); `print_folder`, `reject_folder`, `completed_folder` are `null` until chosen, and `null` in `update_settings` clears one. Each must be an existing writable folder; the four must differ and none may be inside another (lexical, case-insensitive on Windows, `core::paths`; links are not resolved). `open_folder` is refused when it overlaps an output folder. The Review screen shows a notice until all three are set.
   - Print and Reject must re-check, when they run, that their folders still exist and are writable (settings check them only when saved).
 - [ ] Settings table from §11 (defaults, persisted)
-  - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; Reject uses auto-advance and the confirmation, Print will use the copy count. Series threshold already existed (10 s).
+  - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; Reject uses auto-advance and the confirmation, Print uses the copy count and auto-advance. Series threshold already existed (10 s).
   - Exists without a setting: EXIF orientation is always applied to previews (`infra/images/vips.rs`); the last folder is always reopened at startup; the window always starts maximised (`tauri.conf.json`). Decide whether these need switches.
 - [x] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
   - Decided (maintainer, 2026-12-11): migration `0021_operations.sql` with `operation` (kind reject/print/undo; state running/committed/failed/attention/undone; photo name, copies, error, times) and `operation_file` (move/copy/remove; src, temp, dst, content hash (BLAKE3, as the catalog uses), size; planned/staged/placed/done/skipped). Every step is journaled before it happens; files are checked against the hash on recovery.
@@ -69,13 +71,16 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - A print that stops after some copies reached Print: the original stays in Review and the operator chooses "send the remaining" or "cancel" (cancel removes only our copies still in Print).
   - Rejects go flat into Reject, `unique_stem` suffix on collision; Undo restores to the photo's original place, even if another Review folder is open.
   - Undo (U) keeps stepping back through earlier actions that can still be undone.
-- [ ] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
-- [ ] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
+- [x] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
+  - `routing/print.rs`, `resolve.rs`; commands `print_photo`, `open_operations`, `resolve_operation`; error code `print_incomplete`. Only JPEGs (`.jpg`/`.jpeg`) print; a RAW-only photo is refused. Staging and Print on one drive is checked again when printing.
+  - A print stopped after a copy reached Print, or whose original could not reach Completed, stays `attention`: the dialog offers Send the remaining (no copy is sent twice) or Cancel print (removes our copies still in Print, by hash; lists consumed ones). Print, Reject and Undo are refused while any operation is open.
+  - Each selected photo is its own print, in turn; the first failure stops the rest (as Reject).
+- [x] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
 - [x] Reject (X): immediate move to Reject, with collision-safe naming (§7)
   - Each selected photo is its own operation, one after another; the first failure stops the rest. One routing operation runs at a time (a global lock).
 - [x] Moves across volumes: copy, verify, delete
 - [x] Remove the catalog row in the same operation as the move; update the UI and series
-- [x] Auto-advance after an action (Reject; Print to follow)
+- [x] Auto-advance after an action (Print and Reject)
 - [x] Optional reject confirmation (off by default)
 
 ## Phase 4 — Recovery and reliability
@@ -83,9 +88,11 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Undo (U) for Reject: move the photo back and restore its catalog row directly (`offer_job` dedupe would skip it)
   - Undo forgets the photo's import job when rejecting and runs a scan of the open folder itself, synchronously, so the photo is catalogued again with a new id.
   - Open: a stale `.picturesque-partial` temp file left by a crash blocks that name ("is in the way") until startup recovery cleans it up.
-- [ ] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
+- [x] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
+  - The originals move back first; copies are removed only after, and only when they hold the journaled hash. A copy missing, changed or locked (the printer reading it) is reported as consumed, not an error.
   - Open (review): during a slow cross-volume move the scanner may drop the photo halfway and briefly catalogue a leftover pair/sidecar JPEG. Fix later by skipping sources of open operations in the scan.
 - [ ] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
+  - Ready: `open_operations` lists `running` ops, the UI shows the unfinished-print dialog at start for `attention` prints, and `resolve_operation` (`routing/resolve.rs`) finishes or cancels a print; extend it to `running` prints once their files are reconciled (it refuses them today). A `running` op blocks Print/Reject/Undo until then.
   - Sweep `*.picturesque-partial` next to journaled src/dst; locate files by hash (roll-backs are not journaled, so a file journaled `done` may be back at src).
 - [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs

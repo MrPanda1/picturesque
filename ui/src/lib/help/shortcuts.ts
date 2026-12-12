@@ -35,11 +35,22 @@ export const SHORTCUTS: ShortcutGroup[] = [
     title: "Review",
     items: [
       {
+        keys: ["P"],
+        action:
+          "Print the photo (in the timeline: each selected photo): copies to Print, the photo to Completed",
+      },
+      { keys: ["+"], action: "One more copy (also =)" },
+      { keys: ["-"], action: "One copy fewer" },
+      { keys: ["1–9"], action: "Set the number of copies" },
+      {
         keys: ["X"],
         action:
           "Reject the photo (in the timeline: each selected photo) to the Reject folder",
       },
-      { keys: ["U"], action: "Undo the latest reject" },
+      {
+        keys: ["U"],
+        action: "Undo the latest print or reject; again steps back",
+      },
     ],
   },
   {
@@ -69,6 +80,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["Z"], action: "Zoom all photos together" },
       { keys: ["Shift", "arrow"], action: "Pan while zoomed" },
       { keys: ["B"], action: "Choose the best photo of the series" },
+      { keys: ["P"], action: "Print the active photo" },
       { keys: ["X"], action: "Reject the active photo" },
       { keys: ["Esc"], action: "Back to the timeline" },
     ],

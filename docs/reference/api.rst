@@ -9,8 +9,11 @@ are generated into ``ui/src/lib/api/generated/``.
 
 Errors are ``{ "code": ..., "message": ... }`` with ``code`` one of
 ``invalid_arguments``, ``unknown_command``, ``not_found``,
-``routing_failed`` (a reject or undo could not be done; the photo's files
-are where they were) and ``internal``. Messages are
+``routing_failed`` (a print, reject or undo could not be done; the photo's
+files are where they were), ``print_incomplete`` (a print stopped after
+some copies reached the Print folder, or before the photo reached
+Completed; it waits for ``resolve_operation``) and ``internal``. The
+development server answers both routing codes with HTTP 409. Messages are
 written to be shown to users.
 
 Commands
@@ -121,14 +124,49 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    the reject is ``routing_failed``
    (:doc:`/features/reject`, :doc:`/architecture/decisions/0020-journaled-file-routing`).
 
+``print_photo``
+   ``{ "photo_id": 7, "copies": 3 }``. Writes ``copies`` byte-identical
+   copies of the photo's JPEG into the Staging folder, checks them, renames
+   them into the Print folder, then moves the photo's files (JPEG, RAW,
+   sidecars) to Completed and removes it from Review. Returns
+   ``{ "operation": 14, "file_names": ["IMG_0001_001.JPG", "IMG_0001_002.JPG",
+   "IMG_0001_003.JPG"], "completed_name": "IMG_0001.JPG" }``. ``copies``
+   outside 1 to the maximum in Settings is ``invalid_arguments``; a photo
+   without a JPEG, a folder not set or not usable, or a failure before any
+   copy reached Print is ``routing_failed`` (nothing changed);
+   ``print_incomplete`` when it stopped later (:doc:`/features/print`).
+   While any operation is unfinished, ``print_photo``, ``reject_photo``
+   and ``undo_last`` are ``routing_failed``.
+
+``open_operations``
+   No arguments. Unfinished operations, oldest first:
+   ``[{ "operation": 14, "kind": "print", "state": "attention",
+   "photo_name": "IMG_0001.JPG", "copies": 3, "delivered": 1,
+   "error": "1 of 3 copies … Choose Send the remaining or Cancel print." }]``.
+   ``delivered`` counts the copies that reached Print. ``running`` ones
+   were interrupted by a crash; startup recovery handles them.
+
+``resolve_operation``
+   ``{ "operation": 14, "action": "finish" }`` or ``"cancel"``, for a print
+   in ``attention``. Finish sends the copies not in Print yet (keeping
+   checked staged copies, else copying the original again if it is
+   unchanged) and moves the photo to Completed; cancel removes our copies
+   still in Print (only when they hold the bytes we wrote) and our staged
+   copies, and leaves the photo in Review. Returns ``{ "operation": 14,
+   "file_names": [...], "completed_name": "IMG_0001.JPG", "consumed": [] }``;
+   for cancel, ``consumed`` lists copies already taken by the printer.
+   Other operations are ``routing_failed``; unknown ones ``not_found``.
+
 ``undo_last``
-   No arguments. Undoes the latest reject not yet undone, moving its files
-   back to where they were. Returns ``{ "operation": 13, "kind": "reject",
-   "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31, "consumed": [] }``:
-   the undo operation, what it undid, the image's path now, the photo's new
-   id (``null`` when it is not in the open folder) and the print copies
-   already taken by the printer (always empty for a reject). ``null`` when
-   there is nothing to undo; ``routing_failed`` when it cannot be done.
+   No arguments. Undoes the latest print or reject not yet undone, moving
+   its files back to where they were; for a print, it then removes the
+   copies still in the Print folder. Returns ``{ "operation": 13, "kind":
+   "print", "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31,
+   "consumed": ["IMG_0001_001.JPG"] }``: the undo operation, what it undid,
+   the image's path now, the photo's new id (``null`` when it is not in
+   the open folder) and the print copies the printer had already taken or
+   was reading (always empty for a reject). ``null`` when there is nothing
+   to undo; ``routing_failed`` when it cannot be done.
 
 ``analysis_status``
    No arguments. ``{ "analyzed": 120, "total": 300, "running": true,

@@ -12,7 +12,11 @@ import type { LibraryStats } from "./generated/LibraryStats";
 import type { PhotoFacets } from "./generated/PhotoFacets";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
+import type { OpenOperation } from "./generated/OpenOperation";
+import type { PrintResult } from "./generated/PrintResult";
 import type { RejectResult } from "./generated/RejectResult";
+import type { ResolveAction } from "./generated/ResolveAction";
+import type { ResolveResult } from "./generated/ResolveResult";
 import type { SeriesEditView } from "./generated/SeriesEditView";
 import type { SeriesView } from "./generated/SeriesView";
 import type { Settings } from "./generated/Settings";
@@ -48,6 +52,10 @@ export type { RecentFolder } from "./generated/RecentFolder";
 export type { SettingsUpdate } from "./generated/SettingsUpdate";
 export type { RejectResult } from "./generated/RejectResult";
 export type { UndoResult } from "./generated/UndoResult";
+export type { PrintResult } from "./generated/PrintResult";
+export type { OpenOperation } from "./generated/OpenOperation";
+export type { ResolveAction } from "./generated/ResolveAction";
+export type { ResolveResult } from "./generated/ResolveResult";
 export {
   canPickFolders,
   canReveal,
@@ -231,4 +239,37 @@ export function rejectPhoto(photoId: number): Promise<RejectResult> {
  */
 export function undoLast(): Promise<UndoResult | null> {
   return transport.call<UndoResult | null>("undo_last");
+}
+
+/**
+ * Sends `copies` copies of a photo's JPEG to the Print folder, then moves
+ * the photo to Completed. Rejects with `routing_failed` when nothing was
+ * sent (the photo is still in Review), or `print_incomplete` when some
+ * copies reached Print and the operator must finish or cancel the print
+ * (`openOperations`, `resolveOperation`).
+ */
+export function printPhoto(
+  photoId: number,
+  copies: number,
+): Promise<PrintResult> {
+  return transport.call<PrintResult>("print_photo", {
+    photo_id: photoId,
+    copies,
+  });
+}
+
+/** Operations that stopped halfway, oldest first. */
+export function openOperations(): Promise<OpenOperation[]> {
+  return transport.call<OpenOperation[]>("open_operations");
+}
+
+/** Sends the remaining copies of an unfinished print, or cancels it. */
+export function resolveOperation(
+  operation: number,
+  action: ResolveAction,
+): Promise<ResolveResult> {
+  return transport.call<ResolveResult>("resolve_operation", {
+    operation,
+    action,
+  });
 }

@@ -22,9 +22,18 @@
     onclose: () => void;
     /** The open folder, to show files in the file manager. */
     folder?: string | null;
+    /** Copies Print (P) sends. */
+    copies?: number;
   }
 
-  let { store, index, onnavigate, onclose, folder = null }: Props = $props();
+  let {
+    store,
+    index,
+    onnavigate,
+    onclose,
+    folder = null,
+    copies = 1,
+  }: Props = $props();
 
   /** Runs a toolbar action and gives the keyboard back to the shortcuts. */
   function act(e: Event, action: () => void) {
@@ -448,7 +457,10 @@
         <p class="error-text">{detailError}</p>
       {/if}
       <p class="keys muted">
-        ← → move · Z zoom · I info{photo && isPair(photo)
+        ← → move · P print
+        <span data-testid="loupe-copies">{copies}</span>
+        {copies === 1 ? "copy" : "copies"} (+ − 1–9) · Z zoom · I info{photo &&
+        isPair(photo)
           ? " · R RAW or JPEG"
           : ""} · Esc close
       </p>

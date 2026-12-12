@@ -200,6 +200,7 @@
             onsettings={() => (tab = "settings")}
             autoAdvance={settings?.auto_advance ?? true}
             confirmReject={settings?.confirm_reject ?? false}
+            copySettings={settings?.copies}
             {tour}
             ontourend={() => void endTour()}
           />

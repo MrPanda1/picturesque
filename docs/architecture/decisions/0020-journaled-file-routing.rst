@@ -114,6 +114,43 @@ again: the scan dedupes on path and file details (``offer_job``) and the
 commit forgot the photo's jobs, so it is found as new. It is not left to
 the watcher.
 
+**Print** is one operation: ``copies`` ``copy`` steps (``src`` the JPEG in
+Review, ``temp`` its name in Staging, ``dst`` its name in Print), then a
+``move`` step for each of the photo's files to Completed, named as for
+Reject. Before anything is journaled it checks the copy count, that the
+photo has a JPEG, that Print, Completed and Staging are set, usable and
+(Staging and Print) on one drive, and that every file is unchanged. Print
+names continue past names in Print, in Staging (complete or
+``.picturesque-partial``) and in any journaled step.
+
+1. **Stage:** each copy is written with ``copy_hashing``; the hash it
+   returns and a second hash of the copy must both match the journaled
+   hash; the step becomes ``staged``. A failure removes our staged copies
+   and the operation is ``failed``: nothing reached Print.
+2. **Publish:** each staged copy is renamed into Print without replacing
+   (``done``). If none reached Print, as above. If some did, the rest
+   stay staged and the operation needs ``attention``; the command fails
+   with ``print_incomplete``.
+3. **Complete:** ``move_all`` moves the photo's files to Completed (it
+   only touches ``move`` steps). A roll-back leaves the operation in
+   ``attention`` too: every copy is in Print, the original in Review.
+4. **Commit** as for Reject.
+
+An ``attention`` print waits for the operator (``resolve_operation``):
+**finish** keeps checked staged copies, copies the original again for
+missing ones (refused if it changed), publishes, completes and commits, so
+a copy already in Print is never sent twice; **cancel** removes our copies
+still in Print when they hold the hash we wrote (the only time the app
+deletes in Print), lists the rest as consumed, removes staged copies and
+ends ``failed``. While any operation is open, Print, Reject and Undo are
+refused.
+
+**Undo of a print** moves the originals back from Completed (as for a
+Reject), and only then journals ``remove`` steps for the copies: a copy
+still in Print with the journaled hash is removed (``done``); one that is
+missing, changed, or cannot be removed (the printer software is reading
+it) is ``skipped`` and reported as consumed.
+
 Decided by the maintainer (2026-12-11):
 
 - Prints are byte-identical copies, staged in a **Staging folder** on the
@@ -140,6 +177,9 @@ Consequences
   names.
 - The journal grows with every action; it is small (one row per file) and
   kept as history.
-- Commands: ``reject_photo`` and ``undo_last``, failing with
-  ``routing_failed`` and an operator message
-  (:doc:`/reference/api`).
+- Commands: ``print_photo``, ``reject_photo``, ``undo_last``,
+  ``open_operations`` and ``resolve_operation``, failing with
+  ``routing_failed`` or ``print_incomplete`` and an operator message
+  (:doc:`/reference/api`). ``resolve_operation`` only accepts
+  ``attention`` prints for now; startup recovery will extend it to
+  ``running`` ones after reconciling their files.

@@ -1,4 +1,11 @@
-import type { RejectResult, UndoResult } from "../api";
+import type {
+  OpenOperation,
+  PrintResult,
+  RejectResult,
+  ResolveAction,
+  ResolveResult,
+  UndoResult,
+} from "../api";
 import { ApiError } from "../api";
 
 /** The last part of a path and the folder before it. */
@@ -7,10 +14,20 @@ function split(path: string): [string, string] {
   return [path.slice(at + 1), path.slice(0, Math.max(at, 0))];
 }
 
-/** Backend calls Reject and Undo need (injectable for tests). */
+/** Backend calls Print, Reject and Undo need (injectable for tests). */
 export interface RoutingApi {
+  printPhoto(photoId: number, copies: number): Promise<PrintResult>;
   rejectPhoto(photoId: number): Promise<RejectResult>;
   undoLast(): Promise<UndoResult | null>;
+  openOperations(): Promise<OpenOperation[]>;
+  resolveOperation(
+    operation: number,
+    action: ResolveAction,
+  ): Promise<ResolveResult>;
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /** A photo to reject, as the confirmation names it. */
@@ -26,14 +43,18 @@ export interface Message {
 }
 
 /**
- * Reject (X) and Undo (U): one action at a time, an optional confirmation
- * before rejecting, and the outcome for the banner.
+ * Print (P), Reject (X) and Undo (U): one action at a time, an optional
+ * confirmation before rejecting, a print that stopped halfway waiting for
+ * the operator, and the outcome for the banner.
  */
 export class Routing {
   busy = $state(false);
   message = $state<Message | null>(null);
   /** Photos waiting for the operator to confirm the reject. */
   confirming = $state<Target[] | null>(null);
+  /** A print that stopped halfway: the operator sends the rest or
+   * cancels. */
+  unfinished = $state<OpenOperation | null>(null);
 
   constructor(private readonly api: RoutingApi) {}
 
@@ -63,28 +84,104 @@ export class Routing {
     return yes ? this.run(targets) : [];
   }
 
-  /** Each photo is its own operation; the first failure stops the rest. */
-  private async run(targets: Target[]): Promise<number[]> {
+  /** Rejects each photo in turn; the first failure stops the rest. */
+  private run(targets: Target[]): Promise<number[]> {
+    return this.each(
+      targets,
+      (t) => this.api.rejectPhoto(t.id).then(() => null),
+      "rejected",
+    );
+  }
+
+  /** Prints `copies` of each photo in turn; the first failure stops the
+   * rest. Returns the ids printed. */
+  async print(targets: Target[], copies: number): Promise<number[]> {
+    if (this.busy || targets.length === 0) return [];
+    return this.each(
+      targets,
+      async (t) => {
+        const r = await this.api.printPhoto(t.id, copies);
+        return `Sent ${plural(r.file_names.length, "copy", "copies")} of ${t.name} to Print.`;
+      },
+      "printed",
+    );
+  }
+
+  /** Runs `action` on each target; a string it returns is the banner. */
+  private async each(
+    targets: Target[],
+    action: (t: Target) => Promise<string | null>,
+    verb: string,
+  ): Promise<number[]> {
     this.busy = true;
     this.message = null;
     const done: number[] = [];
+    let said: string[] = [];
     try {
       for (const t of targets) {
-        await this.api.rejectPhoto(t.id);
+        const text = await action(t);
+        if (text) said = [...said, text];
         done.push(t.id);
       }
+      if (said.length > 0)
+        this.message = {
+          text: said.length === 1 ? said[0]! : `Printed ${said.length} photos.`,
+          error: false,
+        };
     } catch (e) {
+      const err = ApiError.from(e);
       const rest = targets.length - done.length - 1;
       this.message = {
-        text:
-          ApiError.from(e).message +
-          (rest > 0 ? ` ${rest} more not rejected.` : ""),
+        text: err.message + (rest > 0 ? ` ${rest} more not ${verb}.` : ""),
         error: true,
       };
+      if (err.code === "print_incomplete") await this.check();
     } finally {
       this.busy = false;
     }
     return done;
+  }
+
+  /** Looks for a print that stopped halfway (after a failure, and when
+   * the app starts). */
+  async check(): Promise<void> {
+    try {
+      const open = await this.api.openOperations();
+      this.unfinished =
+        open.find((o) => o.kind === "print" && o.state === "attention") ?? null;
+    } catch (e) {
+      this.message = { text: ApiError.from(e).message, error: true };
+    }
+  }
+
+  /** The operator chose for the unfinished print; whether it is
+   * resolved (the photo may have left Review). */
+  async resolve(action: ResolveAction): Promise<boolean> {
+    const op = this.unfinished;
+    if (this.busy || !op) return false;
+    this.busy = true;
+    this.message = null;
+    try {
+      const r = await this.api.resolveOperation(op.operation, action);
+      this.unfinished = null;
+      this.message = {
+        text:
+          action === "finish"
+            ? `Sent the remaining copies of ${op.photo_name}; it moved to Completed.`
+            : `Cancelled printing ${op.photo_name}; it is still in Review.` +
+              (r.consumed.length > 0
+                ? ` Already taken by the printer: ${r.consumed.join(", ")}.`
+                : ""),
+        error: false,
+      };
+      return true;
+    } catch (e) {
+      this.message = { text: ApiError.from(e).message, error: true };
+      await this.check();
+      return false;
+    } finally {
+      this.busy = false;
+    }
   }
 
   /** Undoes the latest action; `null` when nothing was undone. */
@@ -99,7 +196,17 @@ export class Routing {
         const [name, folder] = split(undone.restored);
         // Not in the open folder when another one was opened since.
         const where = undone.photo_id === null ? folder : "Review";
-        this.message = { text: `${name} is back in ${where}.`, error: false };
+        const taken = undone.consumed.length;
+        this.message = {
+          text:
+            undone.kind === "print"
+              ? `Undid printing ${name}; it is back in ${where}.` +
+                (taken > 0
+                  ? ` ${plural(taken, "copy was", "copies were")} already taken by the printer and could not be removed: ${undone.consumed.join(", ")}.`
+                  : "")
+              : `${name} is back in ${where}.`,
+          error: false,
+        };
       }
       return undone;
     } catch (e) {

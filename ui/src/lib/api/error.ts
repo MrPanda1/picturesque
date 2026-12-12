@@ -26,6 +26,7 @@ const CODES: readonly string[] = [
   "invalid_arguments",
   "not_found",
   "routing_failed",
+  "print_incomplete",
   "internal",
 ];
 

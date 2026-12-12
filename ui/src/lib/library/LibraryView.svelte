@@ -9,6 +9,7 @@
   import { Filters } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
   import Loupe from "./Loupe.svelte";
+  import { Copies } from "./copies.svelte";
   import { Routing } from "./routing.svelte";
   import { Selection } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
@@ -41,7 +42,10 @@
     autoAdvance?: boolean;
     /** Ask before rejecting. */
     confirmReject?: boolean;
+    /** The copy count Print starts at, and its maximum (Settings). */
+    copySettings?: { default: number; max: number };
     routing?: Routing;
+    copies?: Copies;
   }
 
   let {
@@ -58,8 +62,14 @@
     onsettings,
     autoAdvance = true,
     confirmReject = false,
+    copySettings = { default: 1, max: 99 },
     routing = new Routing(api),
+    copies = new Copies(),
   }: Props = $props();
+
+  $effect(() => copies.configure(copySettings.default, copySettings.max));
+  // A print that stopped halfway before a restart still waits for a choice.
+  $effect(() => void routing.check());
 
   const filters = new Filters();
   let showFilters = $state(true);
@@ -247,6 +257,26 @@
     afterRouting(await routing.reject(chosen, confirmReject));
   }
 
+  /** `p`: prints the loupe photo, else each selected photo, else the
+   * focused one, with the copy count shown. */
+  async function print(ids?: number[]) {
+    const photos =
+      ids === undefined
+        ? targets()
+            .sort((a, b) => a - b)
+            .map((i) => store.photos[i])
+        : ids.map((id) => store.photos.find((p) => p.id === id));
+    const chosen = photos
+      .filter((p) => p !== undefined)
+      .map((p) => ({ id: p.id, name: p.file_name }));
+    afterRouting(await routing.print(chosen, copies.count));
+  }
+
+  /** The operator chose for the print that stopped halfway. */
+  async function resolve(action: api.ResolveAction) {
+    if (await routing.resolve(action)) await refresh();
+  }
+
   async function answer(yes: boolean) {
     afterRouting(await routing.answer(yes));
   }
@@ -290,10 +320,20 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view and the reject confirmation handle their own keys.
-    if (!section?.offsetParent || compare || routing.confirming) return;
-    let used = false;
+    if (!section?.offsetParent || routing.confirming || routing.unfinished)
+      return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    if (plain && e.key.toLowerCase() === "x") {
+    // The copy count works everywhere, compare included.
+    if (plain && copies.key(e.key)) {
+      e.preventDefault();
+      return;
+    }
+    if (compare) return;
+    let used = false;
+    if (plain && e.key.toLowerCase() === "p") {
+      void print();
+      used = true;
+    } else if (plain && e.key.toLowerCase() === "x") {
       void reject();
       used = true;
     } else if (plain && e.key.toLowerCase() === "u") {
@@ -408,6 +448,46 @@
       </div>
     </div>
   {/if}
+  {#if routing.unfinished}
+    <div class="backdrop">
+      <div
+        class="confirm card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Unfinished print"
+        data-testid="print-unfinished"
+        tabindex="-1"
+        onkeydown={(e) => e.stopPropagation()}
+      >
+        <p>
+          Printing {routing.unfinished.photo_name} stopped: {routing.unfinished
+            .delivered} of {routing.unfinished.copies} copies reached the Print folder.
+        </p>
+        {#if routing.unfinished.error}
+          <p class="muted">{routing.unfinished.error}</p>
+        {/if}
+        <p class="muted">
+          Send the remaining copies and move the photo to Completed, or cancel:
+          our copies still in Print are removed and the photo stays in Review.
+        </p>
+        <div class="buttons">
+          <button
+            disabled={routing.busy}
+            onclick={() => void resolve("cancel")}
+            data-testid="print-cancel">Cancel print</button
+          >
+          <!-- svelte-ignore a11y_autofocus -->
+          <button
+            class="primary"
+            autofocus
+            disabled={routing.busy}
+            onclick={() => void resolve("finish")}
+            data-testid="print-finish">Send the remaining</button
+          >
+        </div>
+      </div>
+    </div>
+  {/if}
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
@@ -500,6 +580,28 @@
           ><Icon name="rectangle-stack" /> Stack series</button
         >
       </div>
+      <div class="group copies" role="group" aria-label="Copies to print">
+        <button
+          class="small"
+          aria-label="Fewer copies"
+          onclick={(e) => {
+            (e.currentTarget as HTMLElement).blur();
+            copies.set(copies.count - 1);
+          }}><Icon name="minus" /></button
+        >
+        <span title="Copies Print (P) sends; + and − change it, 1–9 set it"
+          ><span data-testid="copy-count">{copies.count}</span>
+          {copies.count === 1 ? "copy" : "copies"}</span
+        >
+        <button
+          class="small"
+          aria-label="More copies"
+          onclick={(e) => {
+            (e.currentTarget as HTMLElement).blur();
+            copies.set(copies.count + 1);
+          }}><Icon name="plus" /></button
+        >
+      </div>
       <div class="group" role="group" aria-label="Actions">
         <button
           class="small"
@@ -555,6 +657,7 @@
     {/if}
     {#if compare}
       <Compare
+        copies={copies.count}
         ids={compare.ids}
         activeId={compare.activeId}
         scores={compare.scores}
@@ -563,12 +666,17 @@
           void routing
             .reject([photo], confirmReject)
             .then((done) => afterRouting(done))}
+        onprint={(photo) =>
+          void routing
+            .print([photo], copies.count)
+            .then((done) => afterRouting(done))}
         onundo={() => void undo()}
       />
     {/if}
     {#if loupe !== null}
       <Loupe
         {store}
+        copies={copies.count}
         folder={openFolder ?? null}
         index={loupe}
         onnavigate={(i) => {
@@ -727,8 +835,15 @@
     background: rgb(0 0 0 / 0.5);
   }
 
+  .copies {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
   .confirm {
     min-width: 20rem;
+    max-width: 32rem;
     display: flex;
     flex-direction: column;
     gap: 0.6rem;

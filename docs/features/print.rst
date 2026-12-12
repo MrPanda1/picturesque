@@ -1,0 +1,77 @@
+.. _features-print:
+
+Print
+=====
+
+Press **P** to print a photo: the number of copies shown at the bottom left
+of the review screen go to the Print folder, where the printer software
+picks them up, and the photo moves to the Completed folder
+(:doc:`station-folders`). There is no confirmation.
+
+Copies
+------
+
+The count starts at **Default number of copies** (Settings, **Printing**)
+and stays as you set it while you review, until you change it:
+
+- **+** or **=** adds one, **-** takes one away;
+- **1** to **9** set it directly;
+- the buttons beside the count do the same.
+
+It never goes below 1 or above **Maximum number of copies**.
+
+Which photo
+-----------
+
+As for Reject (:ref:`features-reject`): the selected photos in the timeline,
+each printed in turn (the first that cannot be printed stops the rest), the
+photo shown in the loupe, or the active photo in compare. With **Move to
+the next photo after printing or rejecting** on, the loupe shows the next
+photo.
+
+Only JPEGs are printed. For a RAW+JPEG pair the JPEG is copied; a photo
+that is only a RAW (or another format) cannot be printed.
+
+What happens
+------------
+
+1. Each copy is written to the Staging folder, which is on the Print
+   folder's drive, and checked against the original byte for byte.
+2. Only when every copy is checked are they moved into Print, one rename
+   each, so the printer never sees a half-written file.
+3. Then the photo's files (JPEG, RAW, sidecars) move to Completed, renamed
+   like Reject on a collision (``IMG_0001 (2).JPG``).
+
+Copies are named after the original with a number:
+``IMG_0001_001.JPG``, ``IMG_0001_002.JPG``, … The extension keeps its
+case. Numbering continues after names already in Print or in Staging, and
+after names any earlier print used, so a later print of a photo with the
+same name gets ``IMG_0001_004.JPG`` and on. Nothing in Print is ever
+replaced.
+
+When it cannot
+--------------
+
+If something fails before any copy reached Print (a folder is missing or
+read-only, the disk is full, the photo changed, Staging is on another
+drive), nothing changes: the photo stays in Review and a message says why.
+
+If it stops after some copies reached Print, or the photo cannot be moved
+to Completed, the photo stays in Review and a dialog asks what to do:
+
+- **Send the remaining** sends only the copies not in Print yet, then
+  moves the photo to Completed. Copies are never sent twice.
+- **Cancel print** removes our copies that are still in Print and leaves
+  the photo in Review. Copies the printer already took cannot be taken
+  back; the message lists them.
+
+Until you choose, Print, Reject and Undo wait. The dialog comes back when
+the app starts again.
+
+Undo
+----
+
+**U** after a print moves the photo back from Completed to where it was in
+Review, then removes its copies that are still in Print. Copies the
+printer already took (or is reading at that moment) are left alone, and
+the message says how many could not be removed.

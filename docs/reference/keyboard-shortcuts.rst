@@ -45,17 +45,25 @@ Timeline
      - Make the photo the best of its series; again to withdraw the choice
        (:ref:`features-series`)
 
+   * - P
+     - Print: send the number of copies shown to the Print folder, then
+       move the photo to Completed. With several photos selected, each is
+       printed in turn; the first that cannot be stops the rest. Also in
+       the loupe and in compare. See :ref:`features-print`.
+   * - \+ or =
+     - One more copy (up to the maximum in Settings)
+   * - \-
+     - One copy fewer (at least 1)
+   * - 1–9
+     - Set the number of copies. The count stays until changed.
    * - X
      - Reject: move the photo to the Reject folder. With several photos
        selected, each is rejected in turn; the first that cannot be
        stops the rest. Also in the loupe (the photo shown) and in compare
        (the active photo). See :ref:`features-reject`.
    * - U
-     - Undo the latest reject; again to step further back. Also in the
-       loupe and in compare.
-
-P, +, =, - and the number keys do nothing for now; they are kept for
-Print and the number of copies.
+     - Undo the latest print or reject; again to step further back. Also
+       in the loupe and in compare.
 
 Anywhere
 --------
