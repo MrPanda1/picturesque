@@ -1,7 +1,7 @@
 Reference
 =========
 
-Exact and exhaustive: settings, path template tokens, keyboard shortcuts.
+Exact and exhaustive: settings, the command API, keyboard shortcuts, data locations.
 
 .. toctree::
    :maxdepth: 1
