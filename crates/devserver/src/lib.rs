@@ -196,7 +196,7 @@ fn error_response(err: ApiError) -> Response {
     let status = match err.code {
         ApiErrorCode::UnknownCommand | ApiErrorCode::NotFound => StatusCode::NOT_FOUND,
         ApiErrorCode::InvalidArguments => StatusCode::BAD_REQUEST,
-        ApiErrorCode::RoutingFailed => StatusCode::CONFLICT,
+        ApiErrorCode::RoutingFailed | ApiErrorCode::PrintIncomplete => StatusCode::CONFLICT,
         ApiErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (status, Json(err)).into_response()

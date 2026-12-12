@@ -31,7 +31,7 @@ use crate::ports::pipeline::LogLevel;
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
-use crate::routing::{RejectArgs, RoutingError, RoutingService};
+use crate::routing::{PrintArgs, RejectArgs, ResolveArgs, RoutingError, RoutingService};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
 use crate::thumbnails::{ImageSize, ThumbnailError, ThumbnailService};
@@ -51,6 +51,11 @@ pub enum ApiErrorCode {
     /// Print, Reject or Undo did not happen; the message tells the
     /// operator why and where the photo is.
     RoutingFailed,
+    /// A print stopped after some of its copies reached the Print folder,
+    /// or before the original reached Completed. The original is still in
+    /// Review; `open_operations` lists the print and `resolve_operation`
+    /// finishes or cancels it.
+    PrintIncomplete,
     Internal,
 }
 
@@ -558,6 +563,24 @@ impl Api {
                 self.series.notify();
                 respond(result)
             }
+            "print_photo" => {
+                let PrintArgs { photo_id, copies } = parse_args(command, args)?;
+                let result = self.routing.print(PhotoId(photo_id), copies);
+                // A print stopped halfway may still have moved nothing, but
+                // the catalog follows the files either way.
+                self.series.notify();
+                respond(result.map_err(routing_error)?)
+            }
+            "open_operations" => {
+                no_args(command, &args)?;
+                respond(self.routing.open_operations().map_err(routing_error)?)
+            }
+            "resolve_operation" => {
+                let ResolveArgs { operation, action } = parse_args(command, args)?;
+                let result = self.routing.resolve(operation, action);
+                self.series.notify();
+                respond(result.map_err(routing_error)?)
+            }
             "undo_last" => {
                 no_args(command, &args)?;
                 let mut result = self.routing.undo().map_err(routing_error)?;
@@ -577,6 +600,8 @@ impl Api {
 fn routing_error(e: RoutingError) -> ApiError {
     match e {
         RoutingError::Failed(m) => ApiError::new(ApiErrorCode::RoutingFailed, m),
+        RoutingError::Incomplete(m) => ApiError::new(ApiErrorCode::PrintIncomplete, m),
+        RoutingError::Invalid(m) => ApiError::new(ApiErrorCode::InvalidArguments, m),
         RoutingError::NotFound(m) => ApiError::new(ApiErrorCode::NotFound, m),
         RoutingError::Storage(e) => catalog_error(e),
     }

@@ -14,6 +14,10 @@ use crate::testing::{FakeMetadata, MemFs, TestWorld};
 
 mod crash;
 mod failures;
+mod print;
+mod print_crash;
+mod print_resolve;
+mod print_undo;
 
 /// Review holds a JPEG, a RAW+JPEG pair with a sidecar, and a JPEG in a
 /// subfolder; Reject is empty.

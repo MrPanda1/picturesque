@@ -9,40 +9,47 @@ use picturesque_core::paths::{Relation, relation};
 use super::moves::Undone;
 use super::{RoutingError, RoutingService, UndoResult, check_unchanged, file_name, partial};
 use crate::ports::journal::{
-    FileAction, FileState, FileStep, NewOperation, Operation, OperationKind,
+    FileAction, FileState, FileStep, NewOperation, Operation, OperationKind, OperationState,
 };
 
 impl RoutingService {
     /// Undoes the latest committed Print or Reject; `None` when there is
-    /// nothing to undo. A rejected photo goes back where it was, under
-    /// another name if that one is taken now. The caller catalogues it
+    /// nothing to undo. The photo goes back where it was, under another
+    /// name if that one is taken now; a print's copies still in Print are
+    /// removed. The caller catalogues it
     /// again and fills in `photo_id`.
     pub fn undo(&self) -> Result<Option<UndoResult>, RoutingError> {
         let _one = Self::lock();
+        self.refuse_while_open()?;
         let Some(target) = self.journal.last_undoable()? else {
             return Ok(None);
         };
         match target.kind {
-            OperationKind::Reject => self.undo_reject(&target).map(Some),
-            OperationKind::Print | OperationKind::Undo => Err(RoutingError::Failed(format!(
-                "Printing {} cannot be undone yet.",
+            OperationKind::Reject | OperationKind::Print => self.undo_op(&target).map(Some),
+            OperationKind::Undo => Err(RoutingError::Failed(format!(
+                "Undoing {} cannot be undone.",
                 target.photo_name
             ))),
         }
     }
 
-    fn undo_reject(&self, target: &Operation) -> Result<UndoResult, RoutingError> {
+    /// Moves the photo's files back where they were; for a print, then
+    /// removes its copies still in Print.
+    fn undo_op(&self, target: &Operation) -> Result<UndoResult, RoutingError> {
         let name = &target.photo_name;
+        let (doing, held) = match target.kind {
+            OperationKind::Print => ("printing", "the Completed folder"),
+            _ => ("rejecting", "the Reject folder"),
+        };
         let fail = |reason: String| {
-            RoutingError::Failed(format!("Could not undo rejecting {name}: {reason}."))
+            RoutingError::Failed(format!("Could not undo {doing} {name}: {reason}."))
         };
         let mut back: Vec<(&Path, &Path, u64, ContentHash)> = Vec::new();
         for f in &target.files {
             let (FileAction::Move, Some(at)) = (f.action, f.dst.as_deref()) else {
                 continue;
             };
-            let size = check_unchanged(self.fs.as_ref(), at, &f.hash, "the Reject folder")
-                .map_err(fail)?;
+            let size = check_unchanged(self.fs.as_ref(), at, &f.hash, held).map_err(fail)?;
             back.push((at, &f.src, size, f.hash));
         }
         let settings = self.settings.load_settings()?;
@@ -83,12 +90,11 @@ impl RoutingService {
             })
             .collect();
         let targets = self.free_names(&named)?;
-        let files: Vec<FileStep> = back
+        let mut files: Vec<FileStep> = back
             .iter()
             .zip(targets)
-            .enumerate()
-            .map(|(seq, ((at, _, size, hash), dst))| FileStep {
-                seq: seq as u32,
+            .map(|((at, _, size, hash), dst)| FileStep {
+                seq: 0,
                 action: FileAction::Move,
                 src: at.to_path_buf(),
                 temp: Some(partial(&dst)),
@@ -98,6 +104,28 @@ impl RoutingService {
                 state: FileState::Planned,
             })
             .collect();
+        // A print's copies, removed once the original is back.
+        files.extend(
+            target
+                .files
+                .iter()
+                .filter(|f| f.action == FileAction::Copy)
+                .filter_map(|f| {
+                    Some(FileStep {
+                        seq: 0,
+                        action: FileAction::Remove,
+                        src: f.dst.clone()?,
+                        temp: None,
+                        dst: None,
+                        hash: f.hash,
+                        size: f.size,
+                        state: FileState::Planned,
+                    })
+                }),
+        );
+        for (seq, f) in files.iter_mut().enumerate() {
+            f.seq = seq as u32;
+        }
         let op = self.journal.begin(&NewOperation {
             kind: OperationKind::Undo,
             undoes: Some(target.id),
@@ -106,17 +134,18 @@ impl RoutingService {
             copies: None,
             files: files.clone(),
         })?;
-        match self.move_all(op, &files) {
+        match self.move_all(op, &files, OperationState::Failed) {
             Ok(()) => {}
             Err(Undone::RolledBack(reason)) => {
-                return Err(fail(format!("{reason}. It is still in the Reject folder")));
+                return Err(fail(format!("{reason}. It is still in {held}")));
             }
             Err(Undone::Stuck(message)) => {
                 return Err(RoutingError::Failed(format!(
-                    "Could not undo rejecting {name}: {message}"
+                    "Could not undo {doing} {name}: {message}"
                 )));
             }
         }
+        let consumed = self.remove_copies(op, &files)?;
         let restored = files[0].dst.clone().unwrap_or_default();
         self.commit(op).map_err(|e| {
             RoutingError::Failed(format!(
@@ -126,10 +155,35 @@ impl RoutingService {
         })?;
         Ok(UndoResult {
             operation: op,
-            kind: OperationKind::Reject.as_str().into(),
+            kind: target.kind.as_str().into(),
             restored: restored.display().to_string(),
             photo_id: None,
-            consumed: Vec::new(),
+            consumed,
         })
+    }
+
+    /// Removes each copy still in Print as we wrote it (hard rule 3: only
+    /// our own copies). One missing, changed or held open by the printer
+    /// software is the printer's: it is listed, not an error.
+    fn remove_copies(&self, op: i64, files: &[FileStep]) -> Result<Vec<String>, RoutingError> {
+        let mut consumed = Vec::new();
+        for f in files.iter().filter(|f| f.action == FileAction::Remove) {
+            let state = match self.remove_ours(&f.src, &f.hash) {
+                Ok(true) => FileState::Done,
+                Ok(false) => {
+                    consumed.push(file_name(&f.src));
+                    FileState::Skipped
+                }
+                Err(reason) => {
+                    consumed.push(format!(
+                        "{} (it could not be removed: {reason})",
+                        file_name(&f.src)
+                    ));
+                    FileState::Skipped
+                }
+            };
+            self.journal.set_file(op, f.seq, state)?;
+        }
+        Ok(consumed)
     }
 }

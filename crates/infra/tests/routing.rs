@@ -1,4 +1,4 @@
-//! Reject and Undo on the real file system and SQLite catalog.
+//! Print, Reject and Undo on the real file system and SQLite catalog.
 
 mod support;
 
@@ -117,4 +117,76 @@ fn rejects_a_photo_and_undoes_it() {
     };
     assert_eq!(names(&review), ["IMG_0001.JPG"]);
     assert_eq!(names(&reject), ["IMG_0001.JPG"]);
+}
+
+#[test]
+fn prints_a_photo_and_undoes_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = |name: &str| {
+        let p = dir.path().join(name);
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    };
+    let (review, print, completed, staging) = (
+        folder("Review"),
+        folder("Print"),
+        folder("Completed"),
+        folder("Staging"),
+    );
+    let jpeg = review.join("IMG_0002.jpg");
+    write_jpeg(
+        &jpeg,
+        16,
+        12,
+        &[(Tag::DateTimeOriginal, Text("2026:10:12 09:00:00"))],
+    );
+    let original = std::fs::read(&jpeg).unwrap();
+    std::fs::write(print.join("IMG_0002_001.jpg"), b"printed yesterday").unwrap();
+    let home = Arc::new(SqliteCatalog::open(&dir.path().join("catalog.sqlite")).unwrap());
+    let session = Arc::new(SqliteCatalog::open(&dir.path().join("session.sqlite")).unwrap());
+    home.save_settings(&Settings {
+        open_folder: Some(review.clone()),
+        print_folder: Some(print.clone()),
+        completed_folder: Some(completed.clone()),
+        staging_folder: Some(staging.clone()),
+        ..Default::default()
+    })
+    .unwrap();
+    let api = api(&session, &home, &dir.path().join("cache"));
+    api.run_imports();
+    let [id] = photo_ids(&api)[..] else {
+        panic!("one photo")
+    };
+
+    let result = api
+        .call("print_photo", json!({ "photo_id": id, "copies": 2 }))
+        .unwrap();
+
+    assert_eq!(
+        result["file_names"],
+        json!(["IMG_0002_002.jpg", "IMG_0002_003.jpg"])
+    );
+    for name in ["IMG_0002_002.jpg", "IMG_0002_003.jpg"] {
+        assert_eq!(std::fs::read(print.join(name)).unwrap(), original);
+    }
+    assert_eq!(
+        std::fs::read(completed.join("IMG_0002.jpg")).unwrap(),
+        original
+    );
+    assert!(!jpeg.exists());
+    assert_eq!(std::fs::read_dir(&staging).unwrap().count(), 0);
+    assert!(photo_ids(&api).is_empty());
+
+    let undone = api.call("undo_last", Value::Null).unwrap();
+
+    assert_eq!(undone["kind"], "print");
+    assert_eq!(undone["consumed"], json!([]));
+    assert_eq!(std::fs::read(&jpeg).unwrap(), original);
+    assert_eq!(std::fs::read_dir(&completed).unwrap().count(), 0);
+    let left: Vec<_> = std::fs::read_dir(&print)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["IMG_0002_001.jpg"]);
+    assert_eq!(photo_ids(&api), [undone["photo_id"].as_i64().unwrap()]);
 }

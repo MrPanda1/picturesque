@@ -28,6 +28,7 @@ impl RoutingService {
     /// the catalog. Nothing changes unless every file can move.
     pub fn reject(&self, id: PhotoId) -> Result<RejectResult, RoutingError> {
         let _one = Self::lock();
+        self.refuse_while_open()?;
         let settings = self.settings.load_settings()?;
         let Some(reject) = settings.reject_folder else {
             return Err(RoutingError::Failed(
@@ -95,7 +96,7 @@ impl RoutingService {
             copies: None,
             files: files.clone(),
         })?;
-        match self.move_all(op, &files) {
+        match self.move_all(op, &files, OperationState::Failed) {
             Ok(()) => {}
             Err(Undone::RolledBack(reason)) => return Err(fail(reason)),
             Err(Undone::Stuck(message)) => {
@@ -132,7 +133,7 @@ impl RoutingService {
 
     /// Removes a photo whose files left Review. Its jobs go first, so its
     /// files are catalogued again if they come back.
-    fn forget(&self, id: PhotoId) -> Result<(), String> {
+    pub(super) fn forget(&self, id: PhotoId) -> Result<(), String> {
         self.pipeline
             .forget_photo_jobs(id)
             .map_err(|e| e.to_string())?;

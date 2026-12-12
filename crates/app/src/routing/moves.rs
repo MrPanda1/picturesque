@@ -6,7 +6,7 @@ use picturesque_core::hash::ContentHash;
 
 use super::{RoutingService, file_name, partial};
 use crate::ports::fs::RenameError;
-use crate::ports::journal::{FileState, FileStep, OperationState};
+use crate::ports::journal::{FileAction, FileState, FileStep, OperationState};
 
 /// Why an operation's files did not all move.
 pub(super) enum Undone {
@@ -31,10 +31,23 @@ fn stopped(reason: impl Into<String>) -> Stopped {
 }
 
 impl RoutingService {
-    /// Moves every file of operation `op` (already begun). On failure the
-    /// files already moved go back; the operation ends `failed`, or
-    /// `attention` when putting them back failed too.
-    pub(super) fn move_all(&self, op: i64, files: &[FileStep]) -> Result<(), Undone> {
+    /// Moves every `move` step of operation `op` (already begun); other
+    /// steps are left alone.
+    /// On failure the files already moved go back and the operation ends
+    /// `rolled_back` (`failed` for a Reject; a Print with copies in Print
+    /// needs `attention`), or `attention` when putting them back failed
+    /// too.
+    pub(super) fn move_all(
+        &self,
+        op: i64,
+        files: &[FileStep],
+        rolled_back: OperationState,
+    ) -> Result<(), Undone> {
+        let files: Vec<FileStep> = files
+            .iter()
+            .filter(|f| f.action == FileAction::Move)
+            .cloned()
+            .collect();
         for (k, f) in files.iter().enumerate() {
             let Some(to) = f.dst.as_deref() else { continue };
             let mark = |state| {
@@ -48,7 +61,7 @@ impl RoutingService {
                 if s.placed {
                     moved.push(f);
                 }
-                return Err(self.roll_back(op, files, &moved, &reason));
+                return Err(self.roll_back(op, &files, &moved, &reason, rolled_back));
             }
         }
         Ok(())
@@ -56,7 +69,14 @@ impl RoutingService {
 
     /// Puts `moved` back where they were (latest first) and closes the
     /// operation.
-    fn roll_back(&self, op: i64, files: &[FileStep], moved: &[&FileStep], reason: &str) -> Undone {
+    fn roll_back(
+        &self,
+        op: i64,
+        files: &[FileStep],
+        moved: &[&FileStep],
+        reason: &str,
+        rolled_back: OperationState,
+    ) -> Undone {
         let mut stuck = false;
         for f in moved.iter().rev() {
             let Some(to) = f.dst.as_deref() else { continue };
@@ -68,9 +88,7 @@ impl RoutingService {
             }
         }
         if !stuck {
-            let _ = self
-                .journal
-                .set_state(op, OperationState::Failed, Some(reason));
+            let _ = self.journal.set_state(op, rolled_back, Some(reason));
             return Undone::RolledBack(reason.to_owned());
         }
         let places: Vec<String> = files

@@ -1,5 +1,5 @@
-//! Moving originals out of Review and back (ADR-0020): Reject now, Print
-//! later, and Undo.
+//! Moving originals out of Review and back (ADR-0020): Print, Reject and
+//! Undo, and finishing or cancelling a print that stopped halfway.
 //!
 //! Every action is an operation in the journal, with each file step
 //! recorded before it happens. A photo's files move all or nothing: if one
@@ -8,7 +8,9 @@
 //! removed before its copy is checked.
 
 mod moves;
+mod print;
 mod reject;
+mod resolve;
 mod undo;
 
 use std::fmt;
@@ -24,7 +26,7 @@ use ts_rs::TS;
 
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::fs::FileSystem;
-use crate::ports::journal::OperationJournal;
+use crate::ports::journal::{OperationJournal, OperationKind};
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::settings::SettingsStore;
 
@@ -56,6 +58,88 @@ pub struct RejectResult {
     pub file_name: String,
 }
 
+/// Arguments of `print_photo`.
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct PrintArgs {
+    #[ts(type = "number")]
+    pub photo_id: i64,
+    /// From 1 to the maximum in Settings.
+    pub copies: u32,
+}
+
+/// What `print_photo` (or finishing a print) did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct PrintResult {
+    /// The journaled operation.
+    #[ts(type = "number")]
+    pub operation: i64,
+    /// The copies' names in the Print folder.
+    pub file_names: Vec<String>,
+    /// The photo's name in the Completed folder (another if the name was
+    /// taken).
+    pub completed_name: String,
+}
+
+/// An operation that is not finished: interrupted (`running`) or waiting
+/// for the operator (`attention`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct OpenOperation {
+    #[ts(type = "number")]
+    pub operation: i64,
+    #[ts(type = "\"reject\" | \"print\" | \"undo\"")]
+    pub kind: String,
+    #[ts(type = "\"running\" | \"attention\"")]
+    pub state: String,
+    pub photo_name: String,
+    /// For a print, how many copies were asked for.
+    pub copies: Option<u32>,
+    /// For a print, how many copies reached the Print folder.
+    pub delivered: u32,
+    /// What happened, for the operator.
+    pub error: Option<String>,
+}
+
+/// What to do with an unfinished print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ResolveAction {
+    /// Send the copies that did not reach Print, then move the original
+    /// to Completed.
+    Finish,
+    /// Remove our copies still in Print; the original stays in Review.
+    Cancel,
+}
+
+/// Arguments of `resolve_operation`.
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ResolveArgs {
+    #[ts(type = "number")]
+    pub operation: i64,
+    pub action: ResolveAction,
+}
+
+/// What `resolve_operation` did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ResolveResult {
+    #[ts(type = "number")]
+    pub operation: i64,
+    /// Finish: every copy's name in Print. Cancel: empty.
+    pub file_names: Vec<String>,
+    /// Finish: the photo's name in Completed.
+    pub completed_name: Option<String>,
+    /// Cancel: our copies the printer software had already taken (or is
+    /// reading), which could not be removed.
+    pub consumed: Vec<String>,
+}
+
 /// What `undo_last` undid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
@@ -80,6 +164,12 @@ pub enum RoutingError {
     /// Nothing was done, or what was done was put back; the message says
     /// why and what to do.
     Failed(String),
+    /// A print stopped after some copies reached Print, or before the
+    /// original reached Completed: the operator finishes or cancels it
+    /// (`resolve_operation`).
+    Incomplete(String),
+    /// The arguments are out of range.
+    Invalid(String),
     NotFound(String),
     Storage(CatalogError),
 }
@@ -87,7 +177,9 @@ pub enum RoutingError {
 impl fmt::Display for RoutingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Failed(m) | Self::NotFound(m) => f.write_str(m),
+            Self::Failed(m) | Self::Incomplete(m) | Self::Invalid(m) | Self::NotFound(m) => {
+                f.write_str(m)
+            }
             Self::Storage(e) => e.fmt(f),
         }
     }
@@ -99,7 +191,7 @@ impl From<CatalogError> for RoutingError {
     }
 }
 
-/// Rejects photos and undoes.
+/// Prints and rejects photos, and undoes.
 pub struct RoutingService {
     catalog: Arc<dyn PhotoCatalog>,
     pipeline: Arc<dyn PipelineStore>,
@@ -137,6 +229,41 @@ impl RoutingService {
         ONE_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// No new action while an operation is unfinished: its files may be
+    /// anywhere, and a print waiting for the operator could be printed
+    /// twice.
+    fn refuse_while_open(&self) -> Result<(), RoutingError> {
+        let Some(op) = self.journal.open_operations()?.into_iter().next() else {
+            return Ok(());
+        };
+        Err(RoutingError::Failed(match op.kind {
+            OperationKind::Print => format!(
+                "Finish or cancel the unfinished print of {} first.",
+                op.photo_name
+            ),
+            kind => format!(
+                "The unfinished {} of {} needs attention first: {}",
+                kind.as_str(),
+                op.photo_name,
+                op.error.as_deref().unwrap_or("it was interrupted.")
+            ),
+        }))
+    }
+
+    /// Whether `path` holds the file with `hash`.
+    fn holds(&self, path: &Path, hash: &ContentHash) -> bool {
+        matches!(self.fs.hash_file(path), Ok((h, _)) if h == *hash)
+    }
+
+    /// Removes `path` if it holds the file with `hash` (one of our own
+    /// copies); `Ok(false)` when it is gone or is another file.
+    fn remove_ours(&self, path: &Path, hash: &ContentHash) -> Result<bool, String> {
+        if !self.holds(path, hash) {
+            return Ok(false);
+        }
+        self.fs.remove_file(path).map(|()| true)
     }
 
     /// Destinations for a photo's files in `dirs`: their own names, or all
