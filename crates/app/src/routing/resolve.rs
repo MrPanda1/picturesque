@@ -1,18 +1,22 @@
 //! Unfinished operations: listing them, and finishing or cancelling a
 //! print that stopped after some copies reached Print (ADR-0020).
 
-use super::{OpenOperation, ResolveAction, ResolveResult, RoutingError, RoutingService, file_name};
+use super::{
+    OpenOperation, ResolveAction, ResolveResult, RoutingError, RoutingService, check_unchanged,
+    file_name,
+};
 use crate::ports::journal::{FileAction, FileState, Operation, OperationKind, OperationState};
 
-/// Copies of a print that reached the Print folder.
-fn delivered(op: &Operation) -> u32 {
-    op.files
-        .iter()
-        .filter(|f| f.action == FileAction::Copy && f.state == FileState::Done)
-        .count() as u32
-}
-
 impl RoutingService {
+    /// Copies of a print that reached (or may have reached) the Print
+    /// folder.
+    fn delivered(&self, op: &Operation) -> u32 {
+        op.files
+            .iter()
+            .filter(|f| f.action == FileAction::Copy && self.may_be_published(f))
+            .count() as u32
+    }
+
     /// Operations that are interrupted or wait for the operator, oldest
     /// first.
     pub fn open_operations(&self) -> Result<Vec<OpenOperation>, RoutingError> {
@@ -26,7 +30,7 @@ impl RoutingService {
                 state: op.state.as_str().into(),
                 photo_name: op.photo_name.clone(),
                 copies: op.copies,
-                delivered: delivered(&op),
+                delivered: self.delivered(&op),
                 error: op.error.clone(),
             })
             .collect())
@@ -66,19 +70,30 @@ impl RoutingService {
         }
         match action {
             ResolveAction::Finish => {
-                // The original must still be what was printed.
-                for f in op
-                    .files
-                    .iter()
-                    .filter(|f| f.action == FileAction::Copy && f.state != FileState::Done)
-                {
-                    let staged = f.temp.as_deref().is_some_and(|t| self.holds(t, &f.hash));
-                    if !staged && !self.holds(&f.src, &f.hash) {
-                        return Err(RoutingError::Incomplete(format!(
-                            "Could not send the remaining copies of {}: {} is no longer in Review as it was printed. Cancel the print instead.",
-                            op.photo_name,
-                            file_name(&f.src)
-                        )));
+                // The originals must still be what was printed: a rename
+                // to Completed on the same drive checks nothing.
+                for f in op.files.iter().filter(|f| f.action == FileAction::Move) {
+                    check_unchanged(self.fs.as_ref(), &f.src, &f.hash, "the Review folder")
+                        .map_err(|reason| {
+                            RoutingError::Incomplete(format!(
+                                "Could not send the remaining copies of {}: {reason}. Cancel the print instead.",
+                                op.photo_name
+                            ))
+                        })?;
+                }
+                // A copy that may have reached Print is never sent again:
+                // ours if it is still there, else the printer's.
+                let mut consumed = Vec::new();
+                for f in op.files.iter().filter(|f| {
+                    f.action == FileAction::Copy
+                        && f.state != FileState::Done
+                        && self.may_be_published(f)
+                }) {
+                    match f.dst.as_deref() {
+                        Some(dst) if self.holds(dst, &f.hash) => {
+                            self.journal.set_file(op.id, f.seq, FileState::Done)?;
+                        }
+                        dst => consumed.push(dst.map(file_name).unwrap_or_default()),
                     }
                 }
                 let printed = self.send(&op)?;
@@ -86,7 +101,7 @@ impl RoutingService {
                     operation: id,
                     file_names: printed.file_names,
                     completed_name: Some(printed.completed_name),
-                    consumed: Vec::new(),
+                    consumed,
                 })
             }
             ResolveAction::Cancel => self.cancel(&op),
@@ -99,6 +114,8 @@ impl RoutingService {
         let name = &op.photo_name;
         let mut consumed = Vec::new();
         for f in op.files.iter().filter(|f| f.action == FileAction::Copy) {
+            // Decided before the staged copy is removed below.
+            let published = self.may_be_published(f);
             if let Some(temp) = &f.temp {
                 self.remove_ours(temp, &f.hash).map_err(|reason| {
                     RoutingError::Failed(format!(
@@ -107,12 +124,9 @@ impl RoutingService {
                     ))
                 })?;
             }
-            let Some(dst) = f.dst.as_deref() else {
+            let (true, Some(dst)) = (published, f.dst.as_deref()) else {
                 continue;
             };
-            if f.state != FileState::Done {
-                continue;
-            }
             // Missing, replaced, or held open by the printer software:
             // it is the printer's now (hard rule 3).
             if !matches!(self.remove_ours(dst, &f.hash), Ok(true)) {

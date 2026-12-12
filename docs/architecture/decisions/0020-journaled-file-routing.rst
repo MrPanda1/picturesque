@@ -136,14 +136,29 @@ names continue past names in Print, in Staging (complete or
    ``attention`` too: every copy is in Print, the original in Review.
 4. **Commit** as for Reject.
 
+**A copy that may have been published is never staged again.** The
+rename into Print is atomic and only a staged copy is renamed, so a copy
+step that is ``staged`` (or later) whose staged copy is gone may be in
+Print, or already taken by the printer, even if the journal could not
+record ``done`` (a database error or a crash right after the rename).
+Only a ``planned`` step is ever copied from the original. A ``planned``
+step whose staged copy exists with our hash counts as staged (it is
+journaled ``staged`` before the rename); one with another file there is
+in the way (an error). ``open_operations`` counts copies delivered by the
+same rule.
+
 An ``attention`` print waits for the operator (``resolve_operation``):
-**finish** keeps checked staged copies, copies the original again for
-missing ones (refused if it changed), publishes, completes and commits, so
-a copy already in Print is never sent twice; **cancel** removes our copies
-still in Print when they hold the hash we wrote (the only time the app
-deletes in Print), lists the rest as consumed, removes staged copies and
-ends ``failed``. While any operation is open, Print, Reject and Undo are
-refused.
+**finish** first checks every original in Review against its hash (a
+rename to Completed on the same drive checks nothing, so this runs even
+when every copy is in Print; a changed original is refused and the print
+stays waiting). A copy that may have been published counts as delivered:
+``done`` if Print still holds our hash, otherwise reported as consumed,
+never copied again. Finish then stages the ``planned`` copies, publishes,
+completes and commits, so Print never holds more than the copies asked
+for. **Cancel** removes every copy that may have been published when it
+still holds the hash we wrote (the only time the app deletes in Print),
+lists the rest as consumed, removes staged copies and ends ``failed``.
+While any operation is open, Print, Reject and Undo are refused.
 
 **Undo of a print** moves the originals back from Completed (as for a
 Reject), and only then journals ``remove`` steps for the copies: a copy
@@ -174,7 +189,25 @@ Consequences
   operations and, for each file, finds it by hash at ``src``, ``dst``,
   ``partial(src)`` and ``partial(dst)`` (``temp``), whatever its journaled
   state says, and sweeps leftover ``*.picturesque-partial`` files at those
-  names.
+  names. For a print copy it follows the rule above: the rename into
+  Print is atomic, so a copy step past ``planned`` whose staged copy is
+  gone was published; it is delivered (or consumed), never regenerated.
+- Removing our copy from Print (cancel, undo) hashes the file, then
+  deletes it. Accepted: on Windows the hash read can briefly block
+  printer software that opens the file exclusively at that moment (it
+  retries or reports a busy file), and since the printer may open files
+  with ``FILE_SHARE_DELETE``, a delete can succeed while the printer is
+  reading the file, so a copy reported removed may still print.
+- Names in the journal are compared without case on Windows
+  (``dst_used``; ``COLLATE NOCASE``, no schema change), as the file
+  system does, so a consumed ``IMG_1_001.JPG`` keeps ``img_1_001.jpg``
+  from being picked again.
+- One instance per data folder: two processes would share the journal,
+  and the in-process lock does not cover that. Each entry point takes an
+  exclusive ``fs4`` lock on ``picturesque.lock`` next to the catalog for
+  its lifetime (``picturesque_infra::instance``); a second desktop app
+  shows "Picturesque is already running." and exits, a second dev server
+  fails to start.
 - The journal grows with every action; it is small (one row per file) and
   kept as history.
 - Commands: ``print_photo``, ``reject_photo``, ``undo_last``,

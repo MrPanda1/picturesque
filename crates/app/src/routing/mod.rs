@@ -135,8 +135,9 @@ pub struct ResolveResult {
     pub file_names: Vec<String>,
     /// Finish: the photo's name in Completed.
     pub completed_name: Option<String>,
-    /// Cancel: our copies the printer software had already taken (or is
-    /// reading), which could not be removed.
+    /// Our copies that may have reached Print but are not there as we
+    /// wrote them: taken by the printer software (or being read by it).
+    /// Cancel could not remove them; finish counts them as sent.
     pub consumed: Vec<String>,
 }
 

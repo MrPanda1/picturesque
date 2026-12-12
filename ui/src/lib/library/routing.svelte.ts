@@ -166,12 +166,12 @@ export class Routing {
       this.unfinished = null;
       this.message = {
         text:
-          action === "finish"
+          (action === "finish"
             ? `Sent the remaining copies of ${op.photo_name}; it moved to Completed.`
-            : `Cancelled printing ${op.photo_name}; it is still in Review.` +
-              (r.consumed.length > 0
-                ? ` Already taken by the printer: ${r.consumed.join(", ")}.`
-                : ""),
+            : `Cancelled printing ${op.photo_name}; it is still in Review.`) +
+          (r.consumed.length > 0
+            ? ` Already taken by the printer: ${r.consumed.join(", ")}.`
+            : ""),
         error: false,
       };
       return true;

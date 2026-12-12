@@ -481,6 +481,9 @@ pub struct MemoryCatalog {
     pub full: std::sync::atomic::AtomicBool,
     /// The operation journal.
     pub operations: Mutex<Vec<Operation>>,
+    /// Journaling a file step as reaching this state fails (the database
+    /// is unavailable for that write).
+    pub fail_set_file: Mutex<Option<FileState>>,
     /// Shared with the file system in a [`TestWorld`]: journal writes and
     /// photo removals count as writes.
     pub crash: Arc<Crash>,
@@ -520,6 +523,9 @@ impl OperationJournal for MemoryCatalog {
 
     fn set_file(&self, op: i64, seq: u32, state: FileState) -> Result<(), CatalogError> {
         self.crash.write().map_err(crashed)?;
+        if *self.fail_set_file.lock().unwrap() == Some(state) {
+            return Err(CatalogError::Storage("the database is locked".into()));
+        }
         let mut ops = self.operations.lock().unwrap();
         let file = ops
             .iter_mut()
@@ -589,11 +595,19 @@ impl OperationJournal for MemoryCatalog {
     }
 
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {
-        Ok(self.operations.lock().unwrap().iter().any(|o| {
-            o.files
-                .iter()
-                .any(|f| f.dst.as_deref() == Some(path) || f.temp.as_deref() == Some(path))
-        }))
+        // Windows paths do not differ by case.
+        let same = |p: &Option<PathBuf>| {
+            p.as_deref().is_some_and(|p| {
+                picturesque_core::paths::relation(p, path, cfg!(windows))
+                    == picturesque_core::paths::Relation::Same
+            })
+        };
+        Ok(self
+            .operations
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|o| o.files.iter().any(|f| same(&f.dst) || same(&f.temp))))
     }
 }
 

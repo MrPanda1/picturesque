@@ -191,3 +191,80 @@ fn nothing_else_runs_while_a_print_waits() {
     );
     assert_eq!(restored(&undo(&api).unwrap()), "/review/sub/IMG_3.JPG");
 }
+
+/// Prints 3 copies of IMG_1.JPG; the first reaches Print but the journal
+/// cannot record it, so it stays `staged` with its staged copy gone.
+fn published_unrecorded(world: &TestWorld, api: &Api) -> i64 {
+    *world.catalog.fail_set_file.lock().unwrap() = Some(FileState::Done);
+    let err = print(api, id(world, "IMG_1.JPG"), 3).unwrap_err();
+    *world.catalog.fail_set_file.lock().unwrap() = None;
+    assert_eq!(err.code, ApiErrorCode::PrintIncomplete, "{}", err.message);
+    assert_eq!(files(world, "/print"), ["IMG_1_001.JPG"]);
+    let op = operations(world).last().unwrap().clone();
+    assert_eq!(op.files[0].state, FileState::Staged);
+    let open = api.call("open_operations", json!({})).unwrap();
+    assert_eq!(open[0]["delivered"], 1);
+    op.id
+}
+
+#[test]
+fn finish_never_sends_again_a_copy_whose_publish_was_not_journaled() {
+    for (case, taken) in [("printer took it", true), ("still there", false)] {
+        let (world, api) = print_station(review());
+        let op = published_unrecorded(&world, &api);
+        let mut printed = 0;
+        if taken {
+            world.fs.delete(Path::new("/print/IMG_1_001.JPG"));
+            printed += 1;
+        }
+
+        let done = resolve(&api, op, "finish").unwrap();
+
+        printed += files(&world, "/print").len();
+        assert_eq!(printed, 3, "{case}: a copy was sent twice");
+        let consumed: &[&str] = if taken { &["IMG_1_001.JPG"] } else { &[] };
+        assert_eq!(names(&done["consumed"]), consumed, "{case}");
+        assert_eq!(files(&world, "/completed"), ["IMG_1.JPG"], "{case}");
+        assert!(files(&world, "/staging").is_empty(), "{case}");
+        assert_eq!(operations(&world)[0].state, OperationState::Committed);
+    }
+}
+
+#[test]
+fn cancel_removes_a_copy_whose_publish_was_not_journaled() {
+    let (world, api) = print_station(review());
+    let before = world.fs.snapshot();
+    let op = published_unrecorded(&world, &api);
+
+    let result = resolve(&api, op, "cancel").unwrap();
+
+    assert_eq!(names(&result["consumed"]), Vec::<String>::new());
+    assert_eq!(world.fs.snapshot(), before);
+    assert_eq!(operations(&world)[0].state, OperationState::Failed);
+}
+
+#[test]
+fn finish_checks_the_original_even_when_every_copy_is_in_print() {
+    let (world, api) = print_station(review());
+    world.fs.set_locked("/review/IMG_1.JPG", true);
+    let err = print(&api, id(&world, "IMG_1.JPG"), 3).unwrap_err();
+    assert_eq!(err.code, ApiErrorCode::PrintIncomplete);
+    world.fs.set_locked("/review/IMG_1.JPG", false);
+    world.fs.write(Path::new("/review/IMG_1.JPG"), b"edited");
+    let op = operations(&world)[0].id;
+
+    let err = resolve(&api, op, "finish").unwrap_err();
+
+    assert_eq!(err.code, ApiErrorCode::PrintIncomplete);
+    assert!(
+        err.message.contains("IMG_1.JPG changed since it was shown"),
+        "{}",
+        err.message
+    );
+    assert_eq!(
+        at(&world, Path::new("/review/IMG_1.JPG")).unwrap(),
+        b"edited"
+    );
+    assert!(files(&world, "/completed").is_empty());
+    assert_eq!(operations(&world)[0].state, OperationState::Attention);
+}

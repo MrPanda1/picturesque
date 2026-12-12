@@ -73,7 +73,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Undo (U) keeps stepping back through earlier actions that can still be undone.
 - [x] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
   - `routing/print.rs`, `resolve.rs`; commands `print_photo`, `open_operations`, `resolve_operation`; error code `print_incomplete`. Only JPEGs (`.jpg`/`.jpeg`) print; a RAW-only photo is refused. Staging and Print on one drive is checked again when printing.
-  - A print stopped after a copy reached Print, or whose original could not reach Completed, stays `attention`: the dialog offers Send the remaining (no copy is sent twice) or Cancel print (removes our copies still in Print, by hash; lists consumed ones). Print, Reject and Undo are refused while any operation is open.
+  - A print stopped after a copy reached Print, or whose original could not reach Completed, stays `attention`: the dialog offers Send the remaining (no copy is sent twice) or Cancel print (removes our copies still in Print, by hash; lists consumed ones). Print, Reject and Undo are refused while any operation is open. A copy step past `planned` whose staged copy is gone counts as published (the rename is atomic) and is never staged again; Finish checks the originals first, even when every copy is in Print. Journal names compare without case on Windows. One instance per data folder (`picturesque.lock`, `fs4`).
   - Each selected photo is its own print, in turn; the first failure stops the rest (as Reject).
 - [x] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
 - [x] Reject (X): immediate move to Reject, with collision-safe naming (§7)

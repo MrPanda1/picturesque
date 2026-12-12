@@ -143,18 +143,21 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    ``[{ "operation": 14, "kind": "print", "state": "attention",
    "photo_name": "IMG_0001.JPG", "copies": 3, "delivered": 1,
    "error": "1 of 3 copies … Choose Send the remaining or Cancel print." }]``.
-   ``delivered`` counts the copies that reached Print. ``running`` ones
+   ``delivered`` counts the copies that reached (or may have reached)
+   Print. ``running`` ones
    were interrupted by a crash; startup recovery handles them.
 
 ``resolve_operation``
    ``{ "operation": 14, "action": "finish" }`` or ``"cancel"``, for a print
-   in ``attention``. Finish sends the copies not in Print yet (keeping
-   checked staged copies, else copying the original again if it is
-   unchanged) and moves the photo to Completed; cancel removes our copies
-   still in Print (only when they hold the bytes we wrote) and our staged
-   copies, and leaves the photo in Review. Returns ``{ "operation": 14,
-   "file_names": [...], "completed_name": "IMG_0001.JPG", "consumed": [] }``;
-   for cancel, ``consumed`` lists copies already taken by the printer.
+   in ``attention``. Finish refuses unless the originals in Review are
+   unchanged, then sends the copies that never reached Print (keeping
+   checked staged copies, else copying the original) and moves the photo
+   to Completed; a copy that may already have reached Print is never sent
+   again. Cancel removes our copies still in Print (only when they hold
+   the bytes we wrote) and our staged copies, and leaves the photo in
+   Review. Returns ``{ "operation": 14, "file_names": [...],
+   "completed_name": "IMG_0001.JPG", "consumed": [] }``; ``consumed`` lists
+   our copies already taken by the printer.
    Other operations are ``routing_failed``; unknown ones ``not_found``.
 
 ``undo_last``

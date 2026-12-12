@@ -211,13 +211,17 @@ impl OperationJournal for SqliteCatalog {
 
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {
         let path = text(path)?;
+        // Windows paths do not differ by case (ASCII folding, as in the
+        // names this app generates).
+        let query = if cfg!(windows) {
+            "SELECT EXISTS (SELECT 1 FROM operation_file WHERE dst = ?1 COLLATE NOCASE)
+                 OR EXISTS (SELECT 1 FROM operation_file WHERE temp = ?1 COLLATE NOCASE)"
+        } else {
+            "SELECT EXISTS (SELECT 1 FROM operation_file WHERE dst = ?1)
+                 OR EXISTS (SELECT 1 FROM operation_file WHERE temp = ?1)"
+        };
         self.conn()
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM operation_file WHERE dst = ?1)
-                     OR EXISTS (SELECT 1 FROM operation_file WHERE temp = ?1)",
-                [path],
-                |r| r.get(0),
-            )
+            .query_row(query, [path], |r| r.get(0))
             .map_err(storage)
     }
 }

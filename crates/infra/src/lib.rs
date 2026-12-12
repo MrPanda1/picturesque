@@ -7,6 +7,7 @@
 pub mod catalog;
 pub mod fs;
 pub mod images;
+pub mod instance;
 pub mod metadata;
 pub mod sessions;
 pub mod watcher;

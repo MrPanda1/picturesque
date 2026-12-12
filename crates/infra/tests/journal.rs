@@ -141,6 +141,9 @@ fn dst_used_covers_destinations_and_temporary_copies() {
         ("/x/a.JPG.picturesque-partial", true),
         ("/r/a.JPG", false),
         ("/x/b.JPG", false),
+        // Windows paths do not differ by case.
+        ("/X/A.jpg", cfg!(windows)),
+        ("/x/A.JPG.PICTURESQUE-PARTIAL", cfg!(windows)),
     ] {
         assert_eq!(j.dst_used(Path::new(path)).unwrap(), used, "{path}");
     }

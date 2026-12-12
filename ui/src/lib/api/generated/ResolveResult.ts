@@ -13,7 +13,8 @@ file_names: Array<string>,
  */
 completed_name: string | null, 
 /**
- * Cancel: our copies the printer software had already taken (or is
- * reading), which could not be removed.
+ * Our copies that may have reached Print but are not there as we
+ * wrote them: taken by the printer software (or being read by it).
+ * Cancel could not remove them; finish counts them as sent.
  */
 consumed: Array<string>, };

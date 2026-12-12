@@ -43,6 +43,7 @@ async fn serve() -> Result<(), String> {
     );
     std::fs::create_dir_all(&data_dir)
         .map_err(|e| format!("create {}: {e}", data_dir.display()))?;
+    let _instance = picturesque_infra::instance::lock_instance(&data_dir)?;
     let catalog =
         Arc::new(SqliteCatalog::open(&data_dir.join("catalog.sqlite")).map_err(|e| e.to_string())?);
     let events = EventBus::default();

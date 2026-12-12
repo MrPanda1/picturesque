@@ -146,7 +146,10 @@ impl RoutingService {
             }
         }
         let consumed = self.remove_copies(op, &files)?;
-        let restored = files[0].dst.clone().unwrap_or_default();
+        let restored = files
+            .first()
+            .and_then(|f| f.dst.clone())
+            .ok_or_else(|| fail("the journal has no file to restore".into()))?;
         self.commit(op).map_err(|e| {
             RoutingError::Failed(format!(
                 "{name} is back in {}, but the journal could not be updated ({e}).",

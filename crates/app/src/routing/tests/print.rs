@@ -118,36 +118,49 @@ fn print_names_continue_past_names_in_use() {
 
 #[test]
 fn print_names_skip_names_in_the_journal() {
-    let (world, api) = print_station(review());
-    // An earlier print's copy, long taken by the printer.
-    let op = world
-        .catalog
-        .begin(&NewOperation {
-            kind: OperationKind::Print,
-            undoes: None,
-            photo_id: None,
-            photo_name: "IMG_1.JPG".into(),
-            copies: Some(1),
-            files: vec![crate::ports::journal::FileStep {
-                seq: 0,
-                action: FileAction::Copy,
-                src: path("/old/IMG_1.JPG"),
-                temp: Some(path("/staging/IMG_1_001.JPG")),
-                dst: Some(path("/print/IMG_1_001.JPG")),
-                hash: crate::testing::fake_hash(b"old"),
-                size: 3,
-                state: FileState::Planned,
-            }],
-        })
-        .unwrap();
-    world
-        .catalog
-        .set_state(op, OperationState::Failed, None)
-        .unwrap();
+    // On Windows a name differing only in case is the same file.
+    for (journaled, expected) in [
+        ("IMG_1_001.JPG", "IMG_1_002.JPG"),
+        (
+            "img_1_001.jpg",
+            if cfg!(windows) {
+                "IMG_1_002.JPG"
+            } else {
+                "IMG_1_001.JPG"
+            },
+        ),
+    ] {
+        let (world, api) = print_station(review());
+        // An earlier print's copy, long taken by the printer.
+        let op = world
+            .catalog
+            .begin(&NewOperation {
+                kind: OperationKind::Print,
+                undoes: None,
+                photo_id: None,
+                photo_name: "IMG_1.JPG".into(),
+                copies: Some(1),
+                files: vec![crate::ports::journal::FileStep {
+                    seq: 0,
+                    action: FileAction::Copy,
+                    src: path("/old/IMG_1.JPG"),
+                    temp: Some(Path::new("/staging").join(journaled)),
+                    dst: Some(Path::new("/print").join(journaled)),
+                    hash: crate::testing::fake_hash(b"old"),
+                    size: 3,
+                    state: FileState::Planned,
+                }],
+            })
+            .unwrap();
+        world
+            .catalog
+            .set_state(op, OperationState::Failed, None)
+            .unwrap();
 
-    let result = print(&api, id(&world, "IMG_1.JPG"), 1).unwrap();
+        let result = print(&api, id(&world, "IMG_1.JPG"), 1).unwrap();
 
-    assert_eq!(names(&result["file_names"]), ["IMG_1_002.JPG"]);
+        assert_eq!(names(&result["file_names"]), [expected], "{journaled}");
+    }
 }
 
 #[test]

@@ -196,6 +196,17 @@ impl RoutingService {
         }
     }
 
+    /// Whether copy step `f` may have reached the Print folder. The rename
+    /// into Print is atomic and only a staged step is renamed, so a step
+    /// past `planned` whose staged copy is gone may have been published,
+    /// even if the journal could not record it: it is never staged again.
+    /// Only a `planned` step is ever copied from the original.
+    pub(super) fn may_be_published(&self, f: &FileStep) -> bool {
+        f.state == FileState::Done
+            || (f.state != FileState::Planned
+                && f.temp.as_deref().is_none_or(|t| !self.fs.exists(t)))
+    }
+
     /// Stages the copies not in Print yet, renames them into Print, moves
     /// the originals to Completed and commits. Shared by Print and by
     /// finishing an unfinished print.
@@ -207,9 +218,9 @@ impl RoutingService {
             .iter()
             .filter(|f| f.action == FileAction::Copy)
             .collect();
-        let mut delivered: Vec<bool> = copies.iter().map(|f| f.state == FileState::Done).collect();
+        let mut delivered: Vec<bool> = copies.iter().map(|f| self.may_be_published(f)).collect();
         let stopped = self
-            .stage(op.id, &copies)
+            .stage(op.id, &copies, &delivered)
             .and_then(|()| self.publish(op.id, &copies, &mut delivered));
         if let Err(reason) = stopped {
             let k = delivered.iter().filter(|d| **d).count();
@@ -290,19 +301,33 @@ impl RoutingService {
         RoutingError::Incomplete(message)
     }
 
-    /// Writes a checked copy at each copy's `temp`, unless it is in Print
-    /// already or a checked copy is there from before.
-    fn stage(&self, op: i64, copies: &[&FileStep]) -> Result<(), String> {
-        for f in copies {
+    /// Writes a checked copy at each copy's `temp`, unless it may be in
+    /// Print already or a checked copy is there from before.
+    fn stage(&self, op: i64, copies: &[&FileStep], delivered: &[bool]) -> Result<(), String> {
+        for (f, done) in copies.iter().zip(delivered) {
+            if *done {
+                continue;
+            }
             let Some(temp) = f.temp.as_deref() else {
                 return Err("the journal has no staging name".into());
             };
-            if f.state == FileState::Done || (self.fs.exists(temp) && self.holds(temp, &f.hash)) {
+            let staged = || {
+                self.journal
+                    .set_file(op, f.seq, FileState::Staged)
+                    .map_err(|e| e.to_string())
+            };
+            if self.fs.exists(temp) {
+                if !self.holds(temp, &f.hash) {
+                    return Err(format!("{} is in the way", file_name(temp)));
+                }
+                // Journaled before it is renamed: once it is gone from
+                // Staging it counts as published.
+                if f.state == FileState::Planned {
+                    staged()?;
+                }
                 continue;
             }
-            if self.fs.exists(temp) {
-                return Err(format!("{} is in the way", file_name(temp)));
-            }
+            // Not done and nothing staged: only a planned step gets here.
             // `copy_hashing` removes its own partial copy on failure.
             let (copied, _) = self
                 .fs
@@ -316,9 +341,7 @@ impl RoutingService {
                     format!("{} changed since it was shown", file_name(&f.src))
                 });
             }
-            self.journal
-                .set_file(op, f.seq, FileState::Staged)
-                .map_err(|e| e.to_string())?;
+            staged()?;
         }
         Ok(())
     }
