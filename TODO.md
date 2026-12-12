@@ -125,10 +125,13 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Built 2026-12-12: `target/release/bundle/msi/Picturesque_0.2.0_x64_en-US.msi` (23 MiB) and `target/release/bundle/nsis/Picturesque_0.2.0_x64-setup.exe` (17 MiB). In PowerShell quote the bundles value (`'msi,nsis'`), or it is split into two arguments.
 - [ ] Test on a clean Windows install
 - [ ] Verify with the actual printer software
-- [ ] Docs: setup and routine use; remove upstream pages that no longer apply
+- [x] Docs: setup and routine use; remove upstream pages that no longer apply
+  - `docs/guide/` (station setup, daily use) leads the index; no page described a removed feature, so none were deleted. Error-handling matrix: `docs/development/error-handling.rst`. Still upstream-worded until the rebrand: page titles, `conf.py`, install and troubleshooting pages. Sphinx has not been run here (not installed).
 - [ ] Rebrand app name, icon and README (keep GPL notices and upstream credit)
 
 ## Acceptance (§13)
+
+To be ticked by the maintainer on the station. Automated evidence so far (2026-12-12): 1 installers build; 3 `pipeline/tests/arrivals.rs`, `e2e/arrivals.spec.ts`; 4–5 `e2e/series.spec.ts`, `e2e/compare.spec.ts`; 6–7 `routing/tests/print.rs::prints_copies_and_moves_the_original_to_completed`, `e2e/print.spec.ts`; 8 `e2e/reject.spec.ts`; 9 `routing/tests/errors.rs::print_and_its_undo_never_overwrite_a_name_in_completed_or_review` and the no-replace rename tests in `infra/src/fs.rs`; 10–11, 13 `routing/tests/print_crash.rs`, `recover.rs`, `recover_resolve.rs`; 12 `routing/tests/print_undo.rs`; 14 no AI crates in the dependency tree; 15 the shipped app has no HTTP client (the CSP allows only `self` and the image protocol; axum is in the dev-only devserver). See `docs/development/error-handling.rst`.
 
 - [ ] 1 Builds and runs on Windows 10/11
 - [ ] 2 Opens a folder with Cull in Place
