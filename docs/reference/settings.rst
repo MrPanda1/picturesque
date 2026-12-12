@@ -44,6 +44,26 @@ rejecting asks first. In the Settings tab: **Printing**.
 :Type: booleans
 :Default: ``auto_advance``: ``true``; ``confirm_reject``: ``false``
 
+.. _reference-settings-display:
+
+``apply_orientation``, ``reopen_last_folder``, ``start_maximized``
+------------------------------------------------------------------
+
+In the Settings tab: **Display and start**.
+
+:Type: booleans
+:Default: ``true`` for all three
+:Values: ``apply_orientation``: photos are shown upright from their EXIF
+   orientation; ``false`` shows the pixels as the camera stored them.
+   Applies right away; images are made anew as they come into view, and
+   both kinds stay cached. The photo files are never changed, and analysis
+   always uses the upright image. ``reopen_last_folder``: the Review folder
+   is reopened at startup; ``false`` starts with no folder open, the last
+   one first in the folder menu. Interrupted operations are recovered at
+   startup either way. ``start_maximized``: the desktop window opens
+   maximised; takes effect at the next start (the development server
+   ignores it).
+
 .. _reference-settings-pair-view:
 
 ``pair_view``
@@ -125,8 +145,8 @@ overlaps an output folder is refused (:doc:`/features/station-folders`).
    ``recent_folders``: list of ``{ "path", "opened_at" }``, most recent
    first, ``opened_at`` in seconds since 1970.
 :Default: ``null`` and ``[]``
-:Behaviour: the open folder is reopened at startup and is the one
-   watched source. Folders not opened for 30 days are removed from the
+:Behaviour: the open folder is reopened at startup (unless
+   ``reopen_last_folder`` is off) and is the one watched source. Folders not opened for 30 days are removed from the
    list at startup.
 
 Where settings are stored
@@ -150,7 +170,9 @@ API
         "pair_view": "image",
         "print_folder": null, "reject_folder": null, "completed_folder": null,
         "copies": { "default": 1, "max": 99 },
-        "auto_advance": true, "confirm_reject": false }
+        "auto_advance": true, "confirm_reject": false,
+        "apply_orientation": true, "reopen_last_folder": true,
+        "start_maximized": true }
 
 ``update_settings``
    Arguments: any subset of the settings. Unknown fields are rejected.

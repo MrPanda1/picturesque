@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { imageUrl, type PhotoSummary } from "../api";
+  import type { PhotoSummary } from "../api";
+  import { photoUrl } from "./pair-view.svelte";
 
   interface Props {
     /** The series, in capture order. */
@@ -50,7 +51,7 @@
         }}
         data-testid="series-ribbon-frame"
       >
-        <img src={imageUrl(p.id, "grid")} alt={p.file_name} draggable="false" />
+        <img src={photoUrl(p, "grid")} alt={p.file_name} draggable="false" />
         {#if p.id === bestId}<span
             class="badge"
             data-testid="series-ribbon-best">Best</span

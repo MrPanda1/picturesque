@@ -1,7 +1,8 @@
 //! Cached thumbnails and previews of photos.
 //!
 //! Images are keyed by the content hash of the file they are made from,
-//! which never changes, so cached images never go stale. Bumping
+//! which never changes, and by whether they are turned upright (the
+//! `apply_orientation` setting), so cached images never go stale. Bumping
 //! [`CACHE_VERSION`] discards every cached image (for example after
 //! changing sizes or quality).
 
@@ -132,14 +133,18 @@ impl ThumbnailService {
         }
     }
 
-    /// Where the image of `size` for content `hash` is cached.
-    pub fn cache_path(&self, hash: &ContentHash, size: ImageSize) -> PathBuf {
+    /// Where the image of `size` for content `hash` is cached; `upright`
+    /// images are turned by their EXIF orientation, the others keep the
+    /// stored pixels (and have a different file name, so a changed setting
+    /// renders them anew and the web view's ETag changes with it).
+    pub fn cache_path(&self, hash: &ContentHash, size: ImageSize, upright: bool) -> PathBuf {
         let hex = hash.to_hex();
+        let suffix = if upright { "" } else { "-stored" };
         self.cache_dir
             .join(format!("v{CACHE_VERSION}"))
             .join(size.name())
             .join(&hex[..2])
-            .join(format!("{hex}.jpg"))
+            .join(format!("{hex}{suffix}.jpg"))
     }
 
     /// Which file of a RAW+JPEG pair is shown, from the settings.
@@ -147,12 +152,19 @@ impl ThumbnailService {
         Ok(self.settings.load_settings()?.pair_view)
     }
 
-    /// The cached image of a photo's `view` file, generated if missing.
+    /// Whether photos are shown upright (the `apply_orientation` setting).
+    pub fn upright(&self) -> Result<bool, ThumbnailError> {
+        Ok(self.settings.load_settings()?.apply_orientation)
+    }
+
+    /// The cached image of a photo's `view` file, generated if missing,
+    /// `upright` or as stored.
     pub fn image(
         &self,
         id: PhotoId,
         size: ImageSize,
         view: PairView,
+        upright: bool,
     ) -> Result<PathBuf, ThumbnailError> {
         let photo = self
             .catalog
@@ -163,7 +175,7 @@ impl ThumbnailService {
             .load_settings()?
             .open_folder
             .ok_or(ThumbnailError::NoFolder)?;
-        self.ensure(&root, &photo, size, view)
+        self.ensure(&root, &photo, size, view, upright)
     }
 
     fn ensure(
@@ -172,9 +184,10 @@ impl ThumbnailService {
         photo: &Photo,
         size: ImageSize,
         view: PairView,
+        upright: bool,
     ) -> Result<PathBuf, ThumbnailError> {
         let asset = photo.assets.shown(view);
-        let path = self.cache_path(&asset.hash, size);
+        let path = self.cache_path(&asset.hash, size, upright);
         if self.fs.exists(&path) {
             return Ok(path);
         }
@@ -195,6 +208,7 @@ impl ThumbnailService {
                 &root.join(&asset.path),
                 asset.format,
                 photo.metadata.orientation,
+                upright,
                 size.max_edge(),
                 &tmp,
             )
@@ -211,7 +225,7 @@ impl ThumbnailService {
             && let Some((w, h)) = rendered.source_size
         {
             // Stored dimensions are pre-orientation.
-            let (w, h) = if photo.metadata.orientation.swaps_dimensions() {
+            let (w, h) = if upright && photo.metadata.orientation.swaps_dimensions() {
                 (h, w)
             } else {
                 (w, h)
@@ -273,9 +287,9 @@ impl ThumbnailService {
     }
 
     /// Whether the photo's grid thumbnail of its `view` file exists.
-    pub fn has_grid(&self, photo: &Photo, view: PairView) -> bool {
+    pub fn has_grid(&self, photo: &Photo, view: PairView, upright: bool) -> bool {
         self.fs
-            .exists(&self.cache_path(&photo.assets.shown(view).hash, ImageSize::Grid))
+            .exists(&self.cache_path(&photo.assets.shown(view).hash, ImageSize::Grid, upright))
     }
 
     /// Generates missing grid images of the files the settings show, in
@@ -285,13 +299,20 @@ impl ThumbnailService {
         let Ok(settings) = self.settings.load_settings() else {
             return 0;
         };
-        let (Some(root), view) = (settings.open_folder, settings.pair_view) else {
+        let (Some(root), view, upright) = (
+            settings.open_folder,
+            settings.pair_view,
+            settings.apply_orientation,
+        ) else {
             return 0;
         };
         let Ok(photos) = self.catalog.all_photos() else {
             return 0;
         };
-        let missing: Vec<&Photo> = photos.iter().filter(|p| !self.has_grid(p, view)).collect();
+        let missing: Vec<&Photo> = photos
+            .iter()
+            .filter(|p| !self.has_grid(p, view, upright))
+            .collect();
         let next = std::sync::atomic::AtomicUsize::new(0);
         let done = std::sync::atomic::AtomicUsize::new(0);
         let workers = std::thread::available_parallelism()
@@ -306,7 +327,10 @@ impl ThumbnailService {
                         }
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(photo) = missing.get(i) else { break };
-                        if self.ensure(&root, photo, ImageSize::Grid, view).is_ok() {
+                        if self
+                            .ensure(&root, photo, ImageSize::Grid, view, upright)
+                            .is_ok()
+                        {
                             done.fetch_add(1, Ordering::Relaxed);
                         }
                     }

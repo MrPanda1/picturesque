@@ -17,8 +17,9 @@ before it, after it or joins its series. Only the position number
 changes. Oldest first (the default) puts photos straight from the camera at
 the end, so the numbers ahead of you stay put too.
 
-The app opens maximised. **F** switches to full screen, from the timeline,
-the loupe or compare; **Esc** leaves it.
+The app opens maximised (unless ``start_maximized`` is off,
+:doc:`/reference/settings`). **F** switches to full screen, from the
+timeline, the loupe or compare; **Esc** leaves it.
 
 The bar above the timeline shows how many photos are awaiting review
 (**48 in Review**; with a filter on, **12 shown · 48 in Review**), and the

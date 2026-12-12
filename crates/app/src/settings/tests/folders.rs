@@ -252,6 +252,9 @@ fn saves_printing_switches() {
     let defaults = service.get().unwrap();
     assert!(defaults.auto_advance);
     assert!(!defaults.confirm_reject);
+    assert!(defaults.apply_orientation);
+    assert!(defaults.reopen_last_folder);
+    assert!(defaults.start_maximized);
     assert_eq!(
         defaults.copies,
         CopySettings {
@@ -264,12 +267,19 @@ fn saves_printing_switches() {
         .update(SettingsUpdate {
             auto_advance: Some(false),
             confirm_reject: Some(true),
+            apply_orientation: Some(false),
+            reopen_last_folder: Some(false),
+            start_maximized: Some(false),
             ..Default::default()
         })
         .unwrap();
 
     assert!(!saved.auto_advance);
     assert!(saved.confirm_reject);
+    assert!(!saved.apply_orientation);
+    assert!(!saved.reopen_last_folder);
+    assert!(!saved.start_maximized);
+    assert_eq!(service.get().unwrap(), saved);
 }
 
 #[test]

@@ -31,6 +31,9 @@ vi.mock("./lib/api", async (importOriginal) => {
         copies: { default: 1, max: 99 },
         auto_advance: true,
         confirm_reject: false,
+        apply_orientation: true,
+        reopen_last_folder: true,
+        start_maximized: true,
       }),
     onAppEvent: () => () => {},
     photoFacets: () =>

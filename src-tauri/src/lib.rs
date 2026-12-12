@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use picturesque_app::ports::events::{AppEvent, EventSink};
+use picturesque_app::ports::settings::SettingsStore;
 use picturesque_app::sessions::Host;
 use picturesque_app::work::WorkTracker;
 use picturesque_infra::catalog::SqliteCatalog;
@@ -95,6 +96,15 @@ pub fn run() {
                 Err(_) => eprintln!("no tray icon: appindicator library not found"),
             }
             let catalog = Arc::new(SqliteCatalog::open(&data_dir.join("catalog.sqlite"))?);
+            // The window starts hidden, so it is maximised (`start_maximized`)
+            // before it is first drawn.
+            if let Some(window) = app.get_webview_window("main") {
+                let maximized = catalog.load_settings().map_or(true, |s| s.start_maximized);
+                if maximized {
+                    let _ = window.maximize();
+                }
+                let _ = window.show();
+            }
             let sessions = StandardSessions::new(
                 data_dir,
                 app.path().app_cache_dir()?,

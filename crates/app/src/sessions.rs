@@ -116,7 +116,8 @@ fn unix_now() -> i64 {
 
 impl Host {
     /// Forgets folders not opened for a while, reopens the folder that was
-    /// open last (none, if it is gone) and starts its background work.
+    /// open last (none, if it is gone or `reopen_last_folder` is off),
+    /// recovers interrupted operations and starts its background work.
     pub fn start(
         factory: Arc<dyn ContextFactory>,
         home: Arc<dyn SettingsStore>,
@@ -141,6 +142,10 @@ impl Host {
             .collect();
         factory.prune(&keep);
 
+        // Off: no folder open, the last one still first in the recent list.
+        if !settings.reopen_last_folder && settings.open_folder.take().is_some() {
+            home.save_settings(&settings).map_err(storage)?;
+        }
         let session = match settings.open_folder.clone() {
             Some(folder) => match Self::build(&factory, &home, Some(&folder)) {
                 Ok(session) => session,

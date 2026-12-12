@@ -31,6 +31,9 @@ const SETTINGS: Settings = {
   copies: { default: 1, max: 99 },
   auto_advance: true,
   confirm_reject: false,
+  apply_orientation: true,
+  reopen_last_folder: true,
+  start_maximized: true,
 };
 
 describe("SettingsPanel", () => {
@@ -79,6 +82,27 @@ describe("SettingsPanel", () => {
       copies: { default: 2, max: 99 },
       confirm_reject: true,
     });
+  });
+
+  it("saves the display and start switches that changed", async () => {
+    updateSettings.mockImplementation((u: Partial<Settings>) =>
+      Promise.resolve({ ...SETTINGS, ...u }),
+    );
+    render(SettingsPanel);
+    const orientation = await screen.findByTestId("apply_orientation");
+    expect(orientation).toBeChecked();
+    expect(screen.getByTestId("reopen_last_folder")).toBeChecked();
+    expect(screen.getByTestId("start_maximized")).toBeChecked();
+    await fireEvent.click(orientation);
+    await fireEvent.click(screen.getByTestId("reopen_last_folder"));
+
+    await fireEvent.click(screen.getByTestId("save-settings"));
+
+    expect(updateSettings).toHaveBeenCalledWith({
+      apply_orientation: false,
+      reopen_last_folder: false,
+    });
+    expect(await screen.findByTestId("apply_orientation")).not.toBeChecked();
   });
 
   it("shows why the backend refused the folders", async () => {

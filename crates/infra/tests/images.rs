@@ -42,6 +42,7 @@ fn renders_every_exif_orientation_upright() {
             &fixture("orient_1.jpg"),
             MediaFormat::Jpeg,
             Orientation::Normal,
+            true,
             64,
             &reference,
         )
@@ -56,6 +57,7 @@ fn renders_every_exif_orientation_upright() {
                 &fixture(&format!("orient_{value}.jpg")),
                 MediaFormat::Jpeg,
                 Orientation::Normal,
+                true,
                 64,
                 &out,
             )
@@ -65,6 +67,28 @@ fn renders_every_exif_orientation_upright() {
         assert_eq!(r.source_size, Some((144, 96)), "orientation {value}");
         let d = diff(&gray_signature(&out), &reference);
         assert!(d < 12.0, "orientation {value}: difference {d}");
+    }
+}
+
+#[test]
+fn without_orientation_keeps_the_stored_pixels() {
+    let dir = tempfile::tempdir().unwrap();
+    // Orientation 6 is stored on its side: 96×144.
+    for (upright, size) in [(true, (144, 96)), (false, (96, 144))] {
+        let out = dir.path().join(format!("{upright}.jpg"));
+        let r = VipsDecoder
+            .render(
+                &fixture("orient_6.jpg"),
+                MediaFormat::Jpeg,
+                Orientation::Rotate90,
+                upright,
+                512,
+                &out,
+            )
+            .unwrap();
+
+        assert_eq!((r.width, r.height), size, "upright {upright}");
+        assert_eq!(r.source_size, Some(size), "upright {upright}");
     }
 }
 
@@ -79,6 +103,7 @@ fn shrinks_but_never_enlarges() {
             &src,
             MediaFormat::Jpeg,
             Orientation::Normal,
+            true,
             16,
             &dir.path().join("s.jpg"),
         )
@@ -88,6 +113,7 @@ fn shrinks_but_never_enlarges() {
             &src,
             MediaFormat::Jpeg,
             Orientation::Normal,
+            true,
             512,
             &dir.path().join("l.jpg"),
         )
@@ -115,6 +141,7 @@ fn decodes_heic_and_reports_its_displayed_size() {
             &fixture("exif.heic"),
             MediaFormat::Heif,
             Orientation::Normal,
+            true,
             512,
             &out,
         )
@@ -139,6 +166,7 @@ fn unreadable_files_are_errors() {
                 &bad,
                 MediaFormat::Jpeg,
                 Orientation::Normal,
+                true,
                 64,
                 &dir.path().join("o.jpg")
             )
@@ -150,6 +178,7 @@ fn unreadable_files_are_errors() {
                 &fake_raw,
                 MediaFormat::Raw,
                 Orientation::Normal,
+                true,
                 64,
                 &dir.path().join("o.jpg")
             )
@@ -179,7 +208,7 @@ fn renders_every_raw_in_the_corpus() {
             .orientation;
         let start = Instant::now();
         let r = VipsDecoder
-            .render(&path, MediaFormat::Raw, orientation, 512, &out)
+            .render(&path, MediaFormat::Raw, orientation, true, 512, &out)
             .unwrap_or_else(|e| panic!("{name}: {e}"));
         // Portrait photos (orientation 5–8) come out taller than wide.
         assert_eq!(

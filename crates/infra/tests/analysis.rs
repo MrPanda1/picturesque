@@ -129,7 +129,7 @@ fn every_exif_orientation_of_a_photo_hashes_as_a_near_duplicate() {
             .orientation;
         let preview = dir.path().join("preview.jpg");
         VipsDecoder
-            .render(source, MediaFormat::Jpeg, orientation, 2048, &preview)
+            .render(source, MediaFormat::Jpeg, orientation, true, 2048, &preview)
             .unwrap();
         Signature::of(&VipsPixels.load(&preview, 1024).unwrap())
     };

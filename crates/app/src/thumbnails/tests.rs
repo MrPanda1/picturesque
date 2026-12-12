@@ -71,8 +71,12 @@ fn renders_the_display_file_once_and_reuses_the_cache() {
     );
     let thumbs = service(&world);
 
-    let first = thumbs.image(id, ImageSize::Grid, PairView::Image).unwrap();
-    let second = thumbs.image(id, ImageSize::Grid, PairView::Image).unwrap();
+    let first = thumbs
+        .image(id, ImageSize::Grid, PairView::Image, true)
+        .unwrap();
+    let second = thumbs
+        .image(id, ImageSize::Grid, PairView::Image, true)
+        .unwrap();
 
     assert_eq!(first, second);
     let hex = fake_hash(b"jpg").to_hex();
@@ -114,14 +118,16 @@ fn either_file_of_a_pair_is_rendered_and_cached_on_its_own() {
     let thumbs = service(&world);
 
     let jpeg = thumbs
-        .image(id, ImageSize::Preview, PairView::Image)
+        .image(id, ImageSize::Preview, PairView::Image, true)
         .unwrap();
-    let raw = thumbs.image(id, ImageSize::Preview, PairView::Raw).unwrap();
+    let raw = thumbs
+        .image(id, ImageSize::Preview, PairView::Raw, true)
+        .unwrap();
 
     assert_ne!(jpeg, raw);
     assert_eq!(
         raw,
-        thumbs.cache_path(&fake_hash(b"raw"), ImageSize::Preview)
+        thumbs.cache_path(&fake_hash(b"raw"), ImageSize::Preview, true)
     );
     assert_eq!(
         *world.decoder.calls.lock().unwrap(),
@@ -146,8 +152,8 @@ fn prefill_and_has_grid_follow_the_pair_setting() {
         [(PathBuf::from("/lib/2026/IMG_1.CR3"), 512)]
     );
     let photo = world.catalog.photo(id).unwrap().unwrap();
-    assert!(thumbs.has_grid(&photo, PairView::Raw));
-    assert!(!thumbs.has_grid(&photo, PairView::Image));
+    assert!(thumbs.has_grid(&photo, PairView::Raw, true));
+    assert!(!thumbs.has_grid(&photo, PairView::Image, true));
 }
 
 #[test]
@@ -156,8 +162,8 @@ fn image_requests_choose_the_file_of_a_pair() {
     let id = pair(&world);
     let api = Api::new(world.context()).unwrap();
     let thumbs = service(&world);
-    let jpeg = thumbs.cache_path(&fake_hash(b"jpg"), ImageSize::Grid);
-    let raw = thumbs.cache_path(&fake_hash(b"raw"), ImageSize::Grid);
+    let jpeg = thumbs.cache_path(&fake_hash(b"jpg"), ImageSize::Grid, true);
+    let raw = thumbs.cache_path(&fake_hash(b"raw"), ImageSize::Grid, true);
 
     assert_eq!(api.image_request(&format!("grid/{}", id.0)).unwrap(), jpeg);
     assert_eq!(
@@ -193,9 +199,11 @@ fn sizes_are_cached_separately() {
     );
     let thumbs = service(&world);
 
-    let grid = thumbs.image(id, ImageSize::Grid, PairView::Image).unwrap();
+    let grid = thumbs
+        .image(id, ImageSize::Grid, PairView::Image, true)
+        .unwrap();
     let preview = thumbs
-        .image(id, ImageSize::Preview, PairView::Image)
+        .image(id, ImageSize::Preview, PairView::Image, true)
         .unwrap();
 
     assert_ne!(grid, preview);
@@ -215,7 +223,7 @@ fn fills_missing_dimensions_before_orientation() {
     let id = add(&world, metadata, vec![asset("2026/IMG_2.CR3", b"raw-2")]);
 
     service(&world)
-        .image(id, ImageSize::Preview, PairView::Image)
+        .image(id, ImageSize::Preview, PairView::Image, true)
         .unwrap();
 
     // Upright 4000×6000 from a photo rotated 90° is stored as 6000×4000.
@@ -244,7 +252,7 @@ fn keeps_known_dimensions() {
     let id = add(&world, metadata, vec![asset("2026/IMG_2.CR3", b"raw-2")]);
 
     service(&world)
-        .image(id, ImageSize::Grid, PairView::Image)
+        .image(id, ImageSize::Grid, PairView::Image, true)
         .unwrap();
 
     assert_eq!(
@@ -272,7 +280,7 @@ fn decode_failures_leave_nothing_in_the_cache() {
     );
 
     let err = service(&world)
-        .image(id, ImageSize::Grid, PairView::Image)
+        .image(id, ImageSize::Grid, PairView::Image, true)
         .unwrap_err();
 
     assert!(matches!(err, ThumbnailError::Decode(_)), "{err:?}");
@@ -283,7 +291,7 @@ fn decode_failures_leave_nothing_in_the_cache() {
 fn reports_missing_photos_and_library() {
     let world = world(FakeDecoder::default());
     assert_eq!(
-        service(&world).image(PhotoId(9), ImageSize::Grid, PairView::Image),
+        service(&world).image(PhotoId(9), ImageSize::Grid, PairView::Image, true),
         Err(ThumbnailError::NotFound(PhotoId(9)))
     );
 
@@ -294,7 +302,7 @@ fn reports_missing_photos_and_library() {
     );
     world.settings.save_settings(&Settings::default()).unwrap();
     assert_eq!(
-        service(&world).image(id, ImageSize::Grid, PairView::Image),
+        service(&world).image(id, ImageSize::Grid, PairView::Image, true),
         Err(ThumbnailError::NoFolder)
     );
 }
@@ -318,7 +326,9 @@ fn prefill_generates_only_missing_grid_images() {
         vec![asset("2026/missing.CR3", b"gone")],
     );
     let thumbs = service(&world);
-    thumbs.image(a, ImageSize::Grid, PairView::Image).unwrap();
+    thumbs
+        .image(a, ImageSize::Grid, PairView::Image, true)
+        .unwrap();
 
     let generated = thumbs.prefill();
 
@@ -394,16 +404,47 @@ fn a_concurrently_created_image_is_kept_not_replaced() {
         vec![asset("2026/IMG_2.CR3", b"raw-2")],
     );
     let thumbs = service(&world);
-    let path = thumbs.cache_path(&fake_hash(b"raw-2"), ImageSize::Grid);
+    let path = thumbs.cache_path(&fake_hash(b"raw-2"), ImageSize::Grid, true);
     // Another thread finished first.
     world.fs.write(&path, b"from the other thread");
 
     // A rendering that started before it existed must not replace it.
     let photo = world.catalog.photo(id).unwrap().unwrap();
     let got = thumbs
-        .ensure(Path::new("/lib"), &photo, ImageSize::Grid, PairView::Image)
+        .ensure(
+            Path::new("/lib"),
+            &photo,
+            ImageSize::Grid,
+            PairView::Image,
+            true,
+        )
         .unwrap();
 
     assert_eq!(got, path);
     assert_eq!(world.fs.read(&path).unwrap(), b"from the other thread");
+}
+
+#[test]
+fn orientation_setting_reaches_the_decoder_and_has_its_own_cache() {
+    let world = world(FakeDecoder::default());
+    let id = add(
+        &world,
+        CaptureMetadata::default(),
+        vec![asset("2026/IMG_1.JPG", b"jpg")],
+    );
+    let api = Api::new(world.context()).unwrap();
+
+    let upright = api.image_path(id.0, ImageSize::Grid, None).unwrap();
+    let mut settings = world.settings.load_settings().unwrap();
+    settings.apply_orientation = false;
+    world.settings.save_settings(&settings).unwrap();
+    let stored = api.image_path(id.0, ImageSize::Grid, None).unwrap();
+
+    assert_ne!(upright, stored);
+    let hex = fake_hash(b"jpg").to_hex();
+    assert_eq!(
+        stored.file_name().unwrap(),
+        format!("{hex}-stored.jpg").as_str()
+    );
+    assert_eq!(*world.decoder.upright.lock().unwrap(), [true, false]);
 }

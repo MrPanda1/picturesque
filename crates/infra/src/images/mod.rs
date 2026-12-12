@@ -35,42 +35,30 @@ impl ImageDecoder for VipsDecoder {
         source: &Path,
         format: MediaFormat,
         orientation: Orientation,
+        upright: bool,
         max_edge: u32,
         dest: &Path,
     ) -> Result<Rendered, String> {
-        save_jpeg(
-            source,
-            format,
-            orientation,
-            max_edge,
-            JPEG_QUALITY,
-            false,
-            dest,
-        )
+        let edge = i32::try_from(max_edge).map_err(|e| e.to_string())?;
+        let (image, source_size) = match format {
+            MediaFormat::Raw => {
+                let orientation = if upright {
+                    orientation
+                } else {
+                    Orientation::Normal
+                };
+                render_raw(source, orientation, upright, edge)?
+            }
+            MediaFormat::Xmp => return Err("XMP sidecars are not images".into()),
+            _ => render_file(source, edge, upright)?,
+        };
+        image.save_jpeg(dest, JPEG_QUALITY, false)?;
+        Ok(Rendered {
+            width: image.width(),
+            height: image.height(),
+            source_size,
+        })
     }
-}
-
-fn save_jpeg(
-    source: &Path,
-    format: MediaFormat,
-    orientation: Orientation,
-    max_edge: u32,
-    quality: i32,
-    keep_metadata: bool,
-    dest: &Path,
-) -> Result<Rendered, String> {
-    let edge = i32::try_from(max_edge).map_err(|e| e.to_string())?;
-    let (image, source_size) = match format {
-        MediaFormat::Raw => render_raw(source, orientation, edge)?,
-        MediaFormat::Xmp => return Err("XMP sidecars are not images".into()),
-        _ => render_file(source, edge)?,
-    };
-    image.save_jpeg(dest, quality, keep_metadata)?;
-    Ok(Rendered {
-        width: image.width(),
-        height: image.height(),
-        source_size,
-    })
 }
 
 /// [`PixelLoader`] decoding with libvips (used on cached preview JPEGs).
@@ -80,7 +68,7 @@ pub struct VipsPixels;
 impl PixelLoader for VipsPixels {
     fn load(&self, path: &Path, max_edge: u32) -> Result<RgbImage, String> {
         let edge = i32::try_from(max_edge).map_err(|e| e.to_string())?;
-        let (mut image, _) = render_file(path, edge)?;
+        let (mut image, _) = render_file(path, edge, true)?;
         if image.bands() == 4 || image.bands() == 2 {
             image = image.flatten()?;
         }
@@ -93,10 +81,15 @@ impl PixelLoader for VipsPixels {
     }
 }
 
-/// JPEG, HEIC, PNG, TIFF, WebP: shrink-on-load, auto-rotated from EXIF.
-fn render_file(source: &Path, edge: i32) -> Result<(Image, Option<(u32, u32)>), String> {
-    let image = Image::thumbnail(source, edge)?;
-    // The header gives the stored size; arrange it to match the upright output.
+/// JPEG, HEIC, PNG, TIFF, WebP: shrink-on-load, auto-rotated from EXIF
+/// when `upright`.
+fn render_file(
+    source: &Path,
+    edge: i32,
+    upright: bool,
+) -> Result<(Image, Option<(u32, u32)>), String> {
+    let image = Image::thumbnail(source, edge, upright)?;
+    // The header gives the stored size; arrange it to match the output.
     let header = Image::from_file(source).ok();
     let source_size = header.map(|h| {
         let (w, h) = (h.width(), h.height());
@@ -115,6 +108,7 @@ fn render_file(source: &Path, edge: i32) -> Result<(Image, Option<(u32, u32)>), 
 fn render_raw(
     source: &Path,
     orientation: Orientation,
+    upright: bool,
     edge: i32,
 ) -> Result<(Image, Option<(u32, u32)>), String> {
     // Previews may carry their own EXIF orientation; `shrink` ignores it and
@@ -127,7 +121,7 @@ fn render_raw(
             bands,
             pixels,
         }) => Image::from_pixels(&pixels, width, height, bands)?,
-        None => return render_file(source, edge),
+        None => return render_file(source, edge, upright),
     };
     let size = (full.width(), full.height());
     let preview = full.shrink(edge, false)?;
@@ -159,7 +153,7 @@ fn orient(image: &Image, orientation: Orientation) -> Result<Image, String> {
 /// A JPEG of the image at `path` shrunk to fit `max_edge`, upright and
 /// without any metadata (no EXIF, GPS or XMP), to send to a model server.
 pub fn jpeg_for_upload(path: &Path, max_edge: u32) -> Result<Vec<u8>, String> {
-    let image = Image::thumbnail(path, i32::try_from(max_edge).unwrap_or(i32::MAX))?;
+    let image = Image::thumbnail(path, i32::try_from(max_edge).unwrap_or(i32::MAX), true)?;
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let out = dir.path().join("upload.jpg");
     image.save_jpeg(&out, JPEG_QUALITY, false)?;

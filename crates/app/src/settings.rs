@@ -64,6 +64,14 @@ pub struct Settings {
     pub auto_advance: bool,
     /// Ask before rejecting a photo.
     pub confirm_reject: bool,
+    /// Show photos upright from their EXIF orientation; off shows the
+    /// stored pixels as they are. Originals are never changed.
+    pub apply_orientation: bool,
+    /// Reopen the Review folder at startup; off starts with no folder
+    /// open, the folder still first in `recent_folders`.
+    pub reopen_last_folder: bool,
+    /// Open the window maximised (desktop app only).
+    pub start_maximized: bool,
 }
 
 impl Default for Settings {
@@ -83,6 +91,9 @@ impl Default for Settings {
             copies: CopySettings::default(),
             auto_advance: true,
             confirm_reject: false,
+            apply_orientation: true,
+            reopen_last_folder: true,
+            start_maximized: true,
         }
     }
 }
@@ -220,6 +231,12 @@ pub struct SettingsUpdate {
     pub auto_advance: Option<bool>,
     #[ts(optional)]
     pub confirm_reject: Option<bool>,
+    #[ts(optional)]
+    pub apply_orientation: Option<bool>,
+    #[ts(optional)]
+    pub reopen_last_folder: Option<bool>,
+    #[ts(optional)]
+    pub start_maximized: Option<bool>,
 }
 
 /// Why settings could not be read or changed.
@@ -319,6 +336,15 @@ impl SettingsService {
         }
         if let Some(on) = update.confirm_reject {
             settings.confirm_reject = on;
+        }
+        if let Some(on) = update.apply_orientation {
+            settings.apply_orientation = on;
+        }
+        if let Some(on) = update.reopen_last_folder {
+            settings.reopen_last_folder = on;
+        }
+        if let Some(on) = update.start_maximized {
+            settings.start_maximized = on;
         }
         folders::apply(
             &mut settings,

@@ -360,8 +360,9 @@ impl AnalysisService {
         }
         let image = self
             .thumbnails
-            // Always the JPEG of a pair, so scores do not depend on what is shown.
-            .image(id, ImageSize::Preview, PairView::Image)
+            // Always the upright JPEG of a pair, so scores do not depend on
+            // what is shown.
+            .image(id, ImageSize::Preview, PairView::Image, true)
             .map_err(|e| e.to_string())
             .and_then(|path| self.pixels.load(&path, ANALYSIS_EDGE));
         if image.is_err() && self.thumbnails.cache_full() {

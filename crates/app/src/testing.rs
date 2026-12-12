@@ -981,6 +981,8 @@ impl EventSink for RecordedEvents {
 #[derive(Default)]
 pub struct FakeDecoder {
     pub calls: Mutex<Vec<(PathBuf, u32)>>,
+    /// The `upright` argument of each call.
+    pub upright: Mutex<Vec<bool>>,
     /// Source size it reports, upright.
     pub source_size: Option<(u32, u32)>,
     pub fail: bool,
@@ -993,6 +995,7 @@ impl crate::ports::images::ImageDecoder for FakeDecoder {
         source: &Path,
         _format: MediaFormat,
         _orientation: picturesque_core::metadata::Orientation,
+        upright: bool,
         max_edge: u32,
         dest: &Path,
     ) -> Result<crate::ports::images::Rendered, String> {
@@ -1000,6 +1003,7 @@ impl crate::ports::images::ImageDecoder for FakeDecoder {
             .lock()
             .unwrap()
             .push((source.to_path_buf(), max_edge));
+        self.upright.lock().unwrap().push(upright);
         if self.fail {
             return Err("unsupported image".into());
         }

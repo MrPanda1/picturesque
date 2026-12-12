@@ -203,6 +203,27 @@ fn reopens_the_last_folder_at_start() {
 }
 
 #[test]
+fn starts_with_no_folder_open_when_reopening_is_off() {
+    let f = factory();
+    host(&f)
+        .call("open_folder", json!({ "path": "/shoot" }))
+        .unwrap();
+    let mut settings = f.world.settings.load_settings().unwrap();
+    settings.reopen_last_folder = false;
+    f.world.settings.save_settings(&settings).unwrap();
+
+    let again = host(&f);
+
+    let settings = again.call("get_settings", serde_json::Value::Null).unwrap();
+    assert_eq!(settings["open_folder"], serde_json::Value::Null);
+    assert_eq!(settings["reopen_last_folder"], false);
+    // One click away in the folder menu.
+    assert_eq!(settings["recent_folders"][0]["path"], "/shoot");
+    assert!(sources(&again).is_empty());
+    again.shutdown();
+}
+
+#[test]
 fn starts_with_no_folder_open_when_the_last_folder_is_gone() {
     let f = factory();
     host(&f)
@@ -313,6 +334,13 @@ fn refuses_a_review_folder_that_overlaps_an_output_folder() {
 
 #[test]
 fn starting_recovers_an_interrupted_reject_before_the_first_scan() {
+    // Recovery runs whether or not the last folder is reopened.
+    for reopen in [true, false] {
+        recovers_an_interrupted_reject(reopen);
+    }
+}
+
+fn recovers_an_interrupted_reject(reopen: bool) {
     use crate::ports::journal::{
         FileAction, FileState, FileStep, NewOperation, OperationJournal, OperationKind,
     };
@@ -344,6 +372,7 @@ fn starting_recovers_an_interrupted_reject_before_the_first_scan() {
     let mut settings = f.world.settings.load_settings().unwrap();
     settings.open_folder = Some("/shoot".into());
     settings.reject_folder = Some("/reject".into());
+    settings.reopen_last_folder = reopen;
     f.world.settings.save_settings(&settings).unwrap();
 
     let host = host(&f);
@@ -358,6 +387,6 @@ fn starting_recovers_an_interrupted_reject_before_the_first_scan() {
         crate::ports::journal::OperationState::Committed
     );
     // Only the photo left in Review is catalogued.
-    wait_for_photos(&f, &host, 1);
+    wait_for_photos(&f, &host, u64::from(reopen));
     host.shutdown();
 }

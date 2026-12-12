@@ -6,10 +6,14 @@ import {
 } from "../api";
 
 /**
- * Which file of a RAW+JPEG pair the grid, loupe and compare show: the
- * `pair_view` setting, kept current by the app.
+ * Which file of a RAW+JPEG pair the grid, loupe and compare show (the
+ * `pair_view` setting) and whether photos are turned upright
+ * (`apply_orientation`), kept current by the app.
  */
-export const pairSetting = $state<{ view: PairView }>({ view: "image" });
+export const pairSetting = $state<{ view: PairView; upright: boolean }>({
+  view: "image",
+  upright: true,
+});
 
 /** Whether the photo has both a RAW and a rendered image (a JPEG). */
 export function isPair(
@@ -21,13 +25,16 @@ export function isPair(
 /**
  * URL of the photo's image showing `view` (default: the setting). Only
  * pairs name a view, so other photos keep one URL whatever is chosen.
+ * Images shown as stored get their own URL, so the web view loads them
+ * anew when `apply_orientation` changes; the backend ignores the query.
  */
 export function photoUrl(
-  photo: PhotoSummary,
+  photo: Pick<PhotoSummary, "id" | "has_raw" | "has_image">,
   size: ImageSize,
   view: PairView = pairSetting.view,
 ): string {
-  return imageUrl(photo.id, size, isPair(photo) ? view : undefined);
+  const url = imageUrl(photo.id, size, isPair(photo) ? view : undefined);
+  return pairSetting.upright ? url : `${url}?stored`;
 }
 
 /** `JPEG` for `a.jpg`, `HEIC` for `a.heic`: the format of the photo's rendered image. */

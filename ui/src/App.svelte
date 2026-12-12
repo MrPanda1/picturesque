@@ -39,7 +39,10 @@
   const inFolder = $derived(!!settings?.open_folder);
   // The grid, loupe and compare show the file of a pair the settings choose.
   $effect(() => {
-    if (settings) pairSetting.view = settings.pair_view;
+    if (settings) {
+      pairSetting.view = settings.pair_view;
+      pairSetting.upright = settings.apply_orientation;
+    }
   });
   /** The review tour, asked for again from Settings. */
   let replayTour = $state(false);

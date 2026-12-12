@@ -221,8 +221,8 @@ impl Image {
     }
 
     /// Decodes a file shrunk to fit `edge` × `edge` (shrink-on-load),
-    /// upright from its EXIF orientation; never enlarged.
-    pub fn thumbnail(path: &Path, edge: i32) -> Result<Self, String> {
+    /// upright from its EXIF orientation when `upright`; never enlarged.
+    pub fn thumbnail(path: &Path, edge: i32, upright: bool) -> Result<Self, String> {
         init();
         let name = c_path(path)?;
         let mut out = null_mut();
@@ -236,6 +236,8 @@ impl Image {
                 edge,
                 c"size".as_ptr(),
                 SIZE_DOWN,
+                c"no-rotate".as_ptr(),
+                c_int::from(!upright),
                 END,
             )
         } != 0;

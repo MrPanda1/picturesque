@@ -53,6 +53,32 @@
   let copies = $state({ default: 1, max: 99 });
   let autoAdvance = $state(true);
   let confirmReject = $state(false);
+  /** The display switches, each saved under the same name. */
+  const SWITCHES = [
+    {
+      key: "apply_orientation",
+      label: "Turn photos upright from their camera orientation",
+      hint: "Off shows photos as the camera stored the pixels. The photo files are never changed.",
+    },
+    {
+      key: "reopen_last_folder",
+      label: "Reopen the Review folder at start",
+      hint: "Off starts with no folder open; the last one is first in the folder menu.",
+    },
+    {
+      key: "start_maximized",
+      label: "Start with the window maximised",
+      hint: "Takes effect the next time the app starts.",
+    },
+  ] as const;
+  type Switch = (typeof SWITCHES)[number]["key"];
+  let switches = $state<Record<Switch, boolean>>({
+    apply_orientation: true,
+    reopen_last_folder: true,
+    start_maximized: true,
+  });
+  const switchChanged = (key: Switch) =>
+    saved !== null && switches[key] !== saved[key];
 
   let saved = $state<Settings | null>(null);
   let pairView = $state<PairView>("image");
@@ -98,6 +124,7 @@
         copiesChanged ||
         autoAdvance !== saved.auto_advance ||
         confirmReject !== saved.confirm_reject ||
+        SWITCHES.some((s) => switchChanged(s.key)) ||
         seriesChanged ||
         rankingChanged ||
         rescanMinutes !== saved.import.rescan_minutes),
@@ -120,6 +147,7 @@
     copies = { ...settings.copies };
     autoAdvance = settings.auto_advance;
     confirmReject = settings.confirm_reject;
+    for (const s of SWITCHES) switches[s.key] = settings[s.key];
     onchange?.(settings);
   }
 
@@ -142,6 +170,8 @@
       if (autoAdvance !== saved.auto_advance) update.auto_advance = autoAdvance;
       if (confirmReject !== saved.confirm_reject)
         update.confirm_reject = confirmReject;
+      for (const s of SWITCHES)
+        if (switchChanged(s.key)) update[s.key] = switches[s.key];
       apply(await updateSettings(update));
       notice = "Saved.";
     } catch (e) {
@@ -245,6 +275,21 @@
       />
       Ask before rejecting a photo
     </label>
+  </fieldset>
+
+  <fieldset class="field group" data-testid="settings-display">
+    <legend class="label">Display and start</legend>
+    {#each SWITCHES as s (s.key)}
+      <label class="inline">
+        <input
+          type="checkbox"
+          bind:checked={switches[s.key]}
+          data-testid={s.key}
+        />
+        {s.label}
+      </label>
+      <p class="hint muted">{s.hint}</p>
+    {/each}
   </fieldset>
 
   <div class="field">

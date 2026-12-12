@@ -71,4 +71,18 @@ auto_advance: boolean,
 /**
  * Ask before rejecting a photo.
  */
-confirm_reject: boolean, };
+confirm_reject: boolean, 
+/**
+ * Show photos upright from their EXIF orientation; off shows the
+ * stored pixels as they are. Originals are never changed.
+ */
+apply_orientation: boolean, 
+/**
+ * Reopen the Review folder at startup; off starts with no folder
+ * open, the folder still first in `recent_folders`.
+ */
+reopen_last_folder: boolean, 
+/**
+ * Open the window maximised (desktop app only).
+ */
+start_maximized: boolean, };

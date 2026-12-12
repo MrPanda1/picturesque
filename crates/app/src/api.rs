@@ -349,16 +349,20 @@ impl Api {
             Some(view) => Ok(view),
             None => self.thumbnails.pair_view(),
         };
-        view.and_then(|view| self.thumbnails.image(PhotoId(photo_id), size, view))
-            .map_err(|e| match e {
-                ThumbnailError::NotFound(_) => ApiError::new(ApiErrorCode::NotFound, e.to_string()),
-                ThumbnailError::NoFolder => {
-                    ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
-                }
-                ThumbnailError::Decode(_) | ThumbnailError::Storage(_) => {
-                    ApiError::internal(e.to_string())
-                }
-            })
+        view.and_then(|view| {
+            let upright = self.thumbnails.upright()?;
+            self.thumbnails
+                .image(PhotoId(photo_id), size, view, upright)
+        })
+        .map_err(|e| match e {
+            ThumbnailError::NotFound(_) => ApiError::new(ApiErrorCode::NotFound, e.to_string()),
+            ThumbnailError::NoFolder => {
+                ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
+            }
+            ThumbnailError::Decode(_) | ThumbnailError::Storage(_) => {
+                ApiError::internal(e.to_string())
+            }
+        })
     }
 
     fn require_photo(&self, photo_id: i64) -> Result<(), ApiError> {
@@ -482,13 +486,14 @@ impl Api {
                     parse_args(command, args)?
                 };
                 let view = self.thumbnails.pair_view().unwrap_or_default();
+                let upright = self.thumbnails.upright().unwrap_or(true);
                 let details = |id: PhotoId| {
                     let thumbnail = self
                         .catalog
                         .photo(id)
                         .ok()
                         .flatten()
-                        .is_some_and(|p| self.thumbnails.has_grid(&p, view));
+                        .is_some_and(|p| self.thumbnails.has_grid(&p, view, upright));
                     (thumbnail, self.analysis.progress_of(id))
                 };
                 respond(
@@ -757,7 +762,10 @@ mod tests {
                 "staging_folder": null,
                 "copies": { "default": 1, "max": 99 },
                 "auto_advance": true,
-                "confirm_reject": false
+                "confirm_reject": false,
+                "apply_orientation": true,
+                "reopen_last_folder": true,
+                "start_maximized": true
             })
         );
     }

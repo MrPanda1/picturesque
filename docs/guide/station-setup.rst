@@ -67,6 +67,11 @@ Under **Printing** in Settings (:doc:`/reference/settings`):
 - **Ask before rejecting a photo**: off by default. Turn it on to get a
   question before every reject.
 
+Under **Display and start**, all on by default: **Turn photos upright from
+their camera orientation**, **Reopen the Review folder at start** (off
+starts with no folder open; pick it from the folder menu) and **Start with
+the window maximised**.
+
 One copy of the app
 -------------------
 

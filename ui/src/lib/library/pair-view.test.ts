@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PhotoSummary } from "../api";
-import { imageFormat, isPair, photoUrl, viewLabel } from "./pair-view.svelte";
+import {
+  imageFormat,
+  isPair,
+  pairSetting,
+  photoUrl,
+  viewLabel,
+} from "./pair-view.svelte";
 
 function photo(over: Partial<PhotoSummary>): PhotoSummary {
   return {
@@ -32,6 +38,15 @@ describe("pair view", () => {
     expect(photoUrl(pair, "grid")).toBe("/api/images/grid/7/image");
     expect(photoUrl(rawOnly, "grid", "image")).toBe("/api/images/grid/7");
     expect(photoUrl(jpegOnly, "full", "raw")).toBe("/api/images/full/7");
+  });
+
+  it("gives images shown as stored their own URL", () => {
+    pairSetting.upright = false;
+    try {
+      expect(photoUrl(jpegOnly, "grid")).toBe("/api/images/grid/7?stored");
+    } finally {
+      pairSetting.upright = true;
+    }
   });
 
   it("labels the shown file", () => {
