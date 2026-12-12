@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use picturesque_core::hash::ContentHash;
@@ -447,13 +447,15 @@ impl MetadataReader for FakeMetadata {
 // --- Catalog, events -------------------------------------------------
 
 use std::collections::HashSet as StdHashSet;
-use std::sync::Arc;
 
 use picturesque_core::photo::{NewPhoto, Photo, PhotoId};
 
 use crate::api::AppContext;
 use crate::ports::catalog::{AnalyzerId, CatalogError, PhotoCatalog};
 use crate::ports::events::{AppEvent, EventSink};
+use crate::ports::journal::{
+    FileState, FileStep, NewOperation, Operation, OperationJournal, OperationKind, OperationState,
+};
 use crate::settings::tests::MemorySettings;
 
 /// Photos kept in memory, with the catalog's one-copy rule for media.
@@ -469,6 +471,122 @@ pub struct MemoryCatalog {
     pub scores: Mutex<HashMap<PhotoId, crate::ports::catalog::PhotoScore>>,
     /// Writes of photos and analysis fail as if the disk were full.
     pub full: std::sync::atomic::AtomicBool,
+    /// The operation journal.
+    pub operations: Mutex<Vec<Operation>>,
+    /// Shared with the file system in a [`TestWorld`]: journal writes and
+    /// photo removals count as writes.
+    pub crash: Arc<Crash>,
+}
+
+fn crashed(e: String) -> CatalogError {
+    CatalogError::Storage(e)
+}
+
+impl OperationJournal for MemoryCatalog {
+    fn begin(&self, op: &NewOperation) -> Result<i64, CatalogError> {
+        self.crash.write().map_err(crashed)?;
+        let mut ops = self.operations.lock().unwrap();
+        let id = ops.len() as i64 + 1;
+        ops.push(Operation {
+            id,
+            kind: op.kind,
+            state: OperationState::Running,
+            undoes: op.undoes,
+            photo_id: op.photo_id,
+            photo_name: op.photo_name.clone(),
+            copies: op.copies,
+            error: None,
+            created_at: format!("t{id}"),
+            updated_at: format!("t{id}"),
+            files: op
+                .files
+                .iter()
+                .map(|f| FileStep {
+                    state: FileState::Planned,
+                    ..f.clone()
+                })
+                .collect(),
+        });
+        Ok(id)
+    }
+
+    fn set_file(&self, op: i64, seq: u32, state: FileState) -> Result<(), CatalogError> {
+        self.crash.write().map_err(crashed)?;
+        let mut ops = self.operations.lock().unwrap();
+        let file = ops
+            .iter_mut()
+            .find(|o| o.id == op)
+            .and_then(|o| o.files.iter_mut().find(|f| f.seq == seq))
+            .ok_or_else(|| CatalogError::Storage(format!("no file {op}/{seq}")))?;
+        file.state = state;
+        Ok(())
+    }
+
+    fn set_state(
+        &self,
+        op: i64,
+        state: OperationState,
+        error: Option<&str>,
+    ) -> Result<(), CatalogError> {
+        self.crash.write().map_err(crashed)?;
+        let mut ops = self.operations.lock().unwrap();
+        let o = ops
+            .iter_mut()
+            .find(|o| o.id == op)
+            .ok_or_else(|| CatalogError::Storage(format!("no operation {op}")))?;
+        o.state = state;
+        o.error = error.map(str::to_owned);
+        let undoes = (o.kind == OperationKind::Undo && state == OperationState::Committed)
+            .then_some(o.undoes)
+            .flatten();
+        if let Some(target) = undoes.and_then(|t| ops.iter_mut().find(|o| o.id == t)) {
+            target.state = OperationState::Undone;
+        }
+        Ok(())
+    }
+
+    fn operation(&self, id: i64) -> Result<Option<Operation>, CatalogError> {
+        Ok(self
+            .operations
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|o| o.id == id)
+            .cloned())
+    }
+
+    fn open_operations(&self) -> Result<Vec<Operation>, CatalogError> {
+        Ok(self
+            .operations
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|o| matches!(o.state, OperationState::Running | OperationState::Attention))
+            .cloned()
+            .collect())
+    }
+
+    fn last_undoable(&self) -> Result<Option<Operation>, CatalogError> {
+        Ok(self
+            .operations
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find(|o| {
+                o.state == OperationState::Committed
+                    && matches!(o.kind, OperationKind::Reject | OperationKind::Print)
+            })
+            .cloned())
+    }
+
+    fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {
+        Ok(self.operations.lock().unwrap().iter().any(|o| {
+            o.files
+                .iter()
+                .any(|f| f.dst.as_deref() == Some(path) || f.temp.as_deref() == Some(path))
+        }))
+    }
 }
 
 impl MemoryCatalog {
@@ -629,6 +747,7 @@ impl PhotoCatalog for MemoryCatalog {
     }
 
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
+        self.crash.write().map_err(crashed)?;
         self.photos.lock().unwrap().retain(|p| p.id != id);
         Ok(())
     }
@@ -964,12 +1083,16 @@ impl TestWorld {
     pub fn with_decoder(fs: MemFs, metadata: FakeMetadata, decoder: FakeDecoder) -> Self {
         let fs = Arc::new(fs);
         let _ = decoder.fs.set(Arc::clone(&fs));
+        let catalog = Arc::new(MemoryCatalog {
+            crash: Arc::clone(&fs.crash),
+            ..Default::default()
+        });
         Self {
             decoder: Arc::new(decoder),
             pixels: Arc::default(),
             fs,
             settings: Arc::default(),
-            catalog: Arc::default(),
+            catalog,
             metadata: Arc::new(metadata),
             events: Arc::default(),
             pipeline: Arc::default(),

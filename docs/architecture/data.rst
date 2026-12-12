@@ -47,6 +47,8 @@ task that introduces them. The rest is in the schema today
      PHOTO ||--o| SERIES_EDIT : "corrected by"
      IMPORT_SOURCE ||--o{ IMPORT_JOB : "photos found"
      IMPORT_JOB }o--o| PHOTO : "becomes"
+     OPERATION ||--o{ OPERATION_FILE : "file steps"
+     OPERATION |o--o| OPERATION : "undoes"
 
 ``photo``
    One captured image. Capture time (with UTC offset when known), camera,
@@ -96,6 +98,18 @@ task that introduces them. The rest is in the schema today
    ``delete_originals`` and ``source_removed_at`` columns are unused since
    :doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`) and the pipeline log
    (newest 20,000 entries).
+
+``operation`` / ``operation_file``
+   The operation journal
+   (:doc:`ADR-0020 </architecture/decisions/0020-journaled-file-routing>`):
+   one row per Print, Reject and Undo (kind, state ``running``,
+   ``committed``, ``failed``, ``attention`` or ``undone``, the operation an
+   undo reverses, the photo's id and file name, copies, error, times) and
+   one per file step (``move``, ``copy`` or ``remove``; absolute source,
+   temporary and destination paths, BLAKE3 hash and size when planned, and
+   ``planned``, ``staged``, ``placed``, ``done`` or ``skipped``). Rows are
+   written before the step they describe. ``photo_id`` has no foreign key:
+   the photo row is removed when the operation commits.
 
 .. _architecture-data-schema:
 
@@ -192,6 +206,10 @@ how many have run. Each migration runs in its own transaction.
      - ``import_source.delete_originals`` becomes TEXT (NULL follows the
        setting, ``never``, ``ask``, ``immediately``; old 0 became
        ``never``, 1 ``ask``)
+   * - 21
+     - ``0021_operations.sql``
+     - ``operation``, ``operation_file`` (the operation journal,
+       :doc:`ADR-0020 </architecture/decisions/0020-journaled-file-routing>`)
 
 Conventions:
 

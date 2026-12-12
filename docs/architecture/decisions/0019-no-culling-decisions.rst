@@ -3,7 +3,8 @@ ADR-0019: No Culling Decisions: Photos Are Printed or Rejected
 
 :Status: Accepted; supersedes
    :doc:`ADR-0009 <0009-xmp-sidecars-for-culling-decisions>` and amends
-   :doc:`ADR-0018 <0018-review-folder-only>`
+   :doc:`ADR-0018 <0018-review-folder-only>`; file routing in
+   :doc:`ADR-0020 <0020-journaled-file-routing>`
 :Date: 2026-12-11
 
 Context
