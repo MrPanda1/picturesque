@@ -38,7 +38,7 @@ Key upstream pieces this fork builds on:
 
 1. **Never lose or overwrite a photo.** Before an original leaves Review, its destination copy must exist and be verified. No action ever overwrites an existing file; collisions get a new unique name. A failed Print leaves the original in Review.
 2. **Never expose partial files to the printer.** Print copies are staged outside the Print folder, on the **same volume** as Print, then renamed in. Moves across volumes are copy, verify, delete.
-3. **Hands off the printer.** Never delete, modify or move files in the Print folder once submitted. The one exception is Undo Print removing its own copies that are still there. Never touch the printer's archive folder.
+3. **Hands off the printer.** Never delete, modify or move files in the Print folder once submitted. The two exceptions are Undo Print and Cancel print (of a print that stopped partway), which remove only our own copies that are still there, unchanged (checked by hash). Never touch the printer's archive folder.
 4. **No duplicate prints after a crash.** Print and Reject are journaled operations in SQLite. On startup, reconcile the journal with the filesystem; when it's ambiguous, ask the operator rather than regenerate.
 5. **Grouping is display only.** An action on one photo never affects other photos in its series.
 6. **Originals are not modified.** Don't rewrite JPEG data or metadata. XMP sidecars are off for this workflow; if any remain, they move with their photo.
