@@ -27,6 +27,7 @@ const SETTINGS: Settings = {
   print_folder: "D:\\Print",
   reject_folder: null,
   completed_folder: null,
+  staging_folder: null,
   copies: { default: 1, max: 99 },
   auto_advance: true,
   confirm_reject: false,

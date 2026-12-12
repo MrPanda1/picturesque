@@ -53,6 +53,11 @@ pub struct Settings {
     /// Where printed originals go; `None` until chosen.
     #[ts(type = "string | null")]
     pub completed_folder: Option<PathBuf>,
+    /// Where print copies are written and checked before they are moved
+    /// into Print: on Print's volume, outside the other folders. `None`
+    /// until chosen.
+    #[ts(type = "string | null")]
+    pub staging_folder: Option<PathBuf>,
     /// How many copies a print makes.
     pub copies: CopySettings,
     /// Move to the next photo after printing or rejecting.
@@ -74,6 +79,7 @@ impl Default for Settings {
             print_folder: None,
             reject_folder: None,
             completed_folder: None,
+            staging_folder: None,
             copies: CopySettings::default(),
             auto_advance: true,
             confirm_reject: false,
@@ -205,6 +211,9 @@ pub struct SettingsUpdate {
     #[serde(with = "folders::present")]
     #[ts(type = "string | null", optional)]
     pub completed_folder: Option<Option<PathBuf>>,
+    #[serde(with = "folders::present")]
+    #[ts(type = "string | null", optional)]
+    pub staging_folder: Option<Option<PathBuf>>,
     #[ts(optional)]
     pub copies: Option<CopySettings>,
     #[ts(optional)]
@@ -317,6 +326,7 @@ impl SettingsService {
                 print: update.print_folder,
                 reject: update.reject_folder,
                 completed: update.completed_folder,
+                staging: update.staging_folder,
             },
             self.fs.as_ref(),
         )?;

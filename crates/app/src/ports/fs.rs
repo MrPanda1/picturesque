@@ -37,6 +37,9 @@ pub struct FileStamp {
 pub enum RenameError {
     /// The destination already exists; nothing was changed.
     Exists,
+    /// `from` and `to` are on different volumes; nothing was changed.
+    /// Moving the file needs a copy, a check and a delete instead.
+    CrossDevice,
     Other(String),
 }
 
@@ -60,13 +63,20 @@ pub trait FileSystem: Send + Sync {
 
     fn create_dir_all(&self, path: &Path) -> Result<(), String>;
 
-    /// Copies `src` to `dst` (replacing `dst` if present), flushes it to
-    /// disk, and returns the hash and size of the bytes read from `src`.
+    /// Copies `src` to a new file `dst`, flushes it to disk, and returns
+    /// the hash and size of the bytes read from `src`. Fails, changing
+    /// nothing, if `dst` exists; on any other failure `dst` is removed.
     fn copy_hashing(&self, src: &Path, dst: &Path) -> Result<(ContentHash, u64), String>;
 
     /// Renames `from` to `to`, failing with [`RenameError::Exists`] rather
-    /// than replacing an existing `to`.
+    /// than replacing an existing `to`, and with
+    /// [`RenameError::CrossDevice`] when they are on different volumes.
+    /// Either the file is at `to` afterwards, or nothing changed.
     fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<(), RenameError>;
+
+    /// Whether two existing folders are on the same volume, so a file
+    /// renamed from one to the other never exists half-written.
+    fn same_volume(&self, a: &Path, b: &Path) -> Result<bool, String>;
 
     /// Removes a file; succeeds if it does not exist.
     fn remove_file(&self, path: &Path) -> Result<(), String>;

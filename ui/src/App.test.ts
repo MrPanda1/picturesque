@@ -27,6 +27,7 @@ vi.mock("./lib/api", async (importOriginal) => {
         print_folder: null,
         reject_folder: null,
         completed_folder: null,
+        staging_folder: null,
         copies: { default: 1, max: 99 },
         auto_advance: true,
         confirm_reject: false,
@@ -92,7 +93,7 @@ describe("App", () => {
 
     // Nothing can be printed or rejected until the output folders are set.
     expect(await screen.findByTestId("outputs-missing")).toHaveTextContent(
-      "Set the Print, Reject and Completed folders in Settings",
+      "Set the Print, Reject, Completed and Staging folders in Settings",
     );
     const empty = await screen.findByTestId("library-empty");
     expect(empty).toHaveTextContent("No folder open");

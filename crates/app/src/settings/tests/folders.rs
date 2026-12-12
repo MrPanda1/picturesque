@@ -9,6 +9,9 @@ fn station() -> (SettingsService, Arc<MemorySettings>) {
         .dir("/print/inner")
         .dir("/reject")
         .dir("/completed")
+        .dir("/staging")
+        .dir("/other/staging")
+        .volume("/other")
         .dir("/REVIEW")
         .dir("/ro")
         .read_only("/ro")
@@ -73,6 +76,69 @@ fn refuses_invalid_folders_and_saves_nothing() {
         assert!(msg.contains(says), "{msg} should say {says}");
         assert_eq!(store.load_settings().unwrap(), before);
     }
+}
+
+fn staging(print: Option<&str>, staging: &str) -> SettingsUpdate {
+    SettingsUpdate {
+        print_folder: print.map(|p| Some(PathBuf::from(p))),
+        staging_folder: Some(Some(PathBuf::from(staging))),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn staging_must_be_apart_from_the_folders_and_on_the_print_volume() {
+    for (update, says) in [
+        (staging(None, "/missing"), "does not exist"),
+        (staging(None, "/ro"), "Staging folder `/ro` cannot be used"),
+        (
+            staging(None, "/review/sub"),
+            "Staging folder `/review/sub` is inside the Review",
+        ),
+        (
+            staging(Some("/print"), "/print/inner"),
+            "is inside the Print",
+        ),
+        (staging(Some("/print"), "/print"), "Print and Staging"),
+        (
+            staging(Some("/print"), "/other/staging"),
+            "same drive as the Print",
+        ),
+    ] {
+        let (service, store) = station();
+        let before = store.load_settings().unwrap();
+
+        let err = service.update(update).unwrap_err();
+
+        let SettingsError::Invalid(msg) = err else {
+            panic!("{err:?}")
+        };
+        assert!(msg.contains(says), "{msg} should say {says}");
+        assert_eq!(store.load_settings().unwrap(), before);
+    }
+}
+
+#[test]
+fn saves_a_staging_folder_on_the_print_volume() {
+    let (service, _) = station();
+
+    let saved = service.update(staging(Some("/print"), "/staging")).unwrap();
+    assert_eq!(saved.staging_folder, Some("/staging".into()));
+
+    // Moving Print to another drive is refused while Staging is here.
+    let err = service
+        .update(folders(Some("/other"), None, None))
+        .unwrap_err();
+    assert!(err.to_string().contains("same drive"), "{err}");
+    // Without Print, any drive will do until Print is chosen.
+    let saved = service
+        .update(SettingsUpdate {
+            print_folder: Some(None),
+            staging_folder: Some(Some("/other/staging".into())),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(saved.staging_folder, Some("/other/staging".into()));
 }
 
 #[test]

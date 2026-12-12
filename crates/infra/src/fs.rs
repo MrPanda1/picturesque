@@ -94,21 +94,28 @@ impl FileSystem for StdFileSystem {
     fn copy_hashing(&self, src: &Path, dst: &Path) -> Result<(ContentHash, u64), String> {
         let mut reader =
             BufReader::with_capacity(BUFFER, File::open(src).map_err(|e| io_reason(&e))?);
-        let mut out = File::create(dst).map_err(|e| io_reason(&e))?;
-        let mut hasher = blake3::Hasher::new();
-        let mut buf = vec![0u8; BUFFER];
-        let mut size = 0u64;
-        loop {
-            let n = reader.read(&mut buf).map_err(|e| io_reason(&e))?;
-            if n == 0 {
-                break;
+        let mut out = File::create_new(dst).map_err(|e| io_reason(&e))?;
+        let mut copy = || -> std::io::Result<(ContentHash, u64)> {
+            let mut hasher = blake3::Hasher::new();
+            let mut buf = vec![0u8; BUFFER];
+            let mut size = 0u64;
+            loop {
+                let n = reader.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buf[..n]);
+                out.write_all(&buf[..n])?;
+                size += n as u64;
             }
-            hasher.update(&buf[..n]);
-            out.write_all(&buf[..n]).map_err(|e| io_reason(&e))?;
-            size += n as u64;
-        }
-        out.sync_all().map_err(|e| io_reason(&e))?;
-        Ok((ContentHash::from_bytes(*hasher.finalize().as_bytes()), size))
+            out.sync_all()?;
+            Ok((ContentHash::from_bytes(*hasher.finalize().as_bytes()), size))
+        };
+        copy().map_err(|e| {
+            // Never leave a partial copy behind (disk full, file locked).
+            let _ = std::fs::remove_file(dst);
+            io_reason(&e)
+        })
     }
 
     fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<(), RenameError> {
@@ -116,15 +123,31 @@ impl FileSystem for StdFileSystem {
         // hard links (FAT, exFAT) fall back to check-then-rename, which is
         // safe here because Picturesque is the only writer during an import.
         match std::fs::hard_link(from, to) {
-            Ok(()) => std::fs::remove_file(from).map_err(|e| RenameError::Other(io_reason(&e))),
+            Ok(()) => std::fs::remove_file(from).map_err(|e| {
+                // `from` is locked or read-only: undo the link, so the file
+                // is in one place only.
+                let _ = std::fs::remove_file(to);
+                RenameError::Other(io_reason(&e))
+            }),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(RenameError::Exists),
+            Err(e) if crosses_devices(&e) => Err(RenameError::CrossDevice),
             Err(_) => {
                 if std::fs::symlink_metadata(to).is_ok() {
                     return Err(RenameError::Exists);
                 }
-                std::fs::rename(from, to).map_err(|e| RenameError::Other(io_reason(&e)))
+                std::fs::rename(from, to).map_err(|e| {
+                    if crosses_devices(&e) {
+                        RenameError::CrossDevice
+                    } else {
+                        RenameError::Other(io_reason(&e))
+                    }
+                })
             }
         }
+    }
+
+    fn same_volume(&self, a: &Path, b: &Path) -> Result<bool, String> {
+        Ok(volume(a)? == volume(b)?)
     }
 
     fn remove_file(&self, path: &Path) -> Result<(), String> {
@@ -139,12 +162,63 @@ impl FileSystem for StdFileSystem {
     }
 }
 
+/// Windows' ERROR_NOT_SAME_DEVICE, for errors std does not classify.
+const ERROR_NOT_SAME_DEVICE: i32 = 17;
+
+fn crosses_devices(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::CrossesDevices
+        || (cfg!(windows) && e.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE))
+}
+
+/// What identifies the volume holding the existing folder `path`: on Unix
+/// its device number; on Windows the drive letter or the `\\server\share`
+/// of its resolved path (links and junctions followed). Folders mounted
+/// into another drive's folder tree and different names for one share
+/// (a mapped drive and its UNC path) count as different volumes; the
+/// rename that moves a file in reports those (`CrossDevice`).
+fn volume(path: &Path) -> Result<String, String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(path)
+            .map(|m| m.dev().to_string())
+            .map_err(|e| io_reason(&e))
+    }
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        let resolved = std::fs::canonicalize(path).map_err(|e| io_reason(&e))?;
+        match resolved.components().next() {
+            Some(Component::Prefix(p)) => Ok(match p.kind() {
+                Prefix::Disk(d) | Prefix::VerbatimDisk(d) => {
+                    format!("{}:", char::from(d).to_ascii_lowercase())
+                }
+                Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => format!(
+                    "//{}/{}",
+                    server.to_string_lossy().to_lowercase(),
+                    share.to_string_lossy().to_lowercase()
+                ),
+                _ => p.as_os_str().to_string_lossy().to_lowercase(),
+            }),
+            _ => Err(format!("{} has no drive", path.display())),
+        }
+    }
+}
+
 fn io_reason(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::NotFound => "it does not exist".to_owned(),
         std::io::ErrorKind::PermissionDenied => "permission denied".to_owned(),
+        std::io::ErrorKind::StorageFull => "the disk is full".to_owned(),
+        _ if is_locked(e) => "it is in use by another program".to_owned(),
         _ => e.to_string(),
     }
+}
+
+/// ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION: another program has
+/// the file open.
+fn is_locked(e: &std::io::Error) -> bool {
+    cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33))
 }
 
 #[cfg(test)]
@@ -235,6 +309,32 @@ mod tests {
         assert_eq!(StdFileSystem.rename_no_replace(&a, &c), Ok(()));
         assert!(!a.exists());
         assert_eq!(std::fs::read(&c).unwrap(), b"a");
+    }
+
+    #[test]
+    fn copy_hashing_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (src, dst) = (dir.path().join("src"), dir.path().join("dst"));
+        std::fs::write(&src, b"new").unwrap();
+        std::fs::write(&dst, b"old").unwrap();
+
+        assert!(StdFileSystem.copy_hashing(&src, &dst).is_err());
+        assert_eq!(std::fs::read(&dst).unwrap(), b"old");
+    }
+
+    #[test]
+    fn folders_of_one_temp_dir_share_a_volume() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+
+        assert_eq!(StdFileSystem.same_volume(&a, &b), Ok(true));
+        assert!(
+            StdFileSystem
+                .same_volume(&a, &dir.path().join("nope"))
+                .is_err()
+        );
     }
 
     #[test]

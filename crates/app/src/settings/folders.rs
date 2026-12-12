@@ -1,5 +1,5 @@
 //! The station's output folders and printing settings (SRD §3, §11), and
-//! the rules that keep the four folders apart.
+//! the rules that keep the four folders (and the staging folder) apart.
 
 use std::path::{Path, PathBuf};
 
@@ -69,18 +69,23 @@ pub(super) struct FolderUpdate {
     pub print: Option<Option<PathBuf>>,
     pub reject: Option<Option<PathBuf>>,
     pub completed: Option<Option<PathBuf>>,
+    pub staging: Option<Option<PathBuf>>,
 }
 
 /// Applies `update` to `settings` if the resulting folders are valid:
-/// every newly chosen folder is an absolute path to a writable folder,
-/// and no two of Review, Print, Reject and Completed are the same or
-/// inside one another.
+/// every newly chosen folder is an absolute path to a writable folder, no
+/// two of Review, Print, Reject, Completed and Staging are the same or
+/// inside one another, and Staging is on Print's volume.
 pub(super) fn apply(
     settings: &mut Settings,
     update: FolderUpdate,
     fs: &dyn FileSystem,
 ) -> Result<(), SettingsError> {
-    if update.print.is_none() && update.reject.is_none() && update.completed.is_none() {
+    if update.print.is_none()
+        && update.reject.is_none()
+        && update.completed.is_none()
+        && update.staging.is_none()
+    {
         return Ok(());
     }
     let mut next = settings.clone();
@@ -88,6 +93,7 @@ pub(super) fn apply(
         ("Print", update.print, &mut next.print_folder),
         ("Reject", update.reject, &mut next.reject_folder),
         ("Completed", update.completed, &mut next.completed_folder),
+        ("Staging", update.staging, &mut next.staging_folder),
     ] {
         let Some(folder) = change else { continue };
         if let Some(path) = &folder {
@@ -96,6 +102,22 @@ pub(super) fn apply(
         *slot = folder;
     }
     apart(&named(&next, next.open_folder.as_deref())).map_err(SettingsError::Invalid)?;
+    if let (Some(print), Some(staging)) = (&next.print_folder, &next.staging_folder) {
+        let same = fs.same_volume(print, staging).map_err(|reason| {
+            SettingsError::Invalid(format!(
+                "Cannot tell whether the Staging folder `{}` is on the same drive as the Print folder `{}`: {reason}.",
+                staging.display(),
+                print.display()
+            ))
+        })?;
+        if !same {
+            return Err(SettingsError::Invalid(format!(
+                "The Staging folder `{}` must be on the same drive as the Print folder `{}`, so print copies appear in Print complete. Choose a Staging folder on that drive.",
+                staging.display(),
+                print.display()
+            )));
+        }
+    }
     *settings = next;
     Ok(())
 }
@@ -128,6 +150,7 @@ fn named<'a>(settings: &'a Settings, review: Option<&'a Path>) -> Vec<(&'static 
         ("Print", settings.print_folder.as_deref()),
         ("Reject", settings.reject_folder.as_deref()),
         ("Completed", settings.completed_folder.as_deref()),
+        ("Staging", settings.staging_folder.as_deref()),
     ]
     .into_iter()
     .filter_map(|(name, path)| path.map(|p| (name, p)))

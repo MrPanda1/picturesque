@@ -8,19 +8,21 @@ invalid.
 
 .. _reference-settings-station-folders:
 
-``print_folder``, ``reject_folder``, ``completed_folder``
----------------------------------------------------------
+``print_folder``, ``reject_folder``, ``completed_folder``, ``staging_folder``
+-----------------------------------------------------------------------------
 
-The station's output folders (:doc:`/features/station-folders`); the
-Review folder is ``open_folder``. In the Settings tab: **Folders**.
+The station's output folders and the staging folder for print copies
+(:doc:`/features/station-folders`); the Review folder is ``open_folder``.
+In the Settings tab: **Folders**.
 
 :Type: absolute path, or ``null`` while not set
 :Default: ``null``
-:Values: an existing folder you can write to. The four folders (with the
+:Values: an existing folder you can write to. The five folders (with the
    open folder) must all differ and none may be inside another, compared
    after normalising the path and, on Windows, ignoring case. Print may be
-   on another drive. In ``update_settings``, a folder left out is unchanged
-   and ``null`` clears it.
+   on another drive; Staging must be on Print's drive. In
+   ``update_settings``, a folder left out is unchanged and ``null`` clears
+   it.
 
 .. _reference-settings-copies:
 

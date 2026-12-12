@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderName, outputsSet, sessionLabel } from "./session";
+import { folderName, outputsNotice, sessionLabel } from "./session";
 
 describe("folderName", () => {
   it("is the last part of a path on any platform", () => {
@@ -17,15 +17,40 @@ describe("sessionLabel", () => {
   });
 });
 
-describe("outputsSet", () => {
-  it("needs all three output folders", () => {
-    const all = {
-      print_folder: "D:\\Print",
-      reject_folder: "C:\\Reject",
-      completed_folder: "C:\\Completed",
+describe("outputsNotice", () => {
+  const all = {
+    print_folder: "D:\\Print",
+    reject_folder: "C:\\Reject",
+    completed_folder: "C:\\Completed",
+    staging_folder: "D:\\Staging",
+  };
+
+  it("says which folders are missing and what they block", () => {
+    const none = {
+      print_folder: null,
+      reject_folder: null,
+      completed_folder: null,
+      staging_folder: null,
     };
-    expect(outputsSet(all)).toBe(true);
-    for (const key of Object.keys(all) as (keyof typeof all)[])
-      expect(outputsSet({ ...all, [key]: null })).toBe(false);
+    for (const [settings, notice] of [
+      [all, null],
+      [
+        none,
+        "Set the Print, Reject, Completed and Staging folders in Settings before printing or rejecting.",
+      ],
+      [
+        { ...all, reject_folder: null },
+        "Set the Reject folder in Settings before rejecting.",
+      ],
+      [
+        { ...all, staging_folder: null },
+        "Set the Staging folder in Settings before printing.",
+      ],
+      [
+        { ...all, print_folder: null, completed_folder: null },
+        "Set the Print and Completed folders in Settings before printing.",
+      ],
+    ] as const)
+      expect(outputsNotice(settings)).toBe(notice);
   });
 });

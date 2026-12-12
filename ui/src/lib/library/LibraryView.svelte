@@ -31,8 +31,9 @@
     /** The open folder photo paths are relative to; `null` when none is
      * open, `undefined` until the settings are loaded. */
     openFolder?: string | null;
-    /** Print, Reject and Completed are not all chosen yet. */
-    outputsMissing?: boolean;
+    /** What to set before printing or rejecting; `null` when every
+     * folder is chosen. */
+    outputsMissing?: string | null;
     /** Opens Settings. */
     onsettings?: () => void;
   }
@@ -47,7 +48,7 @@
     selection = new Selection(),
     analysis = new AnalysisProgress(api),
     openFolder,
-    outputsMissing = false,
+    outputsMissing = null,
     onsettings,
   }: Props = $props();
 
@@ -295,8 +296,7 @@
 <section class="library" aria-label="Review" bind:this={section}>
   {#if outputsMissing}
     <p class="outputs-notice" role="status" data-testid="outputs-missing">
-      Set the Print, Reject and Completed folders in Settings before printing or
-      rejecting.
+      {outputsMissing}
       {#if onsettings}
         <button class="small" onclick={onsettings}>Open Settings</button>
       {/if}

@@ -27,6 +27,37 @@ pub fn fake_hash(bytes: &[u8]) -> ContentHash {
     ContentHash::from_bytes(out)
 }
 
+/// Simulated power loss, shared by the file system and the catalog
+/// fakes: once armed with [`Crash::after`]`(n)`, the first `n` writes
+/// (file-system changes and journal or catalog writes) succeed and every
+/// later one fails, as if the machine stopped there.
+#[derive(Default)]
+pub struct Crash(Mutex<(Option<usize>, usize)>);
+
+impl Crash {
+    /// Lets `n` more writes through, then fails all of them.
+    pub fn after(&self, n: usize) {
+        *self.0.lock().unwrap() = (Some(n), 0);
+    }
+
+    /// Lifts the crash (the app starts again) and returns how many writes
+    /// were attempted since it was armed.
+    pub fn restart(&self) -> usize {
+        let (_, count) = std::mem::take(&mut *self.0.lock().unwrap());
+        count
+    }
+
+    /// Whether the next write may happen; counts it.
+    pub fn write(&self) -> Result<(), String> {
+        let mut s = self.0.lock().unwrap();
+        s.1 += 1;
+        match s.0 {
+            Some(limit) if s.1 > limit => Err("the power went off".into()),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[derive(Default)]
 struct State {
     files: BTreeMap<PathBuf, (Vec<u8>, SystemTime)>,
@@ -34,20 +65,75 @@ struct State {
     symlinked_dirs: BTreeSet<PathBuf>,
     unreadable: BTreeSet<PathBuf>,
     read_only: BTreeSet<PathBuf>,
+    /// Files another program holds open: they cannot be read, moved or
+    /// removed.
+    locked: BTreeSet<PathBuf>,
+    /// Roots of volumes other than the default one: renames between
+    /// volumes fail with `CrossDevice`.
+    volumes: Vec<PathBuf>,
     /// Free space; `None` is unlimited. Copies use it up.
     space: Option<u64>,
     clock: u64,
+}
+
+impl State {
+    fn volume(&self, path: &Path) -> Option<&PathBuf> {
+        self.volumes
+            .iter()
+            .filter(|v| path.starts_with(v))
+            .max_by_key(|v| v.components().count())
+    }
+
+    fn read_only(&self, path: &Path) -> bool {
+        self.read_only.iter().any(|d| path.starts_with(d))
+    }
 }
 
 /// In-memory file system with failure injection. Paths are absolute.
 #[derive(Default)]
 pub struct MemFs {
     state: Mutex<State>,
+    pub crash: Arc<Crash>,
 }
 
 impl MemFs {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Makes `root` a volume of its own.
+    pub fn volume(self, root: &str) -> Self {
+        self.state.lock().unwrap().volumes.push(PathBuf::from(root));
+        self
+    }
+
+    /// Marks a file as held open by another program (or releases it).
+    pub fn set_locked(&self, path: &str, locked: bool) {
+        let mut s = self.state.lock().unwrap();
+        if locked {
+            s.locked.insert(PathBuf::from(path));
+        } else {
+            s.locked.remove(Path::new(path));
+        }
+    }
+
+    /// Makes a folder read-only from now on (or writable again).
+    pub fn set_read_only(&self, path: &str, read_only: bool) {
+        let mut s = self.state.lock().unwrap();
+        if read_only {
+            s.read_only.insert(PathBuf::from(path));
+        } else {
+            s.read_only.remove(Path::new(path));
+        }
+    }
+
+    /// Every file with its contents, for comparing states.
+    pub fn snapshot(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+        let s = self.state.lock().unwrap();
+        s.files
+            .iter()
+            .map(|(p, (b, _))| (p.clone(), b.clone()))
+            .collect()
     }
 
     fn add_dir(state: &mut State, path: &Path) {
@@ -108,7 +194,7 @@ impl MemFs {
 
     /// Deletes a file (as if removed outside the app).
     pub fn delete(&self, path: &Path) {
-        let _ = self.remove_file(path);
+        self.state.lock().unwrap().files.remove(path);
     }
 
     /// Removes a folder and everything in it (a card taken out).
@@ -162,7 +248,7 @@ impl FileSystem for MemFs {
         if !s.dirs.contains(path) {
             return Err("it does not exist".into());
         }
-        if s.read_only.contains(path) {
+        if s.read_only(path) {
             return Err("it is not writable".into());
         }
         Ok(())
@@ -225,53 +311,103 @@ impl FileSystem for MemFs {
     }
 
     fn hash_file(&self, path: &Path) -> Result<(ContentHash, u64), String> {
+        if self.state.lock().unwrap().locked.contains(path) {
+            return Err("it is in use by another program".into());
+        }
         let bytes = self.read(path).ok_or("it does not exist")?;
         Ok((fake_hash(&bytes), bytes.len() as u64))
     }
 
     fn create_dir_all(&self, path: &Path) -> Result<(), String> {
-        Self::add_dir(&mut self.state.lock().unwrap(), path);
+        if self.exists(path) {
+            return Ok(());
+        }
+        self.crash.write()?;
+        let mut s = self.state.lock().unwrap();
+        if s.read_only(path) {
+            return Err("permission denied".into());
+        }
+        Self::add_dir(&mut s, path);
         Ok(())
     }
 
     fn copy_hashing(&self, src: &Path, dst: &Path) -> Result<(ContentHash, u64), String> {
-        let bytes = {
-            let mut s = self.state.lock().unwrap();
-            let bytes = s
-                .files
-                .get(src)
-                .map(|(b, _)| b.clone())
-                .ok_or("it does not exist")?;
-            if let Some(space) = s.space.as_mut() {
-                if (bytes.len() as u64) > *space {
-                    return Err("No space left on device (os error 28)".into());
-                }
-                *space -= bytes.len() as u64;
-            }
-            bytes
+        let crashed = self.crash.write();
+        let mut s = self.state.lock().unwrap();
+        if s.files.contains_key(dst) {
+            return Err("the destination already exists".into());
+        }
+        if s.locked.contains(src) {
+            return Err("it is in use by another program".into());
+        }
+        let bytes = s
+            .files
+            .get(src)
+            .map(|(b, _)| b.clone())
+            .ok_or("it does not exist")?;
+        if !s.dirs.contains(dst.parent().unwrap()) {
+            return Err("it does not exist".into());
+        }
+        if s.read_only(dst) {
+            return Err("permission denied".into());
+        }
+        let insert = |s: &mut State, bytes: &[u8]| {
+            s.clock += 1;
+            let time = SystemTime::UNIX_EPOCH + Duration::from_secs(s.clock);
+            s.files.insert(dst.to_path_buf(), (bytes.to_vec(), time));
         };
-        self.write(dst, &bytes);
+        if let Err(e) = crashed {
+            // The machine stopped halfway: a partial file is left.
+            insert(&mut s, &bytes[..bytes.len() / 2]);
+            return Err(e);
+        }
+        if let Some(space) = s.space.as_mut() {
+            if (bytes.len() as u64) > *space {
+                return Err("No space left on device (os error 28)".into());
+            }
+            *space -= bytes.len() as u64;
+        }
+        insert(&mut s, &bytes);
         Ok((fake_hash(&bytes), bytes.len() as u64))
     }
 
     fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<(), RenameError> {
+        self.crash.write().map_err(RenameError::Other)?;
         let mut s = self.state.lock().unwrap();
         if s.files.contains_key(to) {
             return Err(RenameError::Exists);
         }
-        let file = s
-            .files
-            .remove(from)
-            .ok_or_else(|| RenameError::Other("it does not exist".into()))?;
-        Self::add_dir(&mut s, to.parent().unwrap());
+        if !s.files.contains_key(from) {
+            return Err(RenameError::Other("it does not exist".into()));
+        }
+        if s.volume(from) != s.volume(to) {
+            return Err(RenameError::CrossDevice);
+        }
+        if s.locked.contains(from) {
+            return Err(RenameError::Other("it is in use by another program".into()));
+        }
+        if s.read_only(from) || s.read_only(to) {
+            return Err(RenameError::Other("permission denied".into()));
+        }
+        if !s.dirs.contains(to.parent().unwrap()) {
+            return Err(RenameError::Other("it does not exist".into()));
+        }
+        let file = s.files.remove(from).expect("checked above");
         s.files.insert(to.to_path_buf(), file);
         Ok(())
     }
 
     fn remove_file(&self, path: &Path) -> Result<(), String> {
+        if !self.exists(path) {
+            return Ok(());
+        }
+        self.crash.write()?;
         let mut s = self.state.lock().unwrap();
-        if s.read_only.iter().any(|d| path.starts_with(d)) {
+        if s.read_only(path) {
             return Err("read-only file system".into());
+        }
+        if s.locked.contains(path) {
+            return Err("it is in use by another program".into());
         }
         if let Some((bytes, _)) = s.files.remove(path)
             && let Some(space) = s.space.as_mut()
@@ -279,6 +415,11 @@ impl FileSystem for MemFs {
             *space += bytes.len() as u64;
         }
         Ok(())
+    }
+
+    fn same_volume(&self, a: &Path, b: &Path) -> Result<bool, String> {
+        let s = self.state.lock().unwrap();
+        Ok(s.volume(a) == s.volume(b))
     }
 
     fn available_space(&self, _path: &Path) -> Result<u64, String> {
@@ -1141,5 +1282,62 @@ impl crate::ports::pipeline::PipelineStore for MemoryPipelineStore {
             s.log.drain(..len - keep);
         }
         Ok(())
+    }
+}
+
+mod mem_fs_tests {
+    use super::*;
+
+    #[test]
+    fn renames_across_volumes_fail_and_change_nothing() {
+        let fs = MemFs::new().volume("/d").file("/c/a", b"a").dir("/d/x");
+        let before = fs.snapshot();
+
+        assert_eq!(
+            fs.rename_no_replace(Path::new("/c/a"), Path::new("/d/x/a")),
+            Err(RenameError::CrossDevice)
+        );
+        assert_eq!(fs.snapshot(), before);
+        assert_eq!(
+            fs.same_volume(Path::new("/c"), Path::new("/d/x")),
+            Ok(false)
+        );
+    }
+
+    #[test]
+    fn a_crash_stops_every_later_write_and_leaves_a_partial_copy() {
+        let fs = MemFs::new().file("/c/a", b"abcd").dir("/c/x");
+        fs.crash.after(1);
+
+        assert!(
+            fs.copy_hashing(Path::new("/c/a"), Path::new("/c/x/1"))
+                .is_ok()
+        );
+        assert!(
+            fs.copy_hashing(Path::new("/c/a"), Path::new("/c/x/2"))
+                .is_err()
+        );
+        assert!(fs.remove_file(Path::new("/c/a")).is_err());
+        assert_eq!(fs.read(Path::new("/c/x/2")).unwrap(), b"ab");
+        assert_eq!(fs.crash.restart(), 3);
+        assert!(fs.remove_file(Path::new("/c/a")).is_ok());
+    }
+
+    #[test]
+    fn locked_and_read_only_files_stay_put() {
+        let fs = MemFs::new().file("/c/a", b"a").dir("/c/x");
+        fs.set_locked("/c/a", true);
+        assert!(
+            fs.rename_no_replace(Path::new("/c/a"), Path::new("/c/x/a"))
+                .is_err()
+        );
+        assert!(fs.hash_file(Path::new("/c/a")).is_err());
+        fs.set_locked("/c/a", false);
+        fs.set_read_only("/c/x", true);
+        assert!(
+            fs.rename_no_replace(Path::new("/c/a"), Path::new("/c/x/a"))
+                .is_err()
+        );
+        assert!(fs.exists(Path::new("/c/a")));
     }
 }

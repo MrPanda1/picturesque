@@ -9,4 +9,4 @@ import type { SeriesSettings } from "./SeriesSettings";
  * A change to some settings; absent fields are left as they are. A
  * folder given as `null` is cleared.
  */
-export type SettingsUpdate = { series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, onboarding?: OnboardingSettings, pair_view?: "image" | "raw", print_folder?: string | null, reject_folder?: string | null, completed_folder?: string | null, copies?: CopySettings, auto_advance?: boolean, confirm_reject?: boolean, };
+export type SettingsUpdate = { series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, onboarding?: OnboardingSettings, pair_view?: "image" | "raw", print_folder?: string | null, reject_folder?: string | null, completed_folder?: string | null, staging_folder?: string | null, copies?: CopySettings, auto_advance?: boolean, confirm_reject?: boolean, };

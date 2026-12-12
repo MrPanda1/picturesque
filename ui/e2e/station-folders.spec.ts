@@ -9,6 +9,7 @@ const OUT = join(tmpdir(), "picturesque-e2e-station");
 const PRINT = join(OUT, "Print");
 const REJECT = join(OUT, "Reject");
 const COMPLETED = join(OUT, "Completed");
+const STAGING = join(OUT, "Staging");
 
 // Leave the shared backend with no output folders, on the review folder.
 test.afterEach(async ({ request }) => {
@@ -16,6 +17,7 @@ test.afterEach(async ({ request }) => {
     print_folder: null,
     reject_folder: null,
     completed_folder: null,
+    staging_folder: null,
   });
   await call(request, "open_folder", { path: REVIEW });
 });
@@ -24,7 +26,7 @@ test("sets the station's folders and refuses overlapping ones", async ({
   page,
   request,
 }) => {
-  for (const dir of [PRINT, REJECT, COMPLETED])
+  for (const dir of [PRINT, REJECT, COMPLETED, STAGING])
     mkdirSync(dir, { recursive: true });
   await call(request, "update_settings", { onboarding: { tour_done: true } });
   await call(request, "open_folder", { path: REVIEW });
@@ -41,6 +43,7 @@ test("sets the station's folders and refuses overlapping ones", async ({
   await page.getByTestId("print_folder").fill(PRINT);
   await page.getByTestId("reject_folder").fill(join(REVIEW, "Reject"));
   await page.getByTestId("completed_folder").fill(COMPLETED);
+  await page.getByTestId("staging_folder").fill(STAGING);
   mkdirSync(join(REVIEW, "Reject"), { recursive: true });
   await page.getByTestId("save-settings").click();
   await expect(page.getByTestId("settings-error")).toContainText(
@@ -60,9 +63,10 @@ test("sets the station's folders and refuses overlapping ones", async ({
     print_folder: PRINT,
     reject_folder: REJECT,
     completed_folder: COMPLETED,
+    staging_folder: STAGING,
   });
 
-  // With all three set, the Review screen has no notice.
+  // With all four set, the Review screen has no notice.
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("button", { name: "Review" })

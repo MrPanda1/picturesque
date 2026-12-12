@@ -37,12 +37,18 @@
       label: "Completed",
       hint: "Originals are moved here once printed.",
     },
+    {
+      key: "staging_folder",
+      label: "Staging",
+      hint: "Print copies are written and checked here, then moved into Print complete. It must be on the same drive as Print.",
+    },
   ] as const;
   type Output = (typeof OUTPUTS)[number]["key"];
   let folders = $state<Record<Output, string>>({
     print_folder: "",
     reject_folder: "",
     completed_folder: "",
+    staging_folder: "",
   });
   let copies = $state({ default: 1, max: 99 });
   let autoAdvance = $state(true);
@@ -196,8 +202,8 @@
       <p class="hint muted">{o.hint}</p>
     {/each}
     <p class="hint muted">
-      The four folders must be different, and none may be inside another. Print
-      may be on another drive.
+      The folders must be different, and none may be inside another. Print may
+      be on another drive than Review.
     </p>
   </fieldset>
 

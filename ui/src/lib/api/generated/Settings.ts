@@ -55,6 +55,12 @@ reject_folder: string | null,
  */
 completed_folder: string | null, 
 /**
+ * Where print copies are written and checked before they are moved
+ * into Print: on Print's volume, outside the other folders. `None`
+ * until chosen.
+ */
+staging_folder: string | null, 
+/**
  * How many copies a print makes.
  */
 copies: CopySettings, 
