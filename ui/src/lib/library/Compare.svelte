@@ -14,9 +14,20 @@
     scores?: Record<number, number | null>;
     /** Closes the view; gets the photo that was active. */
     onclose: (activeId: number | undefined) => void;
+    /** X: rejects the active photo. */
+    onreject?: (photo: { id: number; name: string }) => void;
+    /** U: undoes the latest action. */
+    onundo?: () => void;
   }
 
-  let { ids, activeId, scores = {}, onclose }: Props = $props();
+  let {
+    ids,
+    activeId,
+    scores = {},
+    onclose,
+    onreject,
+    onundo,
+  }: Props = $props();
 
   // The view is recreated for each comparison, so the initial props suffice.
   // svelte-ignore state_referenced_locally
@@ -76,6 +87,9 @@
     else if (key === "l") action = () => compare.togglePanes();
     else if (key === "z") action = () => compare.toggleZoom();
     else if (key === "b") action = chooseBest;
+    else if (key === "x" && active && onreject)
+      action = () => onreject({ id: active.id, name: active.file_name });
+    else if (key === "u" && onundo) action = onundo;
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
@@ -138,7 +152,8 @@
       <span class="error" role="alert">{error}</span>
     {/if}
     <span class="keys"
-      >← → photo · B best · L layout · Z zoom · Shift+arrows pan · Esc close</span
+      >← → photo · B best · X reject · U undo · L layout · Z zoom · Shift+arrows
+      pan · Esc close</span
     >
     <button onclick={() => onclose(compare.activeId)} aria-label="Close compare"
       ><Icon name="x-mark" /></button

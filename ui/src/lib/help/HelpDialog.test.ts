@@ -20,26 +20,27 @@ afterEach(() => {
 });
 
 describe("SHORTCUTS", () => {
-  it("lists navigation, series, loupe and compare keys", () => {
+  it("lists navigation, review, series, loupe and compare keys", () => {
     const keys = SHORTCUTS.flatMap((g) => g.items.map((i) => i.keys.join("+")));
-    for (const key of ["C", "B", "S", "J", "F", "Space", "Enter", "?"])
-      expect(keys).toContain(key);
-    // P, X, U and the digits are kept for Print, Reject, Undo and copies.
     for (const key of [
-      "P",
       "X",
       "U",
-      "0",
-      "1–5",
-      "1–9",
-      "+",
-      "=",
-      "-",
-      "Ctrl+Z",
+      "C",
+      "B",
+      "S",
+      "J",
+      "F",
+      "Space",
+      "Enter",
+      "?",
     ])
+      expect(keys).toContain(key);
+    // P and the digits are kept for Print and copies.
+    for (const key of ["P", "0", "1–5", "1–9", "+", "=", "-", "Ctrl+Z"])
       expect(keys).not.toContain(key);
     expect(SHORTCUTS.map((g) => g.title)).toEqual([
       "Moving around",
+      "Review",
       "Series",
       "Photo (loupe)",
       "Compare",

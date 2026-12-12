@@ -5,7 +5,7 @@
 //! so behaviour is defined once (ADR-0010).
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -31,6 +31,7 @@ use crate::ports::pipeline::LogLevel;
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
+use crate::routing::{RejectArgs, RoutingError, RoutingService};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
 use crate::thumbnails::{ImageSize, ThumbnailError, ThumbnailService};
@@ -47,6 +48,9 @@ pub enum ApiErrorCode {
     InvalidArguments,
     /// The thing asked for (for example a photo) does not exist.
     NotFound,
+    /// Print, Reject or Undo did not happen; the message tells the
+    /// operator why and where the photo is.
+    RoutingFailed,
     Internal,
 }
 
@@ -98,6 +102,9 @@ pub struct AppContext {
     pub pipeline_store: Arc<dyn PipelineStore>,
     /// Change notifications for watched import folders.
     pub watcher: Arc<dyn crate::ports::watcher::FolderWatcher>,
+    /// The operation journal, in the home catalog so it outlives a folder
+    /// session (ADR-0020).
+    pub journal: Arc<dyn crate::ports::journal::OperationJournal>,
 }
 
 impl fmt::Debug for AppContext {
@@ -123,6 +130,7 @@ pub struct Api {
     analysis: Arc<AnalysisService>,
     series: Arc<SeriesService>,
     pipeline: Arc<ImportPipeline>,
+    routing: RoutingService,
 }
 
 impl fmt::Debug for Api {
@@ -180,14 +188,42 @@ impl Api {
                 series.notify();
             });
         }
+        let routing = RoutingService::new(
+            Arc::clone(&ctx.catalog),
+            Arc::clone(&ctx.pipeline_store),
+            Arc::clone(&ctx.fs),
+            Arc::clone(&ctx.settings_store),
+            ctx.journal,
+        );
         Ok(Self {
             pipeline,
+            routing,
             settings: SettingsService::new(ctx.settings_store, Arc::clone(&ctx.fs)),
             thumbnails,
             catalog: ctx.catalog,
             analysis,
             series,
         })
+    }
+
+    /// Catalogues a photo moved back into the open folder now, rather than
+    /// when the watcher notices: its jobs were forgotten when it left, so
+    /// the scan finds it as new. Returns its id once catalogued.
+    fn catalogue_again(&self, restored: &Path) -> Option<i64> {
+        let root = self.pipeline.open_folder()?;
+        let relative = restored.strip_prefix(&root).ok()?;
+        self.pipeline
+            .scan_now(&std::collections::HashSet::from([None]));
+        // ponytail: imports everything queued, the restored photo last; fine
+        // while photos arrive one by one. Import just that job if arrivals
+        // ever back up.
+        self.pipeline.run_until_idle();
+        self.catalog
+            .all_photos()
+            .ok()?
+            .into_iter()
+            .find(|p| p.assets.primary().path == relative)
+            .map(|p| p.id.0)
     }
 
     /// A photo's current analysis results, read for display.
@@ -511,11 +547,38 @@ impl Api {
                         .map_err(catalog_error)?,
                 )
             }
+            "reject_photo" => {
+                let RejectArgs { photo_id } = parse_args(command, args)?;
+                let result = self
+                    .routing
+                    .reject(PhotoId(photo_id))
+                    .map_err(routing_error)?;
+                // Series and scores follow the catalog; the UI reloads
+                // its photos when the command returns.
+                self.series.notify();
+                respond(result)
+            }
+            "undo_last" => {
+                no_args(command, &args)?;
+                let mut result = self.routing.undo().map_err(routing_error)?;
+                if let Some(undone) = result.as_mut() {
+                    undone.photo_id = self.catalogue_again(Path::new(&undone.restored));
+                }
+                respond(result)
+            }
             _ => Err(ApiError::new(
                 ApiErrorCode::UnknownCommand,
                 format!("unknown command `{command}`"),
             )),
         }
+    }
+}
+
+fn routing_error(e: RoutingError) -> ApiError {
+    match e {
+        RoutingError::Failed(m) => ApiError::new(ApiErrorCode::RoutingFailed, m),
+        RoutingError::NotFound(m) => ApiError::new(ApiErrorCode::NotFound, m),
+        RoutingError::Storage(e) => catalog_error(e),
     }
 }
 

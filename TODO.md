@@ -59,10 +59,10 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Review is `open_folder` (Open folder… and Settings → Change… are the same); `print_folder`, `reject_folder`, `completed_folder` are `null` until chosen, and `null` in `update_settings` clears one. Each must be an existing writable folder; the four must differ and none may be inside another (lexical, case-insensitive on Windows, `core::paths`; links are not resolved). `open_folder` is refused when it overlaps an output folder. The Review screen shows a notice until all three are set.
   - Print and Reject must re-check, when they run, that their folders still exist and are writable (settings check them only when saved).
 - [ ] Settings table from §11 (defaults, persisted)
-  - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; nothing uses the last three yet. Series threshold already existed (10 s).
+  - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; Reject uses auto-advance and the confirmation, Print will use the copy count. Series threshold already existed (10 s).
   - Exists without a setting: EXIF orientation is always applied to previews (`infra/images/vips.rs`); the last folder is always reopened at startup; the window always starts maximised (`tauri.conf.json`). Decide whether these need switches.
-- [ ] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
-  - Decided (maintainer, 2026-12-11): migration `0021_operations.sql` with `operation` (kind reject/print/undo; state running/committed/failed/attention/undone; photo name, copies, error, times) and `operation_file` (move/copy/remove; src, temp, dst, SHA-256, size; planned/staged/placed/done/skipped). Every step is journaled before it happens; files are checked against the hash on recovery.
+- [x] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
+  - Decided (maintainer, 2026-12-11): migration `0021_operations.sql` with `operation` (kind reject/print/undo; state running/committed/failed/attention/undone; photo name, copies, error, times) and `operation_file` (move/copy/remove; src, temp, dst, content hash (BLAKE3, as the catalog uses), size; planned/staged/placed/done/skipped). Every step is journaled before it happens; files are checked against the hash on recovery.
   - Staging: a separate **Staging folder** setting, validated to be on the Print folder's drive and not inside (or containing) any of the four folders.
   - Print names: `<stem>_NNN<ext>`, continuing the numbering past names already in Print, in staging or in the journal (`IMG_1234_003.JPG` after `_001`/`_002`); the extension keeps the original's case.
   - Prints are byte-identical copies of the original (§6.3).
@@ -71,15 +71,18 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Undo (U) keeps stepping back through earlier actions that can still be undone.
 - [ ] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
 - [ ] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
-- [ ] Reject (X): immediate move to Reject, with collision-safe naming (§7)
-- [ ] Moves across volumes: copy, verify, delete
-- [ ] Remove the catalog row in the same operation as the move; update the UI and series
-- [ ] Auto-advance after an action
-- [ ] Optional reject confirmation (off by default)
+- [x] Reject (X): immediate move to Reject, with collision-safe naming (§7)
+  - Each selected photo is its own operation, one after another; the first failure stops the rest. One routing operation runs at a time (a global lock).
+- [x] Moves across volumes: copy, verify, delete
+- [x] Remove the catalog row in the same operation as the move; update the UI and series
+- [x] Auto-advance after an action (Reject; Print to follow)
+- [x] Optional reject confirmation (off by default)
 
 ## Phase 4 — Recovery and reliability
 
-- [ ] Undo (U) for Reject: move the photo back and restore its catalog row directly (`offer_job` dedupe would skip it)
+- [x] Undo (U) for Reject: move the photo back and restore its catalog row directly (`offer_job` dedupe would skip it)
+  - Undo forgets the photo's import job when rejecting and runs a scan of the open folder itself, synchronously, so the photo is catalogued again with a new id.
+  - Open: a stale `.picturesque-partial` temp file left by a crash blocks that name ("is in the way") until startup recovery cleans it up.
 - [ ] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
 - [ ] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
 - [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)

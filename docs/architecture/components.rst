@@ -43,6 +43,10 @@ Crates
    time (or none), each as its own ``Api`` over its own catalog, and swaps them
    (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`).
    (:doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
+   ``routing`` moves photos out of Review (Reject) and back (Undo) as
+   journaled operations over the ``OperationJournal`` port, which lives in
+   the home catalog so it outlives a folder session
+   (:doc:`ADR-0020 </architecture/decisions/0020-journaled-file-routing>`).
 
 ``picturesque-infra``
    Implementations of the ports: SQLite catalog (``rusqlite``), image

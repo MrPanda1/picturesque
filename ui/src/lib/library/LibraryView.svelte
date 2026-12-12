@@ -9,6 +9,7 @@
   import { Filters } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
   import Loupe from "./Loupe.svelte";
+  import { Routing } from "./routing.svelte";
   import { Selection } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
   import Timeline from "./Timeline.svelte";
@@ -36,6 +37,11 @@
     outputsMissing?: string | null;
     /** Opens Settings. */
     onsettings?: () => void;
+    /** After an action in the loupe, show the next photo (else close). */
+    autoAdvance?: boolean;
+    /** Ask before rejecting. */
+    confirmReject?: boolean;
+    routing?: Routing;
   }
 
   let {
@@ -50,6 +56,9 @@
     openFolder,
     outputsMissing = null,
     onsettings,
+    autoAdvance = true,
+    confirmReject = false,
+    routing = new Routing(api),
   }: Props = $props();
 
   const filters = new Filters();
@@ -223,6 +232,50 @@
     }
   }
 
+  /** `x`: rejects the loupe photo, else each selected photo, else the
+   * focused one. The grid focus stays at its place, on the next photo. */
+  async function reject(ids?: number[]) {
+    const photos =
+      ids === undefined
+        ? targets()
+            .sort((a, b) => a - b)
+            .map((i) => store.photos[i])
+        : ids.map((id) => store.photos.find((p) => p.id === id));
+    const chosen = photos
+      .filter((p) => p !== undefined)
+      .map((p) => ({ id: p.id, name: p.file_name }));
+    afterRouting(await routing.reject(chosen, confirmReject));
+  }
+
+  async function answer(yes: boolean) {
+    afterRouting(await routing.answer(yes));
+  }
+
+  async function afterRouting(done: number[]) {
+    if (done.length === 0) return;
+    const inLoupe = loupe !== null;
+    if (compare) {
+      compare = null;
+      loupe = null;
+    }
+    await refresh();
+    if (inLoupe && !autoAdvance) loupe = null;
+    const at = loupe ?? selection.focus;
+    if (at !== null) selection.click(at);
+  }
+
+  /** `u`: undoes the latest action and selects the photo brought back. */
+  async function undo() {
+    const undone = await routing.undo();
+    if (!undone) return;
+    compare = null;
+    await refresh();
+    const index = store.photos.findIndex((p) => p.id === undone.photo_id);
+    if (index < 0) return;
+    selection.click(index);
+    if (loupe !== null) loupe = index;
+  }
+
   function open(index: number) {
     selection.click(index);
     loupe = index;
@@ -236,11 +289,19 @@
     )
       return;
     // The library is hidden while the Import tab is shown; the compare
-    // view handles its own keys.
-    if (!section?.offsetParent || compare) return;
+    // view and the reject confirmation handle their own keys.
+    if (!section?.offsetParent || compare || routing.confirming) return;
     let used = false;
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (plain && e.key.toLowerCase() === "x") {
+      void reject();
+      used = true;
+    } else if (plain && e.key.toLowerCase() === "u") {
+      void undo();
+      used = true;
+    }
     const seriesAction = SERIES_KEYS[e.key.toLowerCase()];
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && seriesAction) {
+    if (!used && plain && seriesAction) {
       void seriesAction();
       used = true;
     }
@@ -301,6 +362,51 @@
         <button class="small" onclick={onsettings}>Open Settings</button>
       {/if}
     </p>
+  {/if}
+  {#if routing.message}
+    <p
+      class="outputs-notice toast"
+      class:error-text={routing.message.error}
+      role={routing.message.error ? "alert" : "status"}
+      data-testid="routing-message"
+    >
+      {routing.message.text}
+      <button
+        class="small"
+        aria-label="Dismiss"
+        onclick={() => (routing.message = null)}><Icon name="x-mark" /></button
+      >
+    </p>
+  {/if}
+  {#if routing.confirming}
+    <div class="backdrop">
+      <div
+        class="confirm card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Confirm reject"
+        data-testid="reject-confirm"
+        tabindex="-1"
+        onkeydown={(e) => {
+          // Keep the keys from the loupe, compare and grid behind.
+          e.stopPropagation();
+          if (e.key === "Escape") void answer(false);
+        }}
+      >
+        <p>{routing.question}</p>
+        <p class="muted">It moves to the Reject folder. U brings it back.</p>
+        <div class="buttons">
+          <button onclick={() => void answer(false)}>Cancel</button>
+          <!-- svelte-ignore a11y_autofocus -->
+          <button
+            class="primary"
+            autofocus
+            onclick={() => void answer(true)}
+            data-testid="reject-confirm-yes">Reject</button
+          >
+        </div>
+      </div>
+    </div>
   {/if}
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
@@ -453,6 +559,11 @@
         activeId={compare.activeId}
         scores={compare.scores}
         onclose={closeCompare}
+        onreject={(photo) =>
+          void routing
+            .reject([photo], confirmReject)
+            .then((done) => afterRouting(done))}
+        onundo={() => void undo()}
       />
     {/if}
     {#if loupe !== null}
@@ -596,6 +707,41 @@
     border-radius: var(--radius);
     background: var(--surface-2);
     font-size: 0.9rem;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 1.2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    max-width: min(40rem, 90vw);
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 0.5);
+  }
+
+  .confirm {
+    min-width: 20rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .confirm p {
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
 
   .empty {

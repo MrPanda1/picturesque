@@ -32,6 +32,17 @@ export const SHORTCUTS: ShortcutGroup[] = [
     ],
   },
   {
+    title: "Review",
+    items: [
+      {
+        keys: ["X"],
+        action:
+          "Reject the photo (in the timeline: each selected photo) to the Reject folder",
+      },
+      { keys: ["U"], action: "Undo the latest reject" },
+    ],
+  },
+  {
     title: "Series",
     items: [
       { keys: ["C"], action: "Compare the selection, or the photo's series" },
@@ -58,6 +69,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["Z"], action: "Zoom all photos together" },
       { keys: ["Shift", "arrow"], action: "Pan while zoomed" },
       { keys: ["B"], action: "Choose the best photo of the series" },
+      { keys: ["X"], action: "Reject the active photo" },
       { keys: ["Esc"], action: "Back to the timeline" },
     ],
   },

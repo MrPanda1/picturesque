@@ -261,6 +261,9 @@ pub struct ImportPipeline {
     on_imported: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
     /// Set once started, for the watcher's callback.
     me: OnceLock<Weak<Self>>,
+    /// One job at a time, so a command can import on its own thread
+    /// while the worker runs.
+    processing: Mutex<()>,
 }
 
 impl fmt::Debug for ImportPipeline {
@@ -312,6 +315,7 @@ impl ImportPipeline {
             media_sizes: Mutex::new(None),
             on_imported: Mutex::new(None),
             me: OnceLock::new(),
+            processing: Mutex::new(()),
         }
     }
 

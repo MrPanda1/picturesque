@@ -45,8 +45,17 @@ Timeline
      - Make the photo the best of its series; again to withdraw the choice
        (:ref:`features-series`)
 
-P, X, U, +, =, - and the number keys do nothing for now; they are kept for
-Print, Reject, Undo and the number of copies.
+   * - X
+     - Reject: move the photo to the Reject folder. With several photos
+       selected, each is rejected in turn; the first that cannot be
+       stops the rest. Also in the loupe (the photo shown) and in compare
+       (the active photo). See :ref:`features-reject`.
+   * - U
+     - Undo the latest reject; again to step further back. Also in the
+       loupe and in compare.
+
+P, +, =, - and the number keys do nothing for now; they are kept for
+Print and the number of copies.
 
 Anywhere
 --------

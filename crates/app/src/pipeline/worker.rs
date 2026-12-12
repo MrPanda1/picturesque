@@ -92,8 +92,8 @@ impl ImportPipeline {
         }
     }
 
-    /// Imports every queued photo on the calling thread (tests and tools);
-    /// returns how many jobs were processed.
+    /// Imports every queued photo on the calling thread (alongside the
+    /// worker, if started); returns how many jobs were processed.
     pub fn run_until_idle(&self) -> usize {
         let mut n = 0;
         while self.run_next() {
@@ -105,6 +105,7 @@ impl ImportPipeline {
     /// Processes the next queued job; `false` when there is nothing to do
     /// (or importing is paused).
     pub(super) fn run_next(&self) -> bool {
+        let _one = self.processing.lock().expect("processing lock");
         let job = match self.deps.store.next_job() {
             Ok(Some(job)) => job,
             Ok(None) => {

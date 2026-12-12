@@ -61,6 +61,7 @@ pub fn image_response(api: &Api, uri_path: &str, if_none_match: Option<&str>) ->
                 ApiErrorCode::InvalidArguments | ApiErrorCode::UnknownCommand => {
                     StatusCode::BAD_REQUEST
                 }
+                ApiErrorCode::RoutingFailed => StatusCode::CONFLICT,
                 ApiErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             };
             Response::builder()

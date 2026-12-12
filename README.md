@@ -21,9 +21,12 @@ capabilities and replaces its photo-management workflow; the product spec is
 - **Filters:** by camera, lens, date and scores.
 - **Statistics:** which cameras and lenses took the photos in Review, and
   the focal lengths you use.
+- **Reject and Undo:** X moves a photo with its RAW and sidecars straight to
+  the Reject folder, on any drive, without ever replacing a file; U brings it
+  back.
 - **Planned:** Print (write N uniquely named copies into a Print folder for
-  the printer software, then move the original to Completed) and an external
-  Reject folder. Not implemented yet.
+  the printer software, then move the original to Completed). Not
+  implemented yet.
 
 ## Development
 

@@ -16,7 +16,7 @@ use crate::scan::scan_sources;
 impl ImportPipeline {
     /// The open folder, if any (ADR-0013): photos are catalogued where
     /// they are. With none open nothing is imported.
-    pub(super) fn open_folder(&self) -> Option<PathBuf> {
+    pub fn open_folder(&self) -> Option<PathBuf> {
         self.deps
             .settings
             .load_settings()

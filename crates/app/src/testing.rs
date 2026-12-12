@@ -65,9 +65,11 @@ struct State {
     symlinked_dirs: BTreeSet<PathBuf>,
     unreadable: BTreeSet<PathBuf>,
     read_only: BTreeSet<PathBuf>,
-    /// Files another program holds open: they cannot be read, moved or
-    /// removed.
+    /// Files another program holds open: they can be read, but not moved
+    /// or removed.
     locked: BTreeSet<PathBuf>,
+    /// Files that cannot be removed (permission denied), but can be read.
+    undeletable: BTreeSet<PathBuf>,
     /// Roots of volumes other than the default one: renames between
     /// volumes fail with `CrossDevice`.
     volumes: Vec<PathBuf>,
@@ -115,6 +117,15 @@ impl MemFs {
         } else {
             s.locked.remove(Path::new(path));
         }
+    }
+
+    /// Makes removing `path` fail from now on.
+    pub fn set_undeletable(&self, path: &str) {
+        self.state
+            .lock()
+            .unwrap()
+            .undeletable
+            .insert(PathBuf::from(path));
     }
 
     /// Makes a folder read-only from now on (or writable again).
@@ -311,9 +322,6 @@ impl FileSystem for MemFs {
     }
 
     fn hash_file(&self, path: &Path) -> Result<(ContentHash, u64), String> {
-        if self.state.lock().unwrap().locked.contains(path) {
-            return Err("it is in use by another program".into());
-        }
         let bytes = self.read(path).ok_or("it does not exist")?;
         Ok((fake_hash(&bytes), bytes.len() as u64))
     }
@@ -336,9 +344,6 @@ impl FileSystem for MemFs {
         let mut s = self.state.lock().unwrap();
         if s.files.contains_key(dst) {
             return Err("the destination already exists".into());
-        }
-        if s.locked.contains(src) {
-            return Err("it is in use by another program".into());
         }
         let bytes = s
             .files
@@ -363,7 +368,7 @@ impl FileSystem for MemFs {
         }
         if let Some(space) = s.space.as_mut() {
             if (bytes.len() as u64) > *space {
-                return Err("No space left on device (os error 28)".into());
+                return Err("the disk is full".into());
             }
             *space -= bytes.len() as u64;
         }
@@ -408,6 +413,9 @@ impl FileSystem for MemFs {
         }
         if s.locked.contains(path) {
             return Err("it is in use by another program".into());
+        }
+        if s.undeletable.contains(path) {
+            return Err("permission denied".into());
         }
         if let Some((bytes, _)) = s.files.remove(path)
             && let Some(space) = s.space.as_mut()
@@ -1128,6 +1136,7 @@ impl TestWorld {
             analyzers: Vec::new(),
             pipeline_store: self.pipeline.clone(),
             watcher: self.watcher.clone(),
+            journal: self.catalog.clone(),
         }
     }
 }
@@ -1454,7 +1463,8 @@ mod mem_fs_tests {
             fs.rename_no_replace(Path::new("/c/a"), Path::new("/c/x/a"))
                 .is_err()
         );
-        assert!(fs.hash_file(Path::new("/c/a")).is_err());
+        assert!(fs.remove_file(Path::new("/c/a")).is_err());
+        assert!(fs.hash_file(Path::new("/c/a")).is_ok());
         fs.set_locked("/c/a", false);
         fs.set_read_only("/c/x", true);
         assert!(

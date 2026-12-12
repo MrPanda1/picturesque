@@ -12,10 +12,12 @@ import type { LibraryStats } from "./generated/LibraryStats";
 import type { PhotoFacets } from "./generated/PhotoFacets";
 import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
+import type { RejectResult } from "./generated/RejectResult";
 import type { SeriesEditView } from "./generated/SeriesEditView";
 import type { SeriesView } from "./generated/SeriesView";
 import type { Settings } from "./generated/Settings";
 import type { SettingsUpdate } from "./generated/SettingsUpdate";
+import type { UndoResult } from "./generated/UndoResult";
 import { selectTransport, type ImageSize, type PairView } from "./transport";
 
 export { ApiError } from "./error";
@@ -44,6 +46,8 @@ export type { SeriesView } from "./generated/SeriesView";
 export type { Settings } from "./generated/Settings";
 export type { RecentFolder } from "./generated/RecentFolder";
 export type { SettingsUpdate } from "./generated/SettingsUpdate";
+export type { RejectResult } from "./generated/RejectResult";
+export type { UndoResult } from "./generated/UndoResult";
 export {
   canPickFolders,
   canReveal,
@@ -210,4 +214,21 @@ export function chooseBest(
     photo_id: photoId,
     best,
   });
+}
+
+/**
+ * Moves a photo's files into the Reject folder and removes it from Review.
+ * Rejects with a `routing_failed` ApiError, saying why and where the photo
+ * is, when it could not be moved; nothing changes then.
+ */
+export function rejectPhoto(photoId: number): Promise<RejectResult> {
+  return transport.call<RejectResult>("reject_photo", { photo_id: photoId });
+}
+
+/**
+ * Undoes the latest Print or Reject not undone yet; again steps further
+ * back. `null` when there is nothing to undo.
+ */
+export function undoLast(): Promise<UndoResult | null> {
+  return transport.call<UndoResult | null>("undo_last");
 }

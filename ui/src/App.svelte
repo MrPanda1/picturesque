@@ -198,6 +198,8 @@
             openFolder={settings === null ? undefined : settings.open_folder}
             outputsMissing={settings === null ? null : outputsNotice(settings)}
             onsettings={() => (tab = "settings")}
+            autoAdvance={settings?.auto_advance ?? true}
+            confirmReject={settings?.confirm_reject ?? false}
             {tour}
             ontourend={() => void endTour()}
           />

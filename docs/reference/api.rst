@@ -8,8 +8,9 @@ through the ``api`` Tauri command; in development, through
 are generated into ``ui/src/lib/api/generated/``.
 
 Errors are ``{ "code": ..., "message": ... }`` with ``code`` one of
-``invalid_arguments``, ``unknown_command``, ``not_found`` and
-``internal``. Messages are
+``invalid_arguments``, ``unknown_command``, ``not_found``,
+``routing_failed`` (a reject or undo could not be done; the photo's files
+are where they were) and ``internal``. Messages are
 written to be shown to users.
 
 Commands
@@ -110,6 +111,24 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
 ``move_rejects`` and ``undo_reject_move``, and ``reanalyze_photos``, were removed
 (:doc:`/architecture/decisions/0019-no-culling-decisions`); calling them is
 ``unknown_command``.
+
+``reject_photo``
+   ``{ "photo_id": 7 }``. Moves the photo's files (image, RAW, sidecars)
+   into the Reject folder at once and removes it from Review. Returns
+   ``{ "operation": 12, "file_name": "IMG_0001 (2).JPG" }``: the journaled
+   operation and the image's name in the Reject folder, renamed when the
+   name was taken. Unknown photos are ``not_found``; anything that stops
+   the reject is ``routing_failed``
+   (:doc:`/features/reject`, :doc:`/architecture/decisions/0020-journaled-file-routing`).
+
+``undo_last``
+   No arguments. Undoes the latest reject not yet undone, moving its files
+   back to where they were. Returns ``{ "operation": 13, "kind": "reject",
+   "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31, "consumed": [] }``:
+   the undo operation, what it undid, the image's path now, the photo's new
+   id (``null`` when it is not in the open folder) and the print copies
+   already taken by the printer (always empty for a reject). ``null`` when
+   there is nothing to undo; ``routing_failed`` when it cannot be done.
 
 ``analysis_status``
    No arguments. ``{ "analyzed": 120, "total": 300, "running": true,

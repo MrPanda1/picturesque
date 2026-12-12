@@ -77,6 +77,8 @@ impl ContextFactory for StandardSessions {
         };
         Ok(AppContext {
             pipeline_store: catalog.clone(),
+            // In the home catalog: an operation outlives its folder session.
+            journal: self.home.clone(),
             settings_store: self.home.clone(),
             catalog,
             watcher: Arc::new(crate::watcher::NotifyWatcher::new()),
