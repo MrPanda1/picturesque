@@ -141,3 +141,37 @@ Unit tests cover photo-by-photo import, rescans, duplicates, pausing
 without a library folder, resuming after a stop, failures and retries,
 and source validation; an integration test runs the pipeline with the real
 adapters across a catalog reopen.
+
+Amendment: ready, not only settled
+----------------------------------
+
+:Date: 2026-12-12
+
+Explorer, robocopy over SMB and tethering software set a file's full size
+first and may stall for longer than ``SETTLE``, so equal sizes and times
+at two looks do not prove a file is complete (SRD §9.2). Before a settled
+photo is offered, the scan also checks that:
+
+- no file is still open for writing by another program. On Windows the
+  file system adapter opens it sharing only reading, which fails while a
+  writer holds it (``FileSystem::in_use``); elsewhere it cannot tell. A
+  file in use starts settling again.
+- each JPEG starts with the start-of-image marker and ends with the
+  end-of-image marker within its last 64 KiB (``read_range``). A settled
+  JPEG without its end is looked at three more times, then offered anyway
+  and fails as damaged ("the JPEG is incomplete"), so the Activity view
+  shows it. RAW files are taken as they are.
+
+Print checks the markers again before staging and refuses an incomplete
+JPEG, so a cut-short file is never printed.
+
+Two related changes:
+
+- A photo rewritten after it was catalogued is offered again; its
+  catalogued paths are taken, so the stale photo is removed and the file
+  catalogued as it is now, instead of failing for good.
+- Sizes and modification times come from the directory listing, and a
+  photo is dropped when its file is not in the listing, so a scan opens
+  no file per photo (costly over SMB). The settle delay is a pipeline
+  dependency (``PipelineDeps::settle``; none in unit tests). Paths compare
+  without case on Windows.

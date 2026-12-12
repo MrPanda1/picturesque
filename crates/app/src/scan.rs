@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use picturesque_core::grouping::group_files;
 use picturesque_core::media::MediaFormat;
@@ -25,6 +26,8 @@ pub struct SourceFile {
     pub path: PathBuf,
     pub format: MediaFormat,
     pub size: u64,
+    /// As listed.
+    pub modified: Option<SystemTime>,
 }
 
 /// The files of one photo found in a source folder.
@@ -101,14 +104,14 @@ fn scan_dir(fs: &dyn FileSystem, dir: &Path, report: &mut ScanReport) {
         }
     };
 
-    let mut files: BTreeMap<String, u64> = BTreeMap::new();
+    let mut files: BTreeMap<String, (u64, Option<SystemTime>)> = BTreeMap::new();
     let mut subdirs = Vec::new();
     for entry in entries {
         match entry.kind {
             EntryKind::Dir if !is_skipped_dir(&entry.name) => subdirs.push(dir.join(&entry.name)),
             EntryKind::File if !entry.name.starts_with('.') => {
                 if MediaFormat::from_file_name(&entry.name).is_some() {
-                    files.insert(entry.name, entry.size);
+                    files.insert(entry.name, (entry.size, entry.modified));
                 } else {
                     report.unsupported_files += 1;
                 }
@@ -122,7 +125,8 @@ fn scan_dir(fs: &dyn FileSystem, dir: &Path, report: &mut ScanReport) {
     let file = |name: &String| SourceFile {
         path: dir.join(name),
         format: MediaFormat::from_file_name(name).expect("grouped files are supported"),
-        size: files[name],
+        size: files[name].0,
+        modified: files[name].1,
     };
     for group in grouping.groups {
         report.photos.push(SourcePhoto {

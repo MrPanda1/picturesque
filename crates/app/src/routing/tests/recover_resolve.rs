@@ -17,7 +17,7 @@ fn resolve(api: &Api, op: i64, action: &str) -> Result<Value, ApiError> {
 
 const PAIR: [(&str, &[u8]); 3] = [
     ("IMG_2.CR3", b"raw two"),
-    ("IMG_2.JPG", b"jpeg two"),
+    ("IMG_2.JPG", b"\xFF\xD8jpeg two\xFF\xD9"),
     ("IMG_2.CR3.xmp", b"xmp two"),
 ];
 

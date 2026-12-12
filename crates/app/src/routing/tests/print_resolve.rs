@@ -141,7 +141,9 @@ fn finish_refuses_when_the_original_changed() {
     for n in ["002", "003"] {
         world.fs.delete(&path(&format!("/staging/IMG_1_{n}.JPG")));
     }
-    world.fs.write(Path::new("/review/IMG_1.JPG"), b"edited");
+    world
+        .fs
+        .write(Path::new("/review/IMG_1.JPG"), b"\xFF\xD8edited\xFF\xD9");
 
     let err = resolve(&api, op, "finish").unwrap_err();
 
@@ -250,7 +252,9 @@ fn finish_checks_the_original_even_when_every_copy_is_in_print() {
     let err = print(&api, id(&world, "IMG_1.JPG"), 3).unwrap_err();
     assert_eq!(err.code, ApiErrorCode::PrintIncomplete);
     world.fs.set_locked("/review/IMG_1.JPG", false);
-    world.fs.write(Path::new("/review/IMG_1.JPG"), b"edited");
+    world
+        .fs
+        .write(Path::new("/review/IMG_1.JPG"), b"\xFF\xD8edited\xFF\xD9");
     let op = operations(&world)[0].id;
 
     let err = resolve(&api, op, "finish").unwrap_err();
@@ -263,7 +267,7 @@ fn finish_checks_the_original_even_when_every_copy_is_in_print() {
     );
     assert_eq!(
         at(&world, Path::new("/review/IMG_1.JPG")).unwrap(),
-        b"edited"
+        b"\xFF\xD8edited\xFF\xD9"
     );
     assert!(files(&world, "/completed").is_empty());
     assert_eq!(operations(&world)[0].state, OperationState::Attention);

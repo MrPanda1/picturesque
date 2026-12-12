@@ -19,7 +19,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, Weak};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use picturesque_core::media::{AssetRole, MediaFormat};
 use picturesque_core::photo::PhotoId;
@@ -44,6 +44,7 @@ mod sources;
 mod status;
 mod worker;
 
+pub use schedule::SETTLE;
 use schedule::Schedule;
 use settle::Settling;
 
@@ -69,6 +70,9 @@ pub struct PipelineDeps {
     /// Files of open Print, Reject and Undo operations are left alone by
     /// scans until they finish.
     pub journal: Arc<dyn OperationJournal>,
+    /// How long arriving files must stay unchanged before they are offered
+    /// ([`SETTLE`] in the app; none in most tests).
+    pub settle: Duration,
 }
 
 impl fmt::Debug for PipelineDeps {
@@ -287,11 +291,23 @@ fn file_name(path: &Path) -> String {
 }
 
 fn modified_ns(fs: &dyn FileSystem, path: &Path) -> Option<i64> {
-    fs.stamp(path)
-        .ok()?
-        .modified
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+    nanos(fs.stamp(path).ok()?.modified)
+}
+
+fn nanos(time: Option<SystemTime>) -> Option<i64> {
+    time.and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .and_then(|d| i64::try_from(d.as_nanos()).ok())
+}
+
+/// `path` as a key that names one file: on Windows, where names ignore
+/// case and either slash separates, folded to lowercase with `/`.
+fn path_key(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if cfg!(windows) {
+        s.to_lowercase().replace('\\', "/")
+    } else {
+        s.into_owned()
+    }
 }
 
 /// RAW if present, else the image, else the first file (none for a job
@@ -312,7 +328,6 @@ fn job_path(files: &[JobFile]) -> &Path {
 impl ImportPipeline {
     pub fn new(deps: PipelineDeps) -> Self {
         Self {
-            deps,
             shared: Mutex::new(Shared::default()),
             signal: Condvar::new(),
             scanning: AtomicBool::new(false),
@@ -324,12 +339,8 @@ impl ImportPipeline {
             on_imported: Mutex::new(None),
             me: OnceLock::new(),
             processing: Mutex::new(()),
-            // Unit tests catalogue at the first look unless they ask.
-            settling: Mutex::new(Settling::new(if cfg!(test) {
-                Duration::ZERO
-            } else {
-                schedule::SETTLE
-            })),
+            settling: Mutex::new(Settling::new(deps.settle)),
+            deps,
         }
     }
 

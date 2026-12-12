@@ -13,7 +13,7 @@ use super::moves::Undone;
 use super::reject::files_of;
 use super::{PrintResult, RoutingError, RoutingService, check_unchanged, file_name, partial};
 use crate::ports::catalog::CatalogError;
-use crate::ports::fs::RenameError;
+use crate::ports::fs::{RenameError, jpeg_complete};
 use crate::ports::journal::{
     FileAction, FileState, FileStep, NewOperation, Operation, OperationKind, OperationState,
 };
@@ -113,6 +113,16 @@ impl RoutingService {
         }
         let jpeg_src = root.join(&jpeg.path);
         let jpeg_size = jpeg.size;
+        // Never print a JPEG cut short (a copy that stopped halfway).
+        match jpeg_complete(self.fs.as_ref(), &jpeg_src, jpeg_size) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err(fail(format!(
+                    "{name} looks incomplete; wait for it or re-copy it"
+                )));
+            }
+            Err(reason) => return Err(fail(format!("{name} cannot be read ({reason})"))),
+        }
         let names = self.print_names_for(&jpeg_src, copies as usize, &print, &staging)?;
         let named: Vec<(PathBuf, String)> = sources
             .iter()

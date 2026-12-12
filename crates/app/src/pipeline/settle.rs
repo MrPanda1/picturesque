@@ -7,17 +7,46 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use super::path_key;
 use crate::ports::pipeline::JobFile;
+
+/// How long to wait before looking again at files that look settled but
+/// are not ready (still open for writing, or a JPEG without its end), at
+/// least: also when no settle delay is set.
+const RETRY: Duration = Duration::from_millis(500);
+/// Looks at a settled JPEG without its end before it is offered anyway,
+/// to fail as incomplete where the Activity view shows it.
+const INCOMPLETE_LOOKS: u32 = 3;
+
+/// What a closer look at settled files found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Probe {
+    Ready,
+    /// Another program still has a file open for writing.
+    InUse,
+    /// A JPEG lacks its end-of-image marker.
+    Incomplete,
+}
+
+#[derive(Debug)]
+struct Seen {
+    files: Vec<JobFile>,
+    since: Instant,
+    /// Probed ready (or offered anyway): not probed again until the files
+    /// change.
+    ready: bool,
+    incomplete: u32,
+}
 
 #[derive(Debug)]
 pub(super) struct Settling {
-    /// Each photo's files as last seen, by primary path, and since when
-    /// they have looked like that.
-    seen: HashMap<PathBuf, (Vec<JobFile>, Instant)>,
-    /// Photos the app put there itself (Undo), ready at the next look.
-    trusted: HashSet<PathBuf>,
+    /// Each photo's files as last seen, by primary path.
+    seen: HashMap<PathBuf, Seen>,
+    /// Photos the app put there itself (Undo), ready at the next look,
+    /// by [`path_key`].
+    trusted: HashSet<String>,
     /// How long files must stay unchanged.
-    pub after: Duration,
+    after: Duration,
 }
 
 impl Settling {
@@ -29,28 +58,64 @@ impl Settling {
         }
     }
 
-    /// Records a look at a photo's files at `now`: `None` when they have
-    /// not changed for [`Self::after`], else how long until they may have.
-    pub fn check(&mut self, key: &Path, files: &[JobFile], now: Instant) -> Option<Duration> {
-        let since = match self.seen.get(key) {
-            Some((seen, since)) if seen == files => *since,
+    /// Records a look at a photo's files at `now`: `None` when they may be
+    /// offered, else how long until they may be. Once they have not
+    /// changed for [`Self::after`], `probe` is asked (once per version of
+    /// the files) whether they are ready.
+    pub fn check(
+        &mut self,
+        key: &Path,
+        files: &[JobFile],
+        now: Instant,
+        probe: impl FnOnce() -> Probe,
+    ) -> Option<Duration> {
+        // Not short-circuited: every trusted file of the photo is used up.
+        let trusted = files.iter().fold(false, |any, f| {
+            self.trusted.remove(&path_key(&f.path)) | any
+        });
+        let seen = match self.seen.get_mut(key) {
+            Some(seen) if seen.files == files => seen,
             _ => {
-                self.seen.insert(key.to_path_buf(), (files.to_vec(), now));
-                now
+                let fresh = Seen {
+                    files: files.to_vec(),
+                    since: now,
+                    ready: false,
+                    incomplete: 0,
+                };
+                self.seen.insert(key.to_path_buf(), fresh);
+                self.seen.get_mut(key).expect("just inserted")
             }
         };
-        let ready = since + self.after;
-        // Not short-circuited: every trusted file of the photo is used up.
-        let trusted = files
-            .iter()
-            .fold(false, |any, f| self.trusted.remove(&f.path) | any);
-        (ready > now && !trusted).then(|| ready - now)
+        if trusted || seen.ready {
+            seen.ready = true;
+            return None;
+        }
+        let ready = seen.since + self.after;
+        if ready > now {
+            return Some(ready - now);
+        }
+        let again = self.after.max(RETRY);
+        match probe() {
+            Probe::Ready => {}
+            Probe::InUse => {
+                seen.since = now;
+                return Some(again);
+            }
+            Probe::Incomplete => {
+                seen.incomplete += 1;
+                if seen.incomplete < INCOMPLETE_LOOKS {
+                    return Some(again);
+                }
+            }
+        }
+        seen.ready = true;
+        None
     }
 
     /// Makes the photo holding `path` ready at its next look: its files
     /// are complete.
     pub fn trust(&mut self, path: &Path) {
-        self.trusted.insert(path.to_path_buf());
+        self.trusted.insert(path_key(path));
     }
 
     /// Forgets photos the last scan did not find.
@@ -76,38 +141,51 @@ mod tests {
     }
 
     #[test]
-    fn files_are_ready_once_unchanged_for_the_delay() {
+    fn files_are_ready_once_unchanged_for_the_delay_and_probed_ready() {
+        use Probe::*;
         const S: Duration = Duration::from_secs(1);
         let t0 = Instant::now();
         let key = Path::new("/r/a.jpg");
-        // (look at, size, mtime, expected wait)
-        let looks: &[(u32, u64, i64, Option<Duration>)] = &[
-            (0, 10, 1, Some(2 * S)), // new
-            (1, 10, 1, Some(S)),     // unchanged, too soon
-            (2, 20, 2, Some(2 * S)), // grew: starts again
-            (3, 20, 3, Some(2 * S)), // touched: starts again
-            (5, 20, 3, None),        // unchanged for the delay
-            (9, 20, 3, None),
+        // (look at, size, mtime, probe answer, expected wait)
+        let looks: &[(u32, u64, i64, Probe, Option<Duration>)] = &[
+            (0, 10, 1, Ready, Some(2 * S)),  // new
+            (1, 10, 1, Ready, Some(S)),      // unchanged, too soon
+            (2, 20, 2, Ready, Some(2 * S)),  // grew: starts again
+            (3, 20, 3, Ready, Some(2 * S)),  // touched: starts again
+            (5, 20, 3, InUse, Some(2 * S)),  // still open: starts again
+            (7, 20, 3, Ready, None),         // settled and ready
+            (9, 20, 3, InUse, None),         // ready once: not probed again
+            (10, 30, 4, Ready, Some(2 * S)), // rewritten
+            (12, 30, 4, Incomplete, Some(2 * S)),
+            (13, 30, 4, Incomplete, Some(2 * S)),
+            (14, 30, 4, Incomplete, None), // offered, to fail as incomplete
+            (15, 30, 4, Incomplete, None),
         ];
         let mut settling = Settling::new(2 * S);
-        for &(at, size, modified, wait) in looks {
+        for &(at, size, modified, probe, wait) in looks {
             assert_eq!(
-                settling.check(key, &files(size, modified), t0 + at * S),
+                settling.check(key, &files(size, modified), t0 + at * S, || probe),
                 wait,
                 "look at {at}s"
             );
         }
         // A photo that left and came back is new again.
         settling.keep(&HashSet::new());
-        assert_eq!(settling.check(key, &files(20, 3), t0 + 10 * S), Some(2 * S));
-        // A photo the app put there is ready at once, that time only.
-        settling.trust(key);
-        assert_eq!(settling.check(key, &files(20, 4), t0 + 10 * S), None);
-        assert_eq!(settling.check(key, &files(20, 5), t0 + 10 * S), Some(2 * S));
-        // With no delay (tests), files are ready at the first look.
-        assert_eq!(
-            Settling::new(Duration::ZERO).check(key, &files(1, 1), t0),
-            None
-        );
+        let t = t0 + 20 * S;
+        assert_eq!(settling.check(key, &files(30, 4), t, || Ready), Some(2 * S));
+        // A photo the app put there is ready at once, in any case.
+        // Named as Windows would, in any case.
+        settling.trust(Path::new(if cfg!(windows) {
+            "/r/A.JPG"
+        } else {
+            "/r/a.jpg"
+        }));
+        assert_eq!(settling.check(key, &files(30, 5), t, || InUse), None);
+        assert_eq!(settling.check(key, &files(30, 6), t, || Ready), Some(2 * S));
+        // With no delay (tests), ready files are ready at the first look;
+        // others are looked at again soon, not at once.
+        let mut quick = Settling::new(Duration::ZERO);
+        assert_eq!(quick.check(key, &files(1, 1), t0, || Ready), None);
+        assert_eq!(quick.check(key, &files(2, 2), t0, || InUse), Some(RETRY));
     }
 }

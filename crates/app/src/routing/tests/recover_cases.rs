@@ -124,7 +124,9 @@ fn a_reject_whose_file_is_lost_waits_and_can_be_marked_fixed() {
     );
     assert_eq!(operations(&world)[0].state, OperationState::Attention);
     // The operator puts it back in Review by hand.
-    world.fs.write(Path::new("/review/IMG_1.JPG"), b"jpeg one");
+    world
+        .fs
+        .write(Path::new("/review/IMG_1.JPG"), b"\xFF\xD8jpeg one\xFF\xD9");
 
     resolve(&api, op, "dismiss").unwrap();
 

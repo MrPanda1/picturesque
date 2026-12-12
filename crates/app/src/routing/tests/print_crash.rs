@@ -10,7 +10,7 @@ use super::*;
 fn crash_everywhere(case: &str, cross_volume: bool, undo_it: bool) -> usize {
     let originals = [
         ("IMG_2.CR3", &b"raw two"[..]),
-        ("IMG_2.JPG", b"jpeg two"),
+        ("IMG_2.JPG", b"\xFF\xD8jpeg two\xFF\xD9"),
         ("IMG_2.CR3.xmp", b"xmp two"),
     ];
     for n in 0.. {
@@ -38,7 +38,7 @@ fn crash_everywhere(case: &str, cross_volume: bool, undo_it: bool) -> usize {
             assert!(name.starts_with("IMG_2_00"), "{case}: {name}");
             assert_eq!(
                 at(&world, &Path::new("/print").join(name)).unwrap(),
-                b"jpeg two",
+                b"\xFF\xD8jpeg two\xFF\xD9",
                 "{case}: {name} is partial"
             );
         }

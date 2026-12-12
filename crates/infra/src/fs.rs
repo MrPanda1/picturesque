@@ -1,7 +1,7 @@
 //! The real file system.
 
 use std::fs::File;
-use std::io::{BufReader, Read, Write};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use picturesque_app::ports::fs::{DirEntry, EntryKind, FileStamp, FileSystem, RenameError};
@@ -46,23 +46,29 @@ impl FileSystem for StdFileSystem {
             let Ok(file_type) = entry.file_type() else {
                 continue;
             };
-            let (kind, size) = if file_type.is_symlink() {
+            let file =
+                |meta: std::fs::Metadata| (EntryKind::File, meta.len(), meta.modified().ok());
+            let (kind, size, modified) = if file_type.is_symlink() {
                 // Follow links to files; never links to directories (loops).
                 match std::fs::metadata(entry.path()) {
-                    Ok(meta) if meta.is_file() => (EntryKind::File, meta.len()),
-                    _ => (EntryKind::Other, 0),
+                    Ok(meta) if meta.is_file() => file(meta),
+                    _ => (EntryKind::Other, 0, None),
                 }
             } else if file_type.is_dir() {
-                (EntryKind::Dir, 0)
+                (EntryKind::Dir, 0, None)
             } else if file_type.is_file() {
-                (
-                    EntryKind::File,
-                    entry.metadata().map(|m| m.len()).unwrap_or(0),
-                )
+                // On Windows the listing already holds these: no file is
+                // opened.
+                entry.metadata().map_or((EntryKind::File, 0, None), file)
             } else {
-                (EntryKind::Other, 0)
+                (EntryKind::Other, 0, None)
             };
-            entries.push(DirEntry { name, kind, size });
+            entries.push(DirEntry {
+                name,
+                kind,
+                size,
+                modified,
+            });
         }
         Ok(entries)
     }
@@ -77,6 +83,21 @@ impl FileSystem for StdFileSystem {
             size: meta.len(),
             modified: meta.modified().ok(),
         })
+    }
+
+    fn in_use(&self, path: &Path) -> bool {
+        in_use(path)
+    }
+
+    fn read_range(&self, path: &Path, offset: u64, len: usize) -> Result<Vec<u8>, String> {
+        let mut file = File::open(path).map_err(|e| io_reason(&e))?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|e| io_reason(&e))?;
+        let mut out = Vec::with_capacity(len);
+        file.take(len as u64)
+            .read_to_end(&mut out)
+            .map_err(|e| io_reason(&e))?;
+        Ok(out)
     }
 
     fn hash_file(&self, path: &Path) -> Result<(ContentHash, u64), String> {
@@ -173,6 +194,27 @@ fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
         // place only.
         let _ = std::fs::remove_file(to);
     })
+}
+
+/// Whether another program has `path` open for writing: opening it while
+/// sharing only reading fails with a sharing violation then (Explorer,
+/// robocopy and tethering software keep the file open until the copy is
+/// done, even after setting its full size).
+#[cfg(windows)]
+fn in_use(path: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
+        .is_err_and(|e| is_locked(&e))
+}
+
+/// Unix has no sharing modes to tell a writer by.
+#[cfg(not(windows))]
+fn in_use(_path: &Path) -> bool {
+    false
 }
 
 /// ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS and ERROR_NOT_SAME_DEVICE.
@@ -442,6 +484,60 @@ mod tests {
                 .available_space(&dir.path().join("nope"))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn a_file_open_for_writing_is_in_use_on_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("IMG_1.JPG");
+        let writer = File::create(&path).unwrap();
+        assert_eq!(StdFileSystem.in_use(&path), cfg!(windows));
+        drop(writer);
+        assert!(!StdFileSystem.in_use(&path));
+        // A reader does not make it in use.
+        let _reader = File::open(&path).unwrap();
+        assert!(!StdFileSystem.in_use(&path));
+        assert!(!StdFileSystem.in_use(&dir.path().join("nope")));
+    }
+
+    #[test]
+    fn reads_ranges_and_tells_a_whole_jpeg() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.jpg");
+        let mut whole = vec![0xFF, 0xD8];
+        whole.extend((0..100_000u32).map(|i| (i % 200) as u8));
+        whole.extend([0xFF, 0xD9, 0, 0]);
+        // (bytes, complete)
+        let cases: [(&[u8], bool); 3] = [
+            (&whole, true),
+            (&whole[..whole.len() - 4], false),
+            (&whole[2..], false),
+        ];
+        for (bytes, complete) in cases {
+            std::fs::write(&path, bytes).unwrap();
+            let size = bytes.len() as u64;
+            assert_eq!(
+                picturesque_app::ports::fs::jpeg_complete(&StdFileSystem, &path, size),
+                Ok(complete),
+                "{size} bytes"
+            );
+        }
+        assert_eq!(StdFileSystem.read_range(&path, 2, 3).unwrap(), whole[4..7]);
+        assert_eq!(
+            StdFileSystem
+                .read_range(&path, size_of(&path) - 1, 9)
+                .unwrap(),
+            [0]
+        );
+        assert!(
+            StdFileSystem
+                .read_range(&dir.path().join("nope"), 0, 2)
+                .is_err()
+        );
+    }
+
+    fn size_of(path: &Path) -> u64 {
+        std::fs::metadata(path).unwrap().len()
     }
 
     #[test]

@@ -26,11 +26,11 @@ mod recover_resolve;
 /// subfolder; Reject is empty.
 pub(super) fn review() -> MemFs {
     MemFs::new()
-        .file("/review/IMG_1.JPG", b"jpeg one")
+        .file("/review/IMG_1.JPG", b"\xFF\xD8jpeg one\xFF\xD9")
         .file("/review/IMG_2.CR3", b"raw two")
-        .file("/review/IMG_2.JPG", b"jpeg two")
+        .file("/review/IMG_2.JPG", b"\xFF\xD8jpeg two\xFF\xD9")
         .file("/review/IMG_2.CR3.xmp", b"xmp two")
-        .file("/review/sub/IMG_3.JPG", b"jpeg three")
+        .file("/review/sub/IMG_3.JPG", b"\xFF\xD8jpeg three\xFF\xD9")
         .dir("/reject")
 }
 
@@ -198,9 +198,10 @@ fn undo_renames_on_a_collision_in_review_and_catalogues_the_photo_again() {
     let (world, api) = station(review());
     reject(&api, id(&world, "IMG_2.CR3")).unwrap();
     // A new photo with the same name arrived meanwhile.
-    world
-        .fs
-        .write(Path::new("/review/IMG_2.JPG"), b"new arrival");
+    world.fs.write(
+        Path::new("/review/IMG_2.JPG"),
+        b"\xFF\xD8new arrival\xFF\xD9",
+    );
     api.run_imports();
 
     let undone = undo(&api).unwrap();
@@ -208,11 +209,11 @@ fn undo_renames_on_a_collision_in_review_and_catalogues_the_photo_again() {
     assert_eq!(restored(&undone), "/review/IMG_2 (2).CR3");
     assert_eq!(
         world.fs.read(Path::new("/review/IMG_2.JPG")).unwrap(),
-        b"new arrival"
+        b"\xFF\xD8new arrival\xFF\xD9"
     );
     assert_eq!(
         world.fs.read(Path::new("/review/IMG_2 (2).JPG")).unwrap(),
-        b"jpeg two"
+        b"\xFF\xD8jpeg two\xFF\xD9"
     );
     assert!(world.fs.exists(Path::new("/review/IMG_2 (2).CR3.xmp")));
     assert!(files(&world, "/reject").is_empty());
@@ -221,6 +222,30 @@ fn undo_renames_on_a_collision_in_review_and_catalogues_the_photo_again() {
         catalogued(&world),
         ["IMG_1.JPG", "IMG_2 (2).CR3", "IMG_2.JPG", "sub/IMG_3.JPG"]
     );
+}
+
+#[test]
+fn undo_catalogues_the_restored_photo_at_once_while_arrivals_settle() {
+    let world = TestWorld::new(review(), FakeMetadata::default());
+    world
+        .settings
+        .save_settings(&Settings {
+            open_folder: Some("/review".into()),
+            reject_folder: Some("/reject".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    let api = Api::new(crate::api::AppContext {
+        settle: std::time::Duration::from_millis(300),
+        ..world.context()
+    })
+    .unwrap();
+    api.run_imports();
+    reject(&api, id(&world, "IMG_1.JPG")).unwrap();
+
+    let undone = undo(&api).unwrap();
+
+    assert_eq!(undone["photo_id"], id(&world, "IMG_1.JPG"));
 }
 
 #[test]

@@ -35,21 +35,21 @@ fn prints_copies_and_moves_the_original_to_completed() {
             1,
             &["IMG_1_001.JPG"][..],
             &["IMG_1.JPG"][..],
-            &b"jpeg one"[..],
+            &b"\xFF\xD8jpeg one\xFF\xD9"[..],
         ),
         (
             "IMG_2.CR3",
             3,
             &["IMG_2_001.JPG", "IMG_2_002.JPG", "IMG_2_003.JPG"],
             &["IMG_2.CR3", "IMG_2.CR3.xmp", "IMG_2.JPG"],
-            b"jpeg two",
+            b"\xFF\xD8jpeg two\xFF\xD9",
         ),
         (
             "sub/IMG_3.JPG",
             2,
             &["IMG_3_001.JPG", "IMG_3_002.JPG"],
             &["IMG_3.JPG"],
-            b"jpeg three",
+            b"\xFF\xD8jpeg three\xFF\xD9",
         ),
     ] {
         let (world, api) = print_station(review());
@@ -263,7 +263,9 @@ fn a_staging_failure_leaves_nothing_behind() {
         ),
         (
             "original changed",
-            |w| w.fs.write(Path::new("/review/IMG_1.JPG"), b"rewritten"),
+            |w| {
+                w.fs.write(Path::new("/review/IMG_1.JPG"), b"\xFF\xD8rewritten\xFF\xD9")
+            },
             "IMG_1.JPG changed since it was shown",
         ),
     ];
@@ -281,4 +283,47 @@ fn a_staging_failure_leaves_nothing_behind() {
         assert_eq!(world.fs.snapshot(), before, "{case}");
         assert!(world.catalog.open_operations().unwrap().is_empty());
     }
+}
+
+#[test]
+fn a_photo_rewritten_after_it_was_catalogued_prints_as_it_is_now() {
+    let (world, api) = print_station(review());
+    world
+        .fs
+        .write(Path::new("/review/IMG_1.JPG"), b"\xFF\xD8retouched\xFF\xD9");
+    api.run_imports();
+
+    print(&api, id(&world, "IMG_1.JPG"), 1).unwrap();
+
+    assert_eq!(
+        at(&world, Path::new("/print/IMG_1_001.JPG")).unwrap(),
+        b"\xFF\xD8retouched\xFF\xD9"
+    );
+}
+
+#[test]
+fn refuses_to_print_a_jpeg_without_its_end() {
+    let (world, api) = print_station(review());
+    let photo_id = id(&world, "IMG_1.JPG");
+    // Cut short after it was shown (its hash in the catalog matches).
+    let cut = b"\xFF\xD8cut";
+    world.fs.write(Path::new("/review/IMG_1.JPG"), cut);
+    let mut photos = world.catalog.photos.lock().unwrap();
+    let photo = photos.iter_mut().find(|p| p.id.0 == photo_id).unwrap();
+    let mut assets: Vec<_> = photo.assets.iter().cloned().collect();
+    assets[0].hash = crate::testing::fake_hash(cut);
+    assets[0].size = cut.len() as u64;
+    photo.assets = picturesque_core::photo::PhotoAssets::new(assets).unwrap();
+    drop(photos);
+    let before = world.fs.snapshot();
+
+    let err = print(&api, photo_id, 1).unwrap_err();
+
+    assert_eq!(err.code, ApiErrorCode::RoutingFailed);
+    assert_eq!(
+        err.message,
+        "Could not print IMG_1.JPG: IMG_1.JPG looks incomplete; wait for it or re-copy it. It is still in Review."
+    );
+    assert_eq!(world.fs.snapshot(), before);
+    assert!(operations(&world).is_empty());
 }

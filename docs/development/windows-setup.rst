@@ -97,9 +97,12 @@ was started before Rust was installed.
 6. Build an installer
 ---------------------
 
-.. code-block:: bash
+.. code-block:: powershell
 
-   npx tauri build --bundles nsis,msi
+   npx tauri build --bundles 'msi,nsis'
+
+Quote the list in PowerShell, which otherwise splits ``msi,nsis`` into two
+arguments.
 
 This writes ``target/release/bundle/nsis/*-setup.exe`` and
 ``target/release/bundle/msi/*.msi``, with the libvips DLLs included.

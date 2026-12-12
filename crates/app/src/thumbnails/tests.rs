@@ -339,7 +339,7 @@ fn prefill_generates_only_missing_grid_images() {
 
 #[test]
 fn an_imported_photo_starts_a_prefill() {
-    let fs = MemFs::new().file("/src/a.jpg", b"a");
+    let fs = MemFs::new().file("/src/a.jpg", b"\xFF\xD8a\xFF\xD9");
     let world = TestWorld::new(fs, FakeMetadata::default());
     world
         .settings

@@ -11,6 +11,7 @@ use crate::testing::{FakeMetadata, MemFs, TestWorld};
 
 mod arrivals;
 mod in_place;
+mod incomplete;
 mod jobs;
 mod sources;
 
@@ -73,9 +74,9 @@ pub(super) fn open_world(fs: MemFs, metadata: FakeMetadata, folder: &str) -> Tes
 pub(super) fn in_place_world() -> TestWorld {
     let fs = MemFs::new()
         .file("/shoot/IMG_1.CR3", b"raw one")
-        .file("/shoot/IMG_1.JPG", b"jpg one")
+        .file("/shoot/IMG_1.JPG", b"\xFF\xD8jpg one\xFF\xD9")
         .file("/shoot/IMG_1.CR3.xmp", b"<xmp/>")
-        .file("/shoot/sub/IMG_2.JPG", b"jpg two");
+        .file("/shoot/sub/IMG_2.JPG", b"\xFF\xD8jpg two\xFF\xD9");
     let metadata = FakeMetadata {
         by_path: [
             ("/shoot/IMG_1.CR3", taken("2026-10-12 09:00:00")),

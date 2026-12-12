@@ -21,6 +21,7 @@ use support::{ExifValue::*, write_jpeg};
 
 fn api(session: &Arc<SqliteCatalog>, home: &Arc<SqliteCatalog>, cache: &Path) -> Api {
     Api::new(AppContext {
+        settle: picturesque_app::pipeline::SETTLE,
         pipeline_store: session.clone(),
         journal: home.clone(),
         watcher: Arc::new(NoWatcher),

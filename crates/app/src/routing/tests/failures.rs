@@ -18,7 +18,9 @@ fn refuses_before_changing_anything() {
         ),
         (
             "file changed",
-            |w| w.fs.write(Path::new("/review/IMG_2.JPG"), b"rewritten"),
+            |w| {
+                w.fs.write(Path::new("/review/IMG_2.JPG"), b"\xFF\xD8rewritten\xFF\xD9")
+            },
             "IMG_2.JPG changed since it was shown",
         ),
         (
@@ -138,8 +140,14 @@ fn a_failed_roll_back_needs_attention_and_says_where_each_file_is() {
     assert_eq!(op.state, OperationState::Attention);
     assert_eq!(world.catalog.open_operations().unwrap().len(), 1);
     // Both copies are the original's bytes; nothing was lost.
-    assert_eq!(at(&world, &path("/reject/IMG_2.JPG")).unwrap(), b"jpeg two");
-    assert_eq!(at(&world, &path("/review/IMG_2.JPG")).unwrap(), b"jpeg two");
+    assert_eq!(
+        at(&world, &path("/reject/IMG_2.JPG")).unwrap(),
+        b"\xFF\xD8jpeg two\xFF\xD9"
+    );
+    assert_eq!(
+        at(&world, &path("/review/IMG_2.JPG")).unwrap(),
+        b"\xFF\xD8jpeg two\xFF\xD9"
+    );
 }
 
 #[test]

@@ -6,10 +6,13 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use picturesque_core::media::AssetRole;
+use picturesque_core::media::{AssetRole, MediaFormat};
 
 use super::schedule::Schedule;
-use super::{ImportPipeline, PipelineError, modified_ns};
+use super::settle::Probe;
+use super::{ImportPipeline, PipelineError, nanos, path_key};
+use crate::ports::catalog::CatalogError;
+use crate::ports::fs::{FileSystem, jpeg_complete};
 use crate::ports::pipeline::{ImportSource, JobFile, LogLevel};
 use crate::scan::scan_sources;
 
@@ -113,7 +116,7 @@ impl ImportPipeline {
         let Some(id) = shared
             .watched
             .iter()
-            .find(|(p, _)| p == folder)
+            .find(|(p, _)| path_key(p) == path_key(folder))
             .map(|&(_, id)| id)
         else {
             return;
@@ -225,37 +228,35 @@ impl ImportPipeline {
         let fs = self.deps.fs.as_ref();
         // Files a Print, Reject or Undo is moving are neither dropped nor
         // offered: halfway through, a pair may look like a lone JPEG.
-        let busy: HashSet<PathBuf> = match self.deps.journal.open_operations() {
-            Ok(ops) => ops
-                .into_iter()
-                .flat_map(|op| op.files)
-                .flat_map(|f| [Some(f.src), f.temp, f.dst])
-                .flatten()
-                .collect(),
+        let busy = match self.busy_files() {
+            Ok(busy) => busy,
             Err(e) => {
-                self.log(
-                    LogLevel::Error,
-                    None,
-                    None,
-                    &format!("Cannot scan {}: {e}", source.path.display()),
+                self.scan_failed(
+                    source,
+                    format!("Cannot scan {}: {e}", source.path.display()),
                 );
                 return;
             }
         };
         if let Err(reason) = fs.list_dir(&source.path) {
-            let message = format!(
-                "Cannot read import folder {}: {reason}",
-                source.path.display()
+            self.scan_failed(
+                source,
+                format!(
+                    "Cannot read import folder {}: {reason}",
+                    source.path.display()
+                ),
             );
-            if source.scan_error.as_deref() != Some(message.as_str()) {
-                self.log(LogLevel::Error, None, None, &message);
-            }
-            let _ = self.deps.store.record_scan(source.id, Some(&message));
             return;
         }
         let report = scan_sources(fs, std::slice::from_ref(&source.path));
         let unreadable: Vec<PathBuf> = report.unreadable.iter().map(|(p, _)| p.clone()).collect();
-        self.drop_missing(&source.path, &unreadable, &busy);
+        let listed: HashSet<String> = report
+            .photos
+            .iter()
+            .flat_map(|p| p.files())
+            .map(|f| path_key(&f.path))
+            .collect();
+        self.drop_missing(&source.path, &unreadable, &listed);
         for (path, reason) in &report.unreadable {
             self.log(
                 LogLevel::Warn,
@@ -265,10 +266,9 @@ impl ImportPipeline {
             );
         }
         let mut queued = 0;
-        let mut settling = self.settling.lock().expect("settling lock");
         let mut wait: Option<Duration> = None;
         for photo in &report.photos {
-            if photo.files().any(|f| busy.contains(&f.path)) {
+            if photo.files().any(|f| busy.contains(&path_key(&f.path))) {
                 continue;
             }
             let files: Vec<JobFile> = photo
@@ -280,14 +280,21 @@ impl ImportPipeline {
                     path: f.path.clone(),
                     format: f.format,
                     size: f.size,
-                    modified_ns: modified_ns(fs, &f.path),
+                    modified_ns: nanos(f.modified),
                 })
                 .collect();
             let key = photo.primary().path.clone();
-            let now = Instant::now();
-            if let Some(left) = settling.check(&key, &files, now).filter(|_| settle) {
-                wait = Some(wait.map_or(left, |w| w.min(left)));
-                continue;
+            if settle {
+                let left = self.settling.lock().expect("settling lock").check(
+                    &key,
+                    &files,
+                    Instant::now(),
+                    || probe(fs, &files),
+                );
+                if let Some(left) = left {
+                    wait = Some(wait.map_or(left, |w| w.min(left)));
+                    continue;
+                }
             }
             match self.deps.store.offer_job(source.id, &key, &files) {
                 Ok(Some(_)) => {
@@ -307,14 +314,13 @@ impl ImportPipeline {
                 }
             }
         }
-        settling.keep(
+        self.settling.lock().expect("settling lock").keep(
             &report
                 .photos
                 .iter()
                 .map(|p| p.primary().path.clone())
                 .collect(),
         );
-        drop(settling);
         if let Some(wait) = wait {
             // Look again once they may have settled, even if the folder
             // reports no further change.
@@ -336,5 +342,44 @@ impl ImportPipeline {
             self.wake_worker();
         }
         let _ = self.deps.store.record_scan(source.id, None);
+    }
+
+    /// Every src, temp and dst of open operations, by [`path_key`].
+    pub(super) fn busy_files(&self) -> Result<HashSet<String>, CatalogError> {
+        Ok(self
+            .deps
+            .journal
+            .open_operations()?
+            .into_iter()
+            .flat_map(|op| op.files)
+            .flat_map(|f| [Some(f.src), f.temp, f.dst])
+            .flatten()
+            .map(|p| path_key(&p))
+            .collect())
+    }
+
+    /// Logs why `source` could not be scanned, once while the reason
+    /// stays the same, and records it.
+    fn scan_failed(&self, source: &ImportSource, message: String) {
+        if source.scan_error.as_deref() != Some(message.as_str()) {
+            self.log(LogLevel::Error, None, None, &message);
+        }
+        let _ = self.deps.store.record_scan(source.id, Some(&message));
+    }
+}
+
+/// A closer look at a photo's settled files: still open for writing, or a
+/// JPEG without its end (SRD §9.2). RAW files are taken as they are.
+fn probe(fs: &dyn FileSystem, files: &[JobFile]) -> Probe {
+    if files.iter().any(|f| fs.in_use(&f.path)) {
+        return Probe::InUse;
+    }
+    let incomplete = files
+        .iter()
+        .any(|f| f.format == MediaFormat::Jpeg && jpeg_complete(fs, &f.path, f.size) == Ok(false));
+    if incomplete {
+        Probe::Incomplete
+    } else {
+        Probe::Ready
     }
 }

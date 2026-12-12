@@ -107,9 +107,38 @@ impl MediaFormat {
     }
 }
 
+/// Whether a JPEG whose first bytes are `head` and last bytes `tail` is
+/// whole: it starts with the start-of-image marker (FF D8) and the
+/// end-of-image marker (FF D9) is in `tail`. Inside the image data FF is
+/// always escaped, so FF D9 there is the real end.
+///
+/// ponytail: an EXIF thumbnail's own FF D9 passes a file cut short within
+/// `tail` of its start; check for the last marker's position if small
+/// truncated files ever slip through.
+pub fn jpeg_complete(head: &[u8], tail: &[u8]) -> bool {
+    head.starts_with(&[0xFF, 0xD8]) && tail.windows(2).any(|w| w == [0xFF, 0xD9])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_jpeg_is_complete_with_both_markers() {
+        // (head, tail, complete)
+        let cases: &[(&[u8], &[u8], bool)] = &[
+            (&[0xFF, 0xD8], &[1, 0xFF, 0xD9], true),
+            (&[0xFF, 0xD8], &[0xFF, 0xD9, 0, 0], true), // data after the end
+            (&[0xFF, 0xD8], &[1, 2, 0xFF], false),      // cut short
+            (&[0xFF, 0xD8], &[0xFF, 0, 0xD9], false),
+            (&[0xFF], &[0xFF, 0xD9], false),
+            (b"jp", &[0xFF, 0xD9], false),
+            (&[], &[], false),
+        ];
+        for &(head, tail, complete) in cases {
+            assert_eq!(jpeg_complete(head, tail), complete, "{head:?} {tail:?}");
+        }
+    }
 
     #[test]
     fn recognizes_extensions_case_insensitively() {

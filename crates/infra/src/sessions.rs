@@ -76,6 +76,7 @@ impl ContextFactory for StandardSessions {
             }
         };
         Ok(AppContext {
+            settle: picturesque_app::pipeline::SETTLE,
             pipeline_store: catalog.clone(),
             // In the home catalog: an operation outlives its folder session.
             journal: self.home.clone(),

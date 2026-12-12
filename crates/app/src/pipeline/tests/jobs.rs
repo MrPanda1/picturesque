@@ -13,8 +13,12 @@ fn rescans_only_queue_new_or_changed_photos_and_skip_duplicates() {
     assert_eq!(p.status().queued, 0);
 
     // A new photo, and a copy of one already catalogued.
-    world.fs.write(Path::new("/shoot/IMG_3.JPG"), b"jpg three");
-    world.fs.write(Path::new("/shoot/old/copy.JPG"), b"jpg two");
+    world
+        .fs
+        .write(Path::new("/shoot/IMG_3.JPG"), b"\xFF\xD8jpg three\xFF\xD9");
+    world
+        .fs
+        .write(Path::new("/shoot/old/copy.JPG"), b"\xFF\xD8jpg two\xFF\xD9");
     scan_all(&p);
     assert_eq!(p.run_until_idle(), 2);
     let stages = stages(&p);
@@ -60,9 +64,9 @@ fn resumes_photos_interrupted_by_a_stop() {
 #[test]
 fn failures_are_logged_and_can_be_retried() {
     let fs = MemFs::new()
-        .file("/f/bad.jpg", b"x")
+        .file("/f/bad.jpg", b"\xFF\xD8x\xFF\xD9")
         .file("/f/IMG_1.CR3", b"raw")
-        .file("/f/IMG_1.JPG", b"jpg");
+        .file("/f/IMG_1.JPG", b"\xFF\xD8jpg\xFF\xD9");
     let mut metadata = FakeMetadata {
         failing: vec!["/f/bad.jpg".into(), "/f/IMG_1.CR3".into()],
         ..Default::default()
@@ -101,14 +105,16 @@ fn failures_are_logged_and_can_be_retried() {
 #[test]
 fn a_photo_changed_after_it_was_found_is_catalogued_as_it_is_now() {
     let world = open_world(
-        MemFs::new().file("/f/a.jpg", b"a"),
+        MemFs::new().file("/f/a.jpg", b"\xFF\xD8a\xFF\xD9"),
         FakeMetadata::default(),
         "/f",
     );
     let p = world.pipeline();
     p.register_open_folder().unwrap();
     scan_all(&p);
-    world.fs.write(Path::new("/f/a.jpg"), b"edited later");
+    world
+        .fs
+        .write(Path::new("/f/a.jpg"), b"\xFF\xD8edited later\xFF\xD9");
 
     p.run_until_idle();
     assert!(failure(&p).contains("imported again"));

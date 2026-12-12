@@ -68,6 +68,8 @@ struct State {
     /// Files another program holds open: they can be read, but not moved
     /// or removed.
     locked: BTreeSet<PathBuf>,
+    /// Files another program is still writing: in use, but readable.
+    writing: BTreeSet<PathBuf>,
     /// Files that cannot be removed (permission denied), but can be read.
     undeletable: BTreeSet<PathBuf>,
     /// Roots of volumes other than the default one: renames between
@@ -96,6 +98,8 @@ impl State {
 pub struct MemFs {
     state: Mutex<State>,
     pub crash: Arc<Crash>,
+    /// Runs once, at the next directory listing, before it lists.
+    on_list: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl MemFs {
@@ -117,6 +121,22 @@ impl MemFs {
         } else {
             s.locked.remove(Path::new(path));
         }
+    }
+
+    /// Marks a file as still being written by another program (or done).
+    pub fn set_writing(&self, path: &str, writing: bool) {
+        let mut s = self.state.lock().unwrap();
+        if writing {
+            s.writing.insert(PathBuf::from(path));
+        } else {
+            s.writing.remove(Path::new(path));
+        }
+    }
+
+    /// Runs `f` once, at the next directory listing (something happening
+    /// while a scan runs).
+    pub fn on_next_list(&self, f: impl FnOnce() + Send + 'static) {
+        *self.on_list.lock().unwrap() = Some(Box::new(f));
     }
 
     /// Makes removing `path` fail from now on.
@@ -266,6 +286,10 @@ impl FileSystem for MemFs {
     }
 
     fn list_dir(&self, path: &Path) -> Result<Vec<DirEntry>, String> {
+        let hook = self.on_list.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
         let s = self.state.lock().unwrap();
         if s.unreadable.contains(path) {
             return Err("permission denied".into());
@@ -282,6 +306,7 @@ impl FileSystem for MemFs {
                 name: name(d),
                 kind: EntryKind::Dir,
                 size: 0,
+                modified: None,
             })
             .collect();
         entries.extend(
@@ -292,16 +317,18 @@ impl FileSystem for MemFs {
                     name: name(d),
                     kind: EntryKind::Other,
                     size: 0,
+                    modified: None,
                 }),
         );
         entries.extend(
             s.files
                 .iter()
                 .filter(|(f, _)| f.parent() == Some(path))
-                .map(|(f, (b, _))| DirEntry {
+                .map(|(f, (b, t))| DirEntry {
                     name: name(f),
                     kind: EntryKind::File,
                     size: b.len() as u64,
+                    modified: Some(*t),
                 }),
         );
         Ok(entries)
@@ -319,6 +346,19 @@ impl FileSystem for MemFs {
             size: bytes.len() as u64,
             modified: Some(*time),
         })
+    }
+
+    fn in_use(&self, path: &Path) -> bool {
+        let s = self.state.lock().unwrap();
+        s.locked.contains(path) || s.writing.contains(path)
+    }
+
+    fn read_range(&self, path: &Path, offset: u64, len: usize) -> Result<Vec<u8>, String> {
+        let bytes = self.read(path).ok_or("it does not exist")?;
+        let start = usize::try_from(offset)
+            .unwrap_or(usize::MAX)
+            .min(bytes.len());
+        Ok(bytes[start..bytes.len().min(start.saturating_add(len))].to_vec())
     }
 
     fn hash_file(&self, path: &Path) -> Result<(ContentHash, u64), String> {
@@ -647,7 +687,16 @@ impl PhotoCatalog for MemoryCatalog {
                 return Err(CatalogError::Duplicate(asset.hash.to_string()));
             }
         }
-        let id = PhotoId(photos.len() as i64 + 1);
+        // Like the catalog: one asset per path.
+        if let Some(a) = photo.assets.iter().find(|a| {
+            photos
+                .iter()
+                .flat_map(|p| p.assets.iter())
+                .any(|b| b.path == a.path)
+        }) {
+            return Err(CatalogError::Duplicate(a.path.display().to_string()));
+        }
+        let id = PhotoId(photos.iter().map(|p| p.id.0).max().unwrap_or(0) + 1);
         photos.push(Photo {
             id,
             metadata: photo.metadata.clone(),
@@ -1129,6 +1178,11 @@ impl TestWorld {
 
     /// An import pipeline over this world (not started).
     pub fn pipeline(&self) -> Arc<crate::pipeline::ImportPipeline> {
+        self.pipeline_settling(Duration::ZERO)
+    }
+
+    /// A pipeline whose arriving files must stay unchanged for `settle`.
+    pub fn pipeline_settling(&self, settle: Duration) -> Arc<crate::pipeline::ImportPipeline> {
         Arc::new(crate::pipeline::ImportPipeline::new(
             crate::pipeline::PipelineDeps {
                 store: self.pipeline.clone(),
@@ -1139,6 +1193,7 @@ impl TestWorld {
                 events: self.events.clone(),
                 watcher: self.watcher.clone(),
                 journal: self.catalog.clone(),
+                settle,
             },
         ))
     }
@@ -1157,6 +1212,7 @@ impl TestWorld {
             pipeline_store: self.pipeline.clone(),
             watcher: self.watcher.clone(),
             journal: self.catalog.clone(),
+            settle: Duration::ZERO,
         }
     }
 }

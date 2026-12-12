@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 /// How long a watched folder must be quiet after a change before it is
 /// scanned, so files being copied in are complete.
-pub(super) const SETTLE: Duration = Duration::from_secs(2);
+pub const SETTLE: Duration = Duration::from_secs(2);
 
 #[derive(Debug)]
 pub(super) struct Schedule {

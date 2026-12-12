@@ -110,6 +110,9 @@ pub struct AppContext {
     /// The operation journal, in the home catalog so it outlives a folder
     /// session (ADR-0020).
     pub journal: Arc<dyn crate::ports::journal::OperationJournal>,
+    /// How long arriving files must stay unchanged before they are shown
+    /// ([`crate::pipeline::SETTLE`]; none in tests).
+    pub settle: std::time::Duration,
 }
 
 impl fmt::Debug for AppContext {
@@ -182,6 +185,7 @@ impl Api {
             events: Arc::clone(&events) as Arc<dyn EventSink>,
             watcher: Arc::clone(&ctx.watcher),
             journal: Arc::clone(&ctx.journal),
+            settle: ctx.settle,
         }));
         {
             // Each imported photo gets its thumbnail, analysis and series.
@@ -601,6 +605,8 @@ impl Api {
                 let ResolveArgs { operation, action } = parse_args(command, args)?;
                 let result = self.routing.resolve(operation, action);
                 self.series.notify();
+                // Files put back or moved on are taken as they are now.
+                self.pipeline.request_scan(None);
                 respond(result.map_err(routing_error)?)
             }
             "recovery_report" => {

@@ -22,6 +22,8 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// Size in bytes for files; 0 otherwise.
     pub size: u64,
+    /// Modification time for files, as listed (free on Windows).
+    pub modified: Option<SystemTime>,
 }
 
 /// Size and modification time, used to notice a file changing between
@@ -58,6 +60,13 @@ pub trait FileSystem: Send + Sync {
 
     fn stamp(&self, path: &Path) -> Result<FileStamp, String>;
 
+    /// Whether another program has `path` open for writing (a copy still
+    /// running). Always false where the platform cannot tell.
+    fn in_use(&self, path: &Path) -> bool;
+
+    /// Up to `len` bytes of a file from `offset`; fewer at its end.
+    fn read_range(&self, path: &Path, offset: u64, len: usize) -> Result<Vec<u8>, String>;
+
     /// BLAKE3 hash and size of a file's contents.
     fn hash_file(&self, path: &Path) -> Result<(ContentHash, u64), String>;
 
@@ -84,6 +93,19 @@ pub trait FileSystem: Send + Sync {
 
     /// Bytes free for this user on the disk holding `path`.
     fn available_space(&self, path: &Path) -> Result<u64, String>;
+}
+
+/// How much of a JPEG's end is searched for its end-of-image marker.
+const JPEG_TAIL: u64 = 64 * 1024;
+
+/// Whether the JPEG `path` of `size` bytes looks whole: it starts with
+/// the start-of-image marker and ends with the end-of-image marker (in its
+/// last 64 KiB, as cameras may append data after it).
+pub fn jpeg_complete(fs: &dyn FileSystem, path: &Path, size: u64) -> Result<bool, String> {
+    let head = fs.read_range(path, 0, 2)?;
+    let start = size.saturating_sub(JPEG_TAIL);
+    let tail = fs.read_range(path, start, usize::try_from(size - start).unwrap_or(0))?;
+    Ok(picturesque_core::media::jpeg_complete(&head, &tail))
 }
 
 /// Whether `path` names a folder independently of the working directory:

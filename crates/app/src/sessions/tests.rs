@@ -49,9 +49,9 @@ const NOW: i64 = 1_800_000_000;
 
 fn factory() -> Arc<Factory> {
     let fs = MemFs::new()
-        .file("/shoot/IMG_1.JPG", b"one")
-        .file("/shoot/IMG_2.JPG", b"two")
-        .file("/other/IMG_3.JPG", b"three");
+        .file("/shoot/IMG_1.JPG", b"\xFF\xD8one\xFF\xD9")
+        .file("/shoot/IMG_2.JPG", b"\xFF\xD8two\xFF\xD9")
+        .file("/other/IMG_3.JPG", b"\xFF\xD8three\xFF\xD9");
     let world = TestWorld::new(fs, FakeMetadata::default());
     Arc::new(Factory {
         world,
@@ -346,7 +346,9 @@ fn recovers_an_interrupted_reject(reopen: bool) {
     };
     let f = factory();
     let (hash, size) = f.world.fs.hash_file(Path::new("/shoot/IMG_1.JPG")).unwrap();
-    f.world.fs.write(Path::new("/reject/IMG_1.JPG"), b"one");
+    f.world
+        .fs
+        .write(Path::new("/reject/IMG_1.JPG"), b"\xFF\xD8one\xFF\xD9");
     // A reject across drives stopped after the copy was in place.
     let op = f
         .world

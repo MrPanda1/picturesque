@@ -5,12 +5,12 @@ use std::path::Path;
 use picturesque_core::grouping::base_name;
 use picturesque_core::hash::ContentHash;
 use picturesque_core::media::{AssetRole, MediaFormat};
-use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets};
+use picturesque_core::photo::{Asset, NewPhoto, PhotoAssets, PhotoId};
 
 use super::read::{self, PlannedFile, Readers, read_one};
 use super::{CATALOG_FULL, ImportPipeline, file_name, job_path, modified_ns};
 use crate::ports::catalog::CatalogError;
-use crate::ports::fs::FileSystem;
+use crate::ports::fs::{FileSystem, jpeg_complete};
 use crate::ports::pipeline::{Job, JobFile, JobStage, LogLevel};
 use crate::scan::SourcePhoto;
 
@@ -52,6 +52,22 @@ impl ImportPipeline {
         };
         if let Some(changed) = changed() {
             return fail(changed_message(changed));
+        }
+        // A JPEG cut short (a copy that stalled, then stopped) is damaged,
+        // not still arriving: the scan waited for it to settle.
+        let cut = job.files.iter().find(|f| {
+            f.format == MediaFormat::Jpeg && jpeg_complete(fs, &f.path, f.size) == Ok(false)
+        });
+        if let Some(cut) = cut {
+            return fail(changed().map_or_else(
+                || {
+                    format!(
+                        "the JPEG is incomplete; copy {} into the folder again",
+                        file_name(&cut.path)
+                    )
+                },
+                changed_message,
+            ));
         }
         let source = SourcePhoto {
             raw: job
@@ -177,20 +193,8 @@ impl ImportPipeline {
             },
             Err(e) => return fail(e.to_string()),
         };
-        let photo_id = match self.deps.catalog.insert_photo(&new) {
+        let photo_id = match self.insert_replacing(&new) {
             Ok(id) => id,
-            // Catalogued by an attempt that stopped before recording it.
-            Err(CatalogError::Duplicate(_)) => {
-                match self
-                    .deps
-                    .catalog
-                    .photo_with_media_hash(&new.assets.primary().hash)
-                {
-                    Ok(Some(id)) => id,
-                    Err(CatalogError::Full) => return Some(CATALOG_FULL),
-                    _ => return fail("the photo is in the catalog but cannot be found".into()),
-                }
-            }
             Err(CatalogError::Full) => return Some(CATALOG_FULL),
             Err(e) => return fail(e.to_string()),
         };
@@ -208,6 +212,34 @@ impl ImportPipeline {
             hook();
         }
         None
+    }
+}
+
+impl ImportPipeline {
+    /// Inserts `new`. A photo already catalogued with these contents (by
+    /// an attempt that stopped before recording it) is returned. A photo
+    /// at one of these paths whose file was since rewritten is stale: it
+    /// is replaced, so the catalog follows the file.
+    fn insert_replacing(&self, new: &NewPhoto) -> Result<PhotoId, CatalogError> {
+        let catalog = self.deps.catalog.as_ref();
+        match catalog.insert_photo(new) {
+            Err(CatalogError::Duplicate(what)) => {
+                if let Some(id) = catalog.photo_with_media_hash(&new.assets.primary().hash)? {
+                    return Ok(id);
+                }
+                let stale = catalog.all_photos()?.into_iter().find(|p| {
+                    p.assets
+                        .iter()
+                        .any(|a| new.assets.iter().any(|n| n.path == a.path))
+                });
+                let Some(stale) = stale else {
+                    return Err(CatalogError::Duplicate(what));
+                };
+                catalog.remove_photo(stale.id)?;
+                catalog.insert_photo(new)
+            }
+            other => other,
+        }
     }
 }
 
@@ -242,6 +274,7 @@ fn sidecars_next_to(fs: &dyn FileSystem, files: &[JobFile]) -> Vec<crate::scan::
                     path,
                     format: MediaFormat::Xmp,
                     size: stamp.size,
+                    modified: stamp.modified,
                 });
             }
         }
@@ -254,5 +287,6 @@ fn to_source(f: &JobFile) -> crate::scan::SourceFile {
         path: f.path.clone(),
         format: f.format,
         size: f.size,
+        modified: None,
     }
 }

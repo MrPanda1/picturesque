@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 fn api(catalog: &Arc<SqliteCatalog>, cache_dir: PathBuf) -> Api {
     Api::new(AppContext {
+        settle: picturesque_app::pipeline::SETTLE,
         pipeline_store: catalog.clone(),
         journal: catalog.clone(),
         watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),

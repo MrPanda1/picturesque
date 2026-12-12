@@ -14,8 +14,7 @@ const DELAY: Duration = Duration::from_millis(300);
 
 /// A pipeline over `world` whose photos must settle for [`DELAY`].
 fn settling(world: &TestWorld) -> Arc<ImportPipeline> {
-    let p = world.pipeline();
-    p.settling.lock().unwrap().after = DELAY;
+    let p = world.pipeline_settling(DELAY);
     p.register_open_folder().unwrap();
     p
 }
@@ -35,12 +34,12 @@ fn a_photo_is_offered_once_it_stops_changing() {
     let path = Path::new("/review/IMG_1.JPG");
     // (bytes written before the scan, or none; wait before the scan; queued after)
     let steps: &[(Option<&[u8]>, Duration, usize)] = &[
-        (Some(b"jp"), Duration::ZERO, 0), // new
-        (Some(b"jpg o"), DELAY / 2, 0),   // growing
-        (Some(b"jpg one"), DELAY / 2, 0), // still growing
-        (None, DELAY / 2, 0),             // unchanged, not for long enough
-        (None, DELAY, 1),                 // settled
-        (None, Duration::ZERO, 1),        // offered once
+        (Some(b"\xFF\xD8jp\xFF\xD9"), Duration::ZERO, 0), // new
+        (Some(b"\xFF\xD8jpg o\xFF\xD9"), DELAY / 2, 0),   // growing
+        (Some(b"\xFF\xD8jpg one\xFF\xD9"), DELAY / 2, 0), // still growing
+        (None, DELAY / 2, 0),                             // unchanged, not for long enough
+        (None, DELAY, 1),                                 // settled
+        (None, Duration::ZERO, 1),                        // offered once
     ];
     for (i, &(bytes, wait, expected)) in steps.iter().enumerate() {
         if let Some(bytes) = bytes {
@@ -76,7 +75,7 @@ fn a_photo_that_keeps_changing_is_never_offered() {
 #[test]
 fn a_settling_photo_is_offered_without_another_change() {
     let world = open_world(
-        MemFs::new().file("/review/IMG_1.JPG", b"jpg one"),
+        MemFs::new().file("/review/IMG_1.JPG", b"\xFF\xD8jpg one\xFF\xD9"),
         FakeMetadata::default(),
         "/review",
     );
@@ -97,7 +96,7 @@ fn a_settled_corrupt_jpeg_fails_once() {
         ..Default::default()
     };
     let world = open_world(
-        MemFs::new().file("/review/IMG_1.JPG", b"not a jpeg"),
+        MemFs::new().file("/review/IMG_1.JPG", b"\xFF\xD8not a jpeg\xFF\xD9"),
         metadata,
         "/review",
     );

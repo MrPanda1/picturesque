@@ -30,7 +30,9 @@ the next photo after printing or rejecting** on, the loupe shows the next
 photo.
 
 Only JPEGs are printed. For a RAW+JPEG pair the JPEG is copied; a photo
-that is only a RAW (or another format) cannot be printed.
+that is only a RAW (or another format) cannot be printed. A JPEG whose end is missing
+(a copy that stopped halfway) is never printed: the message says it looks
+incomplete; wait for it or copy it into Review again.
 
 What happens
 ------------

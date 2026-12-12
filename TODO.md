@@ -106,12 +106,17 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [x] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
   - `pipeline/settle.rs`: a scan offers a photo only once its files' sizes and modification times are unchanged at two looks `SETTLE` (2 s, `pipeline/schedule.rs`, also the watcher's quiet time) apart; a photo still settling schedules its own rescan, so no further watcher event is needed. Undo's restored photo is trusted (complete) and catalogued at once; `run_imports` (tests/tools) scans as settled; unit tests use no delay.
   - A read that fails while the file is still changing reports "changed since it was found" and is retried by the next scan; a settled file that cannot be read fails once with its reason (the corrupt-JPEG error the Activity view shows).
+  - Settled is not enough: a file still open for writing (`FileSystem::in_use`, a share-read open on Windows) settles again, and a JPEG must have SOI and EOI (last 64 KiB, `ports::fs::jpeg_complete`). A settled JPEG without EOI is looked at 3 more times, then fails as "the JPEG is incomplete"; Print refuses a JPEG without EOI. RAW untouched.
+  - A photo rewritten after it was catalogued replaces its stale catalog row (it used to fail "in the catalog but cannot be found" and block Print/Reject forever).
+  - `drop_missing` re-reads the journal before removing anything, so a Reject/Print starting mid-scan keeps its photo; it checks against the listed paths (no `exists()` per photo) and mtimes come from the listing. Paths compare case-insensitively on Windows. Settle delay is `PipelineDeps::settle` (no `cfg!(test)`); `resolve_operation` requests a scan.
+  - Open: `in_use` is always false off Windows (no sharing modes); a camera that leaves an embedded thumbnail's EOI in the last 64 KiB of a cut file passes the check (`ponytail:` in `core::media::jpeg_complete`).
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
 - [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption
 
 ## Phase 5 — Packaging and deployment
 
-- [ ] Windows installer (`npx tauri build --bundles msi,nsis`)
+- [x] Windows installer (`npx tauri build --bundles 'msi,nsis'`)
+  - Built 2026-12-12: `target/release/bundle/msi/Picturesque_0.2.0_x64_en-US.msi` (23 MiB) and `target/release/bundle/nsis/Picturesque_0.2.0_x64-setup.exe` (17 MiB). In PowerShell quote the bundles value (`'msi,nsis'`), or it is split into two arguments.
 - [ ] Test on a clean Windows install
 - [ ] Verify with the actual printer software
 - [ ] Docs: setup and routine use; remove upstream pages that no longer apply

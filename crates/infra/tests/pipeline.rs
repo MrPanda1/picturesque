@@ -28,6 +28,7 @@ fn api(catalog: &Arc<SqliteCatalog>, cache: &Path) -> Api {
 
 fn api_with(catalog: &Arc<SqliteCatalog>, cache: &Path, watcher: Arc<dyn FolderWatcher>) -> Api {
     Api::new(AppContext {
+        settle: picturesque_app::pipeline::SETTLE,
         pipeline_store: catalog.clone(),
         journal: catalog.clone(),
         watcher,

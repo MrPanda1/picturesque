@@ -4,7 +4,7 @@ use crate::ports::events::AppEvent;
 #[test]
 fn nothing_is_imported_with_no_folder_open() {
     let world = TestWorld::new(
-        MemFs::new().file("/card/a.jpg", b"a"),
+        MemFs::new().file("/card/a.jpg", b"\xFF\xD8a\xFF\xD9"),
         FakeMetadata::default(),
     );
     // An import folder left by the library of an older version.
@@ -52,7 +52,9 @@ fn watched_folders_are_catalogued_when_they_change() {
         world.catalog.photo_count().unwrap() == 2
     });
 
-    world.fs.write(Path::new("/shoot/IMG_3.JPG"), b"jpg three");
+    world
+        .fs
+        .write(Path::new("/shoot/IMG_3.JPG"), b"\xFF\xD8jpg three\xFF\xD9");
     world.watcher.touch("/shoot");
     eventually("the new photo is catalogued", || {
         world.catalog.photo_count().unwrap() == 3

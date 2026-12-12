@@ -29,9 +29,14 @@ The folder is watched: photos that arrive (from a camera, say) appear
 without reopening it, and photos that leave it are forgotten. A photo
 appears once it is complete: its size and modification time must stay
 the same for two seconds, so a file the camera or a network copy is still
-writing is never shown half written. A photo that stays the same but
-cannot be read is a damaged file: **Activity** lists it as failed with the
-reason. While a print, reject or undo is moving a photo's files, the
+writing is never shown half written. A file another program still has
+open for writing (Explorer or a network copy that paused) keeps waiting,
+and so, for a few more seconds, does a JPEG whose end is missing. A JPEG
+still missing its end after that is incomplete: **Activity** lists it as
+failed ("the JPEG is incomplete"); copy it into the folder again. A photo
+that stays the same but cannot be read is a damaged file: **Activity**
+lists it as failed with the reason. A photo edited after it appeared is
+shown again as it is now. While a print, reject or undo is moving a photo's files, the
 folder scan leaves them alone until it has finished. When the app
 starts, it reopens the folder that was open when it was closed.
 

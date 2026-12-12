@@ -2,7 +2,7 @@ Packaging
 =========
 
 The Windows installers are built with ``make dist`` (``npx tauri build
---bundles msi,nsis``) on Windows, after ``scripts/setup-windows-libvips.sh``
+--bundles msi,nsis``; in PowerShell quote it: ``--bundles 'msi,nsis'``) on Windows, after ``scripts/setup-windows-libvips.sh``
 (:doc:`building`). The release workflow builds them too
 (:doc:`releasing`). They land in ``target/release/bundle/<format>/``.
 

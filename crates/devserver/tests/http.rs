@@ -22,6 +22,7 @@ fn api() -> Arc<Api> {
 fn api_with(catalog: Arc<SqliteCatalog>, cache_dir: std::path::PathBuf) -> Arc<Api> {
     Arc::new(
         Api::new(AppContext {
+            settle: picturesque_app::pipeline::SETTLE,
             pipeline_store: catalog.clone(),
             journal: catalog.clone(),
             watcher: Arc::new(picturesque_app::ports::watcher::NoWatcher),
