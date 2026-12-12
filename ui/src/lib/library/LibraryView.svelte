@@ -448,7 +448,7 @@
       </div>
     </div>
   {/if}
-  {#if routing.unfinished}
+  {#if routing.unfinished?.kind === "print"}
     <div class="backdrop">
       <div
         class="confirm card"
@@ -483,6 +483,40 @@
             disabled={routing.busy}
             onclick={() => void resolve("finish")}
             data-testid="print-finish">Send the remaining</button
+          >
+        </div>
+      </div>
+    </div>
+  {:else if routing.unfinished}
+    <div class="backdrop">
+      <div
+        class="confirm card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Unfinished {routing.unfinished.kind}"
+        data-testid="operation-unfinished"
+        tabindex="-1"
+        onkeydown={(e) => e.stopPropagation()}
+      >
+        <p>
+          The {routing.unfinished.kind} of {routing.unfinished.photo_name} needs your
+          attention.
+        </p>
+        {#if routing.unfinished.error}
+          <p class="muted">{routing.unfinished.error}</p>
+        {/if}
+        <p class="muted">
+          Print, Reject and Undo wait until its files are back together and you
+          confirm.
+        </p>
+        <div class="buttons">
+          <!-- svelte-ignore a11y_autofocus -->
+          <button
+            class="primary"
+            autofocus
+            disabled={routing.busy}
+            onclick={() => void resolve("dismiss")}
+            data-testid="operation-dismiss">I've fixed it</button
           >
         </div>
       </div>

@@ -263,7 +263,14 @@ export function openOperations(): Promise<OpenOperation[]> {
   return transport.call<OpenOperation[]>("open_operations");
 }
 
-/** Sends the remaining copies of an unfinished print, or cancels it. */
+/** What startup recovery did with actions a crash interrupted, one line
+ * each; empty once read. */
+export function recoveryReport(): Promise<string[]> {
+  return transport.call<string[]>("recovery_report");
+}
+
+/** Sends the remaining copies of an unfinished print, or cancels it; a
+ * reject or undo fixed by hand is dismissed. */
 export function resolveOperation(
   operation: number,
   action: ResolveAction,

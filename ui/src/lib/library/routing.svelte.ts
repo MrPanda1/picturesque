@@ -20,6 +20,7 @@ export interface RoutingApi {
   rejectPhoto(photoId: number): Promise<RejectResult>;
   undoLast(): Promise<UndoResult | null>;
   openOperations(): Promise<OpenOperation[]>;
+  recoveryReport(): Promise<string[]>;
   resolveOperation(
     operation: number,
     action: ResolveAction,
@@ -52,8 +53,9 @@ export class Routing {
   message = $state<Message | null>(null);
   /** Photos waiting for the operator to confirm the reject. */
   confirming = $state<Target[] | null>(null);
-  /** A print that stopped halfway: the operator sends the rest or
-   * cancels. */
+  /** An operation waiting for the operator: a print that stopped
+   * halfway (send the rest or cancel), or a reject or undo whose files
+   * are not all in one place (fixed by hand, then dismissed). */
   unfinished = $state<OpenOperation | null>(null);
 
   constructor(private readonly api: RoutingApi) {}
@@ -142,19 +144,21 @@ export class Routing {
     return done;
   }
 
-  /** Looks for a print that stopped halfway (after a failure, and when
-   * the app starts). */
+  /** Looks for an operation waiting for the operator (after a failure,
+   * and when the app starts), and says what startup recovery did. */
   async check(): Promise<void> {
     try {
+      const recovered = await this.api.recoveryReport();
+      if (recovered.length > 0)
+        this.message = { text: recovered.join(" "), error: false };
       const open = await this.api.openOperations();
-      this.unfinished =
-        open.find((o) => o.kind === "print" && o.state === "attention") ?? null;
+      this.unfinished = open.find((o) => o.state === "attention") ?? null;
     } catch (e) {
       this.message = { text: ApiError.from(e).message, error: true };
     }
   }
 
-  /** The operator chose for the unfinished print; whether it is
+  /** The operator chose for the unfinished operation; whether it is
    * resolved (the photo may have left Review). */
   async resolve(action: ResolveAction): Promise<boolean> {
     const op = this.unfinished;
@@ -168,7 +172,9 @@ export class Routing {
         text:
           (action === "finish"
             ? `Sent the remaining copies of ${op.photo_name}; it moved to Completed.`
-            : `Cancelled printing ${op.photo_name}; it is still in Review.`) +
+            : action === "cancel"
+              ? `Cancelled printing ${op.photo_name}; it is still in Review.`
+              : `Marked the ${op.kind} of ${op.photo_name} as fixed.`) +
           (r.consumed.length > 0
             ? ` Already taken by the printer: ${r.consumed.join(", ")}.`
             : ""),

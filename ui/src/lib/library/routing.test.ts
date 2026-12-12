@@ -34,6 +34,7 @@ function api(failOn?: number) {
     openOperations: vi.fn<RoutingApi["openOperations"]>(async () => [
       unfinished,
     ]),
+    recoveryReport: vi.fn<RoutingApi["recoveryReport"]>(async () => []),
     resolveOperation: vi.fn<RoutingApi["resolveOperation"]>(async (op) => ({
       operation: op,
       file_names: [],
@@ -147,6 +148,33 @@ describe("Routing", () => {
     expect(routing.message?.text).toBe(
       "Cancelled printing IMG_2.JPG; it is still in Review. Already taken by the printer: IMG_2_001.JPG.",
     );
+  });
+
+  it("says what recovery did and offers to dismiss a reject fixed by hand", async () => {
+    const backend = api();
+    const stuck = {
+      ...unfinished,
+      operation: 9,
+      kind: "reject" as const,
+      copies: null,
+      delivered: 0,
+      error: "IMG_1.JPG was not found.",
+    };
+    backend.recoveryReport.mockResolvedValueOnce([
+      "Finished rejecting IMG_3.JPG after an unexpected stop.",
+    ]);
+    backend.openOperations.mockResolvedValueOnce([stuck]);
+    const routing = new Routing(backend);
+
+    await routing.check();
+
+    expect(routing.message?.text).toBe(
+      "Finished rejecting IMG_3.JPG after an unexpected stop.",
+    );
+    expect(routing.unfinished).toEqual(stuck);
+    expect(await routing.resolve("dismiss")).toBe(true);
+    expect(backend.resolveOperation).toHaveBeenCalledWith(9, "dismiss");
+    expect(routing.unfinished).toBeNull();
   });
 
   it("explains an undone print whose copies were taken", async () => {
