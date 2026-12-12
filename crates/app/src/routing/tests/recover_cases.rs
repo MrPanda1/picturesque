@@ -115,11 +115,23 @@ fn a_reject_whose_file_is_lost_waits_and_can_be_marked_fixed() {
         assert!(resolve(&api, op, refused).is_err(), "{refused}");
     }
 
+    // Still missing: dismissing it is refused, and says where it is.
+    let refused = resolve(&api, op, "dismiss").unwrap_err();
+    assert!(
+        refused.message.contains("IMG_1.JPG was not found"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(operations(&world)[0].state, OperationState::Attention);
+    // The operator puts it back in Review by hand.
+    world.fs.write(Path::new("/review/IMG_1.JPG"), b"jpeg one");
+
     resolve(&api, op, "dismiss").unwrap();
 
     let closed = &operations(&world)[0];
     assert_eq!(closed.state, OperationState::Failed);
-    assert_eq!(closed.error.as_deref(), Some(error));
+    let history = closed.error.as_deref().unwrap();
+    assert!(history.contains("it is still in Review"), "{history}");
     assert_eq!(api.call("open_operations", json!({})).unwrap(), json!([]));
     reject(&api, id(&world, "sub/IMG_3.JPG")).unwrap();
 }

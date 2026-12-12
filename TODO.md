@@ -97,10 +97,12 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Print: no copy published → originals back, our staged copies removed, `failed`. Some published and every original in Completed → commit, taken copies listed. Otherwise originals back in Review, checked staged copies kept, `attention` ("k of N copies reached the Print folder before the app stopped"); finish/cancel apply and finish never re-copies a published step.
   - Undo of a print: originals all in Review → remove our copies still in Print, commit (print `undone`); else originals back to Completed, `failed`.
   - Partials swept only at journaled names, only when ours (hash, or shorter than our file) and only once every file is complete elsewhere. Recovery is idempotent: tested with a crash at every write, then at every write of recovery.
-  - `resolve_operation` `dismiss` closes an `attention` reject/undo fixed by hand (`failed`, error kept); refused for a print. The UI shows a dialog with "I've fixed it".
+  - `resolve_operation` `dismiss` re-runs recovery on an `attention` reject/undo: closed (`failed`) when its files are back, committed when all moved forward, else refused with where each file is; refused for a print. The UI shows a dialog with "I've fixed it".
+  - Recovery settles every open op (`running` and `attention`) at startup: a crash inside Finish is committed or put back; a reject waiting for an unplugged drive closes when it is back. A waiting print stays `attention` with a fresh message and no report line. A recovered commit keeps its report line as history.
+  - Finish refuses once a cancel was started (a copy step `skipped`); Cancel journals each step `skipped` before removing its copies, re-checks skipped steps, never touches the originals and says where they are. Finish alone requires the originals in Review.
+  - A `planned` copy step's Staging temp (journal-reserved, app-owned folder) is removed whatever its hash: a torn full-size copy no longer blocks Finish.
   - `recovery_report` returns what recovery did once; the review screen shows it in the banner.
   - Open: recovery runs only at app start, not when another folder is opened (a crash cannot happen between). A recovery step that fails (a locked file) leaves the op `attention` rather than retrying; the operator fixes and dismisses (or, for a print, finish/cancel).
-  - Open: recovery reconciles `running` ops only. A crash while finishing or cancelling an `attention` print leaves it `attention` with files possibly half-moved to Completed; finish then refuses ("not in Review") until the operator moves them back. Settling `attention` prints at startup too would close this.
 - [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
 - [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption

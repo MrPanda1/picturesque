@@ -61,10 +61,14 @@ Reject folder, otherwise the photo is put back in Review. Leftover
 ``.picturesque-partial`` copies of the photo are removed; other files
 are never touched.
 
-If a file cannot be found or put back (it was moved meanwhile, or another
-file took its name), a dialog says where each file is. Move them back
-together by hand and choose **I've fixed it**; until then Print, Reject
-and Undo wait.
+If a file cannot be found or put back (it was moved meanwhile, another
+file took its name, or its drive was unplugged), a dialog says where each
+file is. Move them back together by hand and choose **I've fixed it**; the
+app checks the files again and closes it, or keeps the dialog open with
+where each file still is. When every file is back in Review the photo is
+still to review; when every file is in Reject the reject counts as done
+and can be undone. Until then Print, Reject and Undo wait. A drive that is
+back by the next start is settled then without asking.
 
 Undo
 ----

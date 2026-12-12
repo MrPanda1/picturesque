@@ -1,5 +1,7 @@
-//! Startup recovery (ADR-0020): every operation a crash left `running` is
-//! reconciled with the files, before the first scan of Review.
+//! Startup recovery (ADR-0020): every open operation, `running` (a crash
+//! stopped it) or `attention` (it waits for the operator, and a crash may
+//! have stopped finishing or cancelling it), is reconciled with the
+//! files, before the first scan of Review. Dismiss reuses it.
 //!
 //! Roll-backs are not journaled, so file states only say how far the
 //! forward move got: each file is found by its hash at its source and
@@ -28,18 +30,17 @@ enum Settled {
 }
 
 impl RoutingService {
-    /// Reconciles every `running` operation with the files. Returns what
-    /// it did, one line per operation, for the operator.
+    /// Reconciles every open operation with the files. Returns what it
+    /// did, one line per operation, for the operator.
     pub fn recover(&self) -> Vec<String> {
         let _one = Self::lock();
         let open = match self.journal.open_operations() {
             Ok(open) => open,
             Err(e) => return vec![format!("Could not check for interrupted actions: {e}.")],
         };
-        let running = open.into_iter().filter(|op| op.state == Running);
-        running
-            .map(|op| {
-                self.recover_op(&op).unwrap_or_else(|e| {
+        open.into_iter()
+            .filter_map(|op| {
+                let line = self.recover_op(&op).unwrap_or_else(|e| {
                     let moves: Vec<&FileStep> = moves(&op).collect();
                     let message = format!(
                         "The interrupted {} of {} could not be finished ({e}): {}.",
@@ -51,21 +52,28 @@ impl RoutingService {
                     // next start.
                     let _ = self.journal.set_state(op.id, Attention, Some(&message));
                     message
-                })
+                });
+                // One already waiting that still waits: its dialog says it.
+                let waits = |o: &Operation| o.state == Attention;
+                let still = self.journal.operation(op.id).ok().flatten();
+                (!(waits(&op) && still.as_ref().is_some_and(waits))).then_some(line)
             })
             .collect()
     }
 
-    fn recover_op(&self, op: &Operation) -> Result<String, String> {
+    /// Settles `op` with its files: closed, committed, or `attention`
+    /// with a fresh message saying where its files are.
+    pub(super) fn recover_op(&self, op: &Operation) -> Result<String, String> {
         let name = &op.photo_name;
         let fix = "Move them back together by hand, then choose I've fixed it.";
         match op.kind {
             OperationKind::Print => self.recover_print(op),
             OperationKind::Reject => match self.settle(op, true)? {
                 Settled::Forward => {
-                    self.commit(op.id)?;
+                    let message = format!("Finished rejecting {name} after an unexpected stop.");
+                    self.committed(op, &message)?;
                     self.forget_moved(op);
-                    Ok(format!("Finished rejecting {name} after an unexpected stop."))
+                    Ok(message)
                 }
                 Settled::Back => self.close(
                     op,
@@ -86,14 +94,12 @@ impl RoutingService {
                 match self.settle(op, true)? {
                     Settled::Forward => {
                         let consumed = self.remove_left_copies(op)?;
-                        let taken = taken(&consumed);
-                        self.journal
-                            .set_state(op.id, Committed, taken.as_deref())
-                            .map_err(|e| e.to_string())?;
-                        Ok(format!(
+                        let message = format!(
                             "Finished undoing {doing} {name} after an unexpected stop; it is back in Review.{}",
-                            taken.map(|t| format!(" {t}")).unwrap_or_default()
-                        ))
+                            taken(&consumed)
+                        );
+                        self.committed(op, &message)?;
+                        Ok(message)
                     }
                     Settled::Back => self.close(
                         op,
@@ -124,8 +130,10 @@ impl RoutingService {
             .map(|f| self.may_be_published(f) || self.in_print(f))
             .collect();
         let k = published.iter().filter(|p| **p).count();
+        // A cancel that stopped: its copies may be gone because of us.
+        let cancelling = copies.iter().any(|f| f.state == FileState::Skipped);
         // The originals move only once every copy is in Print.
-        let every = k > 0 && k == copies.len();
+        let every = k > 0 && k == copies.len() && !cancelling;
         match self.settle(op, every)? {
             Settled::Stuck(places) => self.attention(
                 op,
@@ -133,12 +141,7 @@ impl RoutingService {
             ),
             Settled::Back if k == 0 => {
                 for f in &copies {
-                    // Planned first: a staged step whose copy is gone
-                    // would count as published.
-                    if f.state != FileState::Planned {
-                        self.mark(op.id, f, FileState::Planned)?;
-                    }
-                    self.sweep_temp(f, true)?;
+                    self.unstage(op.id, f, true)?;
                 }
                 self.close(
                     op,
@@ -151,12 +154,23 @@ impl RoutingService {
                         self.mark_sent(op.id, f)?;
                     } else {
                         // Checked staged copies stay for Send the remaining.
-                        self.sweep_temp(f, false)?;
+                        self.unstage(op.id, f, false)?;
                     }
                 }
+                if cancelling {
+                    return self.attention(
+                        op,
+                        format!("Cancelling the print of {name} was interrupted; the original is in Review. Choose Cancel print again."),
+                    );
+                }
+                let when = if op.state == Running {
+                    " before the app stopped"
+                } else {
+                    ""
+                };
                 self.attention(
                     op,
-                    format!("{k} of {n} copies of {name} reached the Print folder before the app stopped; the original is in Review. Choose Send the remaining or Cancel print."),
+                    format!("{k} of {n} copies of {name} reached the Print folder{when}; the original is in Review. Choose Send the remaining or Cancel print."),
                 )
             }
             Settled::Forward => {
@@ -166,15 +180,13 @@ impl RoutingService {
                         consumed.push(f.dst.as_deref().map(file_name).unwrap_or_default());
                     }
                 }
-                let taken = taken(&consumed);
-                self.journal
-                    .set_state(op.id, Committed, taken.as_deref())
-                    .map_err(|e| e.to_string())?;
-                self.forget_moved(op);
-                Ok(format!(
+                let message = format!(
                     "Finished printing {name} after an unexpected stop: {n} of {n} copies reached the Print folder and it moved to Completed.{}",
-                    taken.map(|t| format!(" {t}")).unwrap_or_default()
-                ))
+                    taken(&consumed)
+                );
+                self.committed(op, &message)?;
+                self.forget_moved(op);
+                Ok(message)
             }
         }
     }
@@ -229,16 +241,25 @@ impl RoutingService {
         }
     }
 
-    /// Removes a copy step's staged copy: any of ours when `all`, else
-    /// only one cut short (a checked copy stays to be sent).
-    fn sweep_temp(&self, f: &FileStep, all: bool) -> Result<(), String> {
-        let Some(temp) = f.temp.as_deref() else {
-            return Ok(());
-        };
-        if all || !self.holds(temp, &f.hash) {
-            self.sweep(temp, f)?;
+    /// Clears copy step `f`'s Staging name: any of our copies there when
+    /// `all`, else only one that is not checked (a checked copy stays to
+    /// be sent). The step is `planned` first, so a gone staged copy never
+    /// counts as published; a step a cancel skipped stays skipped while
+    /// the print is open. A `planned` step's name was reserved by the
+    /// journal in our own Staging folder, so whatever is there is a copy
+    /// we tore (it may be full size): it is removed whatever its hash.
+    fn unstage(&self, op: i64, f: &FileStep, all: bool) -> Result<(), String> {
+        let temp = f.temp.as_deref().filter(|t| self.fs.exists(t));
+        let remove = temp.is_some_and(|t| all || !self.holds(t, &f.hash));
+        let planned = f.state == FileState::Planned;
+        if !planned && (all || (remove && f.state != FileState::Skipped)) {
+            self.mark(op, f, FileState::Planned)?;
         }
-        Ok(())
+        match temp {
+            Some(t) if remove && planned => self.fs.remove_file(t),
+            Some(t) if remove => self.sweep(t, f),
+            _ => Ok(()),
+        }
     }
 
     /// Whether Print holds copy step `f` as we wrote it.
@@ -247,10 +268,11 @@ impl RoutingService {
     }
 
     /// A copy that may be in Print is `done` while Print holds it, so it
-    /// is never sent again; whether it is still there.
+    /// is never sent again; whether it is still there. A step a cancel
+    /// skipped stays skipped: only Cancel print can close the print.
     fn mark_sent(&self, op: i64, f: &FileStep) -> Result<bool, String> {
         let there = self.in_print(f);
-        if there && f.state != FileState::Done {
+        if there && !matches!(f.state, FileState::Done | FileState::Skipped) {
             self.mark(op, f, FileState::Done)?;
         }
         Ok(there)
@@ -279,6 +301,14 @@ impl RoutingService {
     fn mark(&self, op: i64, f: &FileStep, state: FileState) -> Result<(), String> {
         self.journal
             .set_file(op, f.seq, state)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Every file is at its destination: committed, with what recovery
+    /// did as its history.
+    fn committed(&self, op: &Operation, message: &str) -> Result<(), String> {
+        self.journal
+            .set_state(op.id, Committed, Some(message))
             .map_err(|e| e.to_string())
     }
 
@@ -319,12 +349,16 @@ impl RoutingService {
     }
 }
 
-fn moves(op: &Operation) -> impl Iterator<Item = &FileStep> {
+pub(super) fn moves(op: &Operation) -> impl Iterator<Item = &FileStep> {
     op.files.iter().filter(|f| f.action == FileAction::Move)
 }
 
-/// The history line for copies the printer had already taken.
-fn taken(consumed: &[String]) -> Option<String> {
-    (!consumed.is_empty())
-        .then(|| format!("Already taken by the printer: {}.", consumed.join(", ")))
+/// The sentence for copies the printer had already taken, with a leading
+/// space; empty when there are none.
+fn taken(consumed: &[String]) -> String {
+    if consumed.is_empty() {
+        String::new()
+    } else {
+        format!(" Already taken by the printer: {}.", consumed.join(", "))
+    }
 }

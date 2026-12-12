@@ -2,11 +2,14 @@
 //! print that stopped after some copies reached Print, or marking a
 //! reject or undo fixed by hand (ADR-0020).
 
+use super::recover::moves;
 use super::{
     OpenOperation, ResolveAction, ResolveResult, RoutingError, RoutingService, check_unchanged,
     file_name,
 };
-use crate::ports::journal::{FileAction, FileState, Operation, OperationKind, OperationState};
+use crate::ports::journal::{
+    FileAction, FileState, FileStep, Operation, OperationKind, OperationState,
+};
 
 impl RoutingService {
     /// Copies of a print that reached (or may have reached) the Print
@@ -54,7 +57,9 @@ impl RoutingService {
             )));
         }
         // A reject or undo that could not be put back together: the
-        // operator fixed its files by hand and says so.
+        // operator fixed its files by hand and says so. Recovery checks
+        // where they are now and closes it (or commits it, when they were
+        // moved forward); still not in one place, it stays waiting.
         if op.kind != OperationKind::Print {
             if action != ResolveAction::Dismiss {
                 return Err(RoutingError::Failed(format!(
@@ -63,8 +68,11 @@ impl RoutingService {
                     op.photo_name
                 )));
             }
-            self.journal
-                .set_state(op.id, OperationState::Failed, op.error.as_deref())?;
+            let message = self.recover_op(&op).map_err(RoutingError::Failed)?;
+            let still = self.journal.operation(id)?.map(|o| o.state);
+            if still == Some(OperationState::Attention) {
+                return Err(RoutingError::Failed(message));
+            }
             return Ok(ResolveResult {
                 operation: id,
                 file_names: Vec::new(),
@@ -81,22 +89,35 @@ impl RoutingService {
         if action == ResolveAction::Dismiss {
             return Err(not_dismissed());
         }
-        // A move to Completed that could not be put back: the operator
-        // moves the files back first (the error says where they are).
-        if let Some(f) = op
-            .files
-            .iter()
-            .find(|f| f.action == FileAction::Move && !self.fs.exists(&f.src))
-        {
-            return Err(RoutingError::Failed(format!(
-                "Could not resolve the print of {}: {} is not in Review. {}",
-                op.photo_name,
-                file_name(&f.src),
-                op.error.as_deref().unwrap_or_default()
-            )));
-        }
         match action {
             ResolveAction::Finish => {
+                // A cancel that stopped may have removed copies from
+                // Print: they must not count as sent.
+                if op
+                    .files
+                    .iter()
+                    .any(|f| f.action == FileAction::Copy && f.state == FileState::Skipped)
+                {
+                    return Err(RoutingError::Failed(format!(
+                        "Cancelling the print of {} was started; cancel it again.",
+                        op.photo_name
+                    )));
+                }
+                // A move to Completed that could not be put back: the
+                // operator moves the files back first.
+                if let Some(f) = op
+                    .files
+                    .iter()
+                    .find(|f| f.action == FileAction::Move && !self.fs.exists(&f.src))
+                {
+                    let moves: Vec<&FileStep> = moves(&op).collect();
+                    return Err(RoutingError::Failed(format!(
+                        "Could not send the remaining copies of {}: {} is not in Review ({}). Move it back to Review, or cancel the print.",
+                        op.photo_name,
+                        file_name(&f.src),
+                        self.places(&moves)
+                    )));
+                }
                 // The originals must still be what was printed: a rename
                 // to Completed on the same drive checks nothing.
                 for f in op.files.iter().filter(|f| f.action == FileAction::Move) {
@@ -136,19 +157,24 @@ impl RoutingService {
         }
     }
 
-    /// Removes our copies still in Print and our staged copies; the
-    /// original stays in Review.
+    /// Removes our copies still in Print and our staged copies. The
+    /// originals are never touched: the history says where they are.
     fn cancel(&self, op: &Operation) -> Result<ResolveResult, RoutingError> {
         let name = &op.photo_name;
         let mut consumed = Vec::new();
-        // A step already skipped was dealt with by a cancel that stopped.
-        let copies = op
-            .files
-            .iter()
-            .filter(|f| f.action == FileAction::Copy && f.state != FileState::Skipped);
+        // Each step is journaled `skipped` before its files are touched, so
+        // a cancel that stops is never taken for copies the printer took
+        // (Finish refuses it; recovery asks to cancel again). A step
+        // already skipped is checked again: removing our copy twice does
+        // nothing.
+        let copies = op.files.iter().filter(|f| f.action == FileAction::Copy);
         for f in copies {
             // Decided before the staged copy is removed below.
             let published = self.may_be_published(f);
+            let skipped = f.state == FileState::Skipped;
+            if !skipped {
+                self.journal.set_file(op.id, f.seq, FileState::Skipped)?;
+            }
             if let Some(temp) = &f.temp {
                 self.remove_ours(temp, &f.hash).map_err(|reason| {
                     RoutingError::Failed(format!(
@@ -160,26 +186,30 @@ impl RoutingService {
             let (true, Some(dst)) = (published, f.dst.as_deref()) else {
                 continue;
             };
-            // Missing, replaced, or held open by the printer software:
-            // it is the printer's now (hard rule 3).
-            if !matches!(self.remove_ours(dst, &f.hash), Ok(true)) {
+            // Missing, replaced, or held open by the printer software: it
+            // is the printer's now (hard rule 3). Gone after an earlier
+            // skip: we may have removed it ourselves.
+            if !matches!(self.remove_ours(dst, &f.hash), Ok(true)) && !skipped {
                 consumed.push(file_name(dst));
             }
-            // Not in Print any more because of us, or the printer's.
-            self.journal.set_file(op.id, f.seq, FileState::Skipped)?;
         }
-        self.journal.set_state(
-            op.id,
-            OperationState::Failed,
-            Some(&if consumed.is_empty() {
-                "Cancelled by the operator.".to_owned()
-            } else {
-                format!(
-                    "Cancelled by the operator; already taken by the printer: {}.",
-                    consumed.join(", ")
-                )
-            }),
-        )?;
+        let mut message = if consumed.is_empty() {
+            "Cancelled by the operator.".to_owned()
+        } else {
+            format!(
+                "Cancelled by the operator; already taken by the printer: {}.",
+                consumed.join(", ")
+            )
+        };
+        let moves: Vec<&FileStep> = moves(op).collect();
+        if moves.iter().any(|f| !self.holds(&f.src, &f.hash)) {
+            message.push_str(&format!(
+                " The original is not all in Review: {}.",
+                self.places(&moves)
+            ));
+        }
+        self.journal
+            .set_state(op.id, OperationState::Failed, Some(&message))?;
         Ok(ResolveResult {
             operation: op.id,
             file_names: Vec::new(),

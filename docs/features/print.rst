@@ -60,13 +60,18 @@ If it stops after some copies reached Print, or the photo cannot be moved
 to Completed, the photo stays in Review and a dialog asks what to do:
 
 - **Send the remaining** sends only the copies not in Print yet, then
-  moves the photo to Completed. Copies are never sent twice.
-- **Cancel print** removes our copies that are still in Print and leaves
-  the photo in Review. Copies the printer already took cannot be taken
-  back; the message lists them.
+  moves the photo to Completed. Copies are never sent twice. It needs
+  every file of the photo in Review, unchanged.
+- **Cancel print** removes our copies that are still in Print and our
+  staged copies. It never moves the photo: it stays in Review, and if a
+  file of it is no longer there the message says where it is. Copies the
+  printer already took cannot be taken back; the message lists them.
 
 Until you choose, Print, Reject and Undo wait. The dialog comes back when
-the app starts again.
+the app starts again. If the app stopped while sending the remaining
+copies, it settles the print when it starts, like any interrupted print;
+if it stopped while cancelling, only **Cancel print** is offered again, so
+a copy we removed is never counted as printed.
 
 After an unexpected stop
 ------------------------

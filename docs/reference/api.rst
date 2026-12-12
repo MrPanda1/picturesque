@@ -150,14 +150,18 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    ``{ "operation": 14, "action": "finish" }``, ``"cancel"`` or
    ``"dismiss"``, for an operation in ``attention``. A print is finished or
    cancelled; a reject or undo whose files the operator put back together
-   by hand is dismissed (closed as ``failed``, its message kept), which a
-   print refuses. Finish refuses unless the originals in Review are
-   unchanged, then sends the copies that never reached Print (keeping
+   by hand is dismissed, which a print refuses. Dismiss checks the files
+   again as startup recovery does: all back at their sources closes it
+   (``failed``), all at their destinations commits it, otherwise it stays
+   ``attention`` and the error says where each file is. Finish refuses
+   after a cancel was started (cancel again), or unless the originals in
+   Review are unchanged, then sends the copies that never reached Print (keeping
    checked staged copies, else copying the original) and moves the photo
    to Completed; a copy that may already have reached Print is never sent
    again. Cancel removes our copies still in Print (only when they hold
-   the bytes we wrote) and our staged copies, and leaves the photo in
-   Review. Returns ``{ "operation": 14, "file_names": [...],
+   the bytes we wrote) and our staged copies; it never touches the
+   originals, and its history line says where they are when one is not in
+   Review. An interrupted cancel can be repeated. Returns ``{ "operation": 14, "file_names": [...],
    "completed_name": "IMG_0001.JPG", "consumed": [] }``; ``consumed`` lists
    our copies already taken by the printer.
    Dismiss returns empty lists. Other operations and actions are

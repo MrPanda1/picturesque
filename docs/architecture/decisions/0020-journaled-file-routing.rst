@@ -187,7 +187,9 @@ Consequences
 
 - **Startup recovery** (``routing/recover.rs``) runs once when the app
   starts, before the first scan of Review, under the routing lock. For
-  each ``running`` operation it finds every ``move`` file by its hash at
+  every open operation, ``running`` or ``attention`` (a crash may have
+  stopped finishing or cancelling a print, or a drive was missing at an
+  earlier start), it finds every ``move`` file by its hash at
   ``src`` and ``dst``, whatever its journaled state says. A file with
   another hash at one of those names is not ours and is never touched.
 
@@ -203,13 +205,19 @@ Consequences
     published by the rule above, or when Print holds our hash. None
     published: originals back in Review, our staged copies removed (each
     step reset to ``planned`` first, so a later recovery does not count
-    it published), ``failed``. Some published, and every original
+    it published), ``failed``. A ``planned`` step's Staging name is
+    reserved by the journal in our own Staging folder, so whatever is
+    there (a torn copy may be full size) is removed whatever its hash. Some published, and every original
     complete in Completed: published copies still in Print become
     ``done``, missing ones are named in the error as taken by the
     printer, commit. Otherwise: originals back in Review, checked staged
-    copies kept, ``attention`` with "k of N copies reached the Print
-    folder before the app stopped"; finish and cancel then apply, and
-    finish never re-copies a published step.
+    copies kept (a step whose staged copy is swept is reset to
+    ``planned`` first), ``attention`` with "k of N copies reached the
+    Print folder"; finish and cancel then apply, and finish never
+    re-copies a published step. A print already in ``attention`` with its
+    originals in Review stays so, untouched, with a fresh message and no
+    report line. A copy step ``skipped`` means a cancel was started: the
+    print is never committed and only cancel is offered.
   - **Undo of a print:** every original back in Review: remove our copies
     still in Print (the rest listed as taken), commit (which marks the
     print ``undone``). Otherwise the originals go back to Completed and
@@ -227,6 +235,9 @@ Consequences
   A recovery step that fails (a locked file) leaves the operation in
   ``attention``.
 
+  A recovered commit keeps its report sentence as the operation's
+  error text, so history shows it was recovered.
+
   What recovery did, one sentence per operation ("Finished rejecting
   IMG_0001.JPG after an unexpected stop."), is kept in memory and read
   once by ``recovery_report``; the review screen shows it in its banner.
@@ -234,8 +245,18 @@ Consequences
 
 - An ``attention`` reject or undo still blocks every action. After the
   operator puts its files back together by hand, ``resolve_operation``
-  with ``dismiss`` closes it (``failed``, its error kept as history).
-  A print cannot be dismissed: only finish or cancel.
+  with ``dismiss`` re-runs recovery on it under the lock: all back at
+  their sources closes it (``failed``), all at their destinations commits
+  it (so an undo's target is ``undone`` and a reject stays undoable);
+  still not in one place, it is refused with where each file is. A print
+  cannot be dismissed: only finish or cancel.
+- **Finish** requires every original in Review, unchanged, and refuses
+  once a cancel was started (any copy step ``skipped``). **Cancel** never
+  touches originals, so it is allowed when one is gone (its history line
+  says where they are); it journals each copy step ``skipped`` before
+  removing its files, and checks steps already skipped again
+  (``remove_ours`` is idempotent), so an interrupted cancel is repeated,
+  and a copy we removed is not reported as taken by the printer.
 - Removing our copy from Print (cancel, undo) hashes the file, then
   deletes it. Accepted: on Windows the hash read can briefly block
   printer software that opens the file exclusively at that moment (it

@@ -112,10 +112,12 @@ pub enum ResolveAction {
     /// Send the copies that did not reach Print, then move the original
     /// to Completed.
     Finish,
-    /// Remove our copies still in Print; the original stays in Review.
+    /// Remove our copies still in Print; the originals are not touched.
     Cancel,
     /// A reject or undo whose files the operator put back in place by
-    /// hand: it is closed (`failed`, its message kept). Not for a print.
+    /// hand: its files are checked again and it is closed (`failed`) or
+    /// committed; refused while they are still not in one place. Not for
+    /// a print.
     Dismiss,
 }
 
