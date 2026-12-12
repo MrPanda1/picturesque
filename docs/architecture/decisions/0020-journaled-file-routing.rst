@@ -204,8 +204,8 @@ Consequences
   from being picked again.
 - One instance per data folder: two processes would share the journal,
   and the in-process lock does not cover that. Each entry point takes an
-  exclusive ``fs4`` lock on ``picturesque.lock`` next to the catalog for
-  its lifetime (``picturesque_infra::instance``); a second desktop app
+  exclusive lock (std ``File::try_lock``) on ``picturesque.lock`` next
+  to the catalog for its lifetime (``picturesque_infra::instance``); a second desktop app
   shows "Picturesque is already running." and exits, a second dev server
   fails to start.
 - The journal grows with every action; it is small (one row per file) and
