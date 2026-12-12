@@ -57,6 +57,9 @@ When it cannot
 If something fails before any copy reached Print (a folder is missing or
 read-only, the disk is full, the photo changed, Staging is on another
 drive), nothing changes: the photo stays in Review and a message says why.
+Print checks free space first: when the drive of Staging (and Print) has
+no room for the copies, or the drive of Completed has no room for the
+photo on another drive, it refuses before writing anything.
 
 If it stops after some copies reached Print, or the photo cannot be moved
 to Completed, the photo stays in Review and a dialog asks what to do:

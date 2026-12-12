@@ -38,6 +38,11 @@ Reading or analysis is paused because a disk is full
    work continues on its own within a few seconds. Deleting the thumbnail
    cache is safe and frees space on the system disk.
 
+The review screen says *Importing paused: the Review folder … cannot be read*
+   Its drive was unplugged, or its permissions changed. The photos already
+   shown stay, but Print and Reject refuse until it is back. Reconnect the
+   drive; within a few seconds the notice goes and new photos are picked up.
+
 New photos in the folder show up late
    The pipeline log says *Cannot watch … for new photos* when the system
    refuses to watch the folder. The folder is still scanned every few

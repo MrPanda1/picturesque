@@ -110,8 +110,14 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - A photo rewritten after it was catalogued replaces its stale catalog row (it used to fail "in the catalog but cannot be found" and block Print/Reject forever).
   - `drop_missing` re-reads the journal before removing anything, so a Reject/Print starting mid-scan keeps its photo; it checks against the listed paths (no `exists()` per photo) and mtimes come from the listing. Paths compare case-insensitively on Windows. Settle delay is `PipelineDeps::settle` (no `cfg!(test)`); `resolve_operation` requests a scan.
   - Open: `in_use` is always false off Windows (no sharing modes); a camera that leaves an embedded thumbnail's EOI in the last 64 KiB of a cut file passes the check (`ponytail:` in `core::media::jpeg_complete`).
-- [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
-- [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption
+- [x] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
+  - Audited per action in `docs/development/error-handling.rst` (failure × Print / Reject / Undo / Finish-Cancel / scan / recovery, with the test for each cell).
+  - Print refuses up front when the drive of Staging (and Print) lacks room for N copies, or the drive of Completed lacks room for the photo when it is copied there (`routing/checks.rs`, `available_space`); a drive whose free space cannot be read is left to the copy, which still fails safely.
+  - A file or the whole Review folder gone (moved, drive unplugged) is refused with "… Nothing was moved." instead of "no longer in Review … It is still in Review.". Undo's folder checks now say where the photo is ("It is still in the Reject/Completed folder"); a copy that cannot enter Print names the file; Cancel blocked by a staged copy says what to do.
+  - A Review folder unplugged or unreadable shows *Importing paused: the Review folder … cannot be read …* on the review screen (`import-paused`), even with nothing queued; once it is back the notice clears, the watch is renewed and the folder is scanned.
+  - Open: real Windows error texts other than sharing violation, disk full and permission denied show the OS text; check on a clean install (Phase 5).
+- [x] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption
+  - Gaps filled in `routing/tests/errors.rs` and `pipeline/tests/sources.rs` (up-front space, read-only Staging/Print/Review, unplugged Review, undo disk full and undeletable across volumes, undo print locked/moved/read-only/full, Finish with a full disk, Cancel blocked, Completed and Review collisions on print and its undo). `MemFs::set_space_unknown` and `set_readable` added.
 
 ## Phase 5 — Packaging and deployment
 
