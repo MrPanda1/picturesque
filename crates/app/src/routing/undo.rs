@@ -44,6 +44,8 @@ impl RoutingService {
         let fail = |reason: String| {
             RoutingError::Failed(format!("Could not undo {doing} {name}: {reason}."))
         };
+        // Once its files are known to be there, the message says so.
+        let fail_held = |reason: String| fail(format!("{reason}. It is still in {held}"));
         let mut back: Vec<(&Path, &Path, u64, ContentHash)> = Vec::new();
         for f in &target.files {
             let (FileAction::Move, Some(at)) = (f.action, f.dst.as_deref()) else {
@@ -66,7 +68,7 @@ impl RoutingService {
                 if let Some(path) = path
                     && relation(dir, path, cfg!(windows)) != Relation::Apart
                 {
-                    return Err(fail(format!(
+                    return Err(fail_held(format!(
                         "its folder `{}` is now the {folder} folder `{}` or overlaps it; change the folders in Settings first",
                         dir.display(),
                         path.display()
@@ -74,8 +76,8 @@ impl RoutingService {
                 }
             }
             self.fs.probe_writable_dir(dir).map_err(|reason| {
-                fail(format!(
-                    "its folder `{}` cannot be used ({reason}); it may have been moved or renamed",
+                fail_held(format!(
+                    "its folder `{}` cannot be used ({reason}); check that it is still there and that you can write to it",
                     dir.display()
                 ))
             })?;
@@ -137,7 +139,7 @@ impl RoutingService {
         match self.move_all(op, &files, OperationState::Failed) {
             Ok(()) => {}
             Err(Undone::RolledBack(reason)) => {
-                return Err(fail(format!("{reason}. It is still in {held}")));
+                return Err(fail_held(reason));
             }
             Err(Undone::Stuck(message)) => {
                 return Err(RoutingError::Failed(format!(

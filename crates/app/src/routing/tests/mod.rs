@@ -13,6 +13,7 @@ use crate::settings::Settings;
 use crate::testing::{FakeMetadata, MemFs, TestWorld};
 
 mod crash;
+mod errors;
 mod failures;
 mod print;
 mod print_crash;

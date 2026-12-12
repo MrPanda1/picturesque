@@ -242,7 +242,7 @@ impl ImportPipeline {
             self.scan_failed(
                 source,
                 format!(
-                    "Cannot read import folder {}: {reason}",
+                    "Cannot read the Review folder {} ({reason}); reconnect its drive or check its permissions",
                     source.path.display()
                 ),
             );
@@ -365,6 +365,8 @@ impl ImportPipeline {
             self.log(LogLevel::Error, None, None, &message);
         }
         let _ = self.deps.store.record_scan(source.id, Some(&message));
+        // The worker says importing is paused while the folder is gone.
+        self.wake_worker();
     }
 }
 

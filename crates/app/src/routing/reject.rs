@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use picturesque_core::photo::{Photo, PhotoId};
 
 use super::moves::Undone;
-use super::{RejectResult, RoutingError, RoutingService, check_unchanged, file_name, partial};
+use super::{RejectResult, RoutingError, RoutingService, file_name, partial};
 use crate::ports::journal::{
     FileAction, FileState, FileStep, NewOperation, OperationKind, OperationState,
 };
@@ -60,13 +60,7 @@ impl RoutingService {
                 reject.display()
             ))
         })?;
-        let mut sources: Vec<(PathBuf, u64)> = Vec::new();
-        for asset in &assets {
-            let src = root.join(&asset.path);
-            let size = check_unchanged(self.fs.as_ref(), &src, &asset.hash, "the Review folder")
-                .map_err(fail)?;
-            sources.push((src, size));
-        }
+        let sources = self.check_sources(&root, &assets, &format!("reject {name}"), &fail)?;
         let named: Vec<(PathBuf, String)> = sources
             .iter()
             .map(|(src, _)| (reject.clone(), file_name(src)))

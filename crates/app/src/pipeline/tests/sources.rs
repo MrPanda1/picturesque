@@ -89,3 +89,62 @@ fn a_folder_that_cannot_be_watched_is_reported() {
     );
     p.stop();
 }
+
+#[test]
+fn an_unplugged_review_folder_is_reported_and_picked_up_again() {
+    for (case, unplug) in [
+        (
+            "drive unplugged",
+            (|w: &TestWorld| w.fs.delete_dir(Path::new("/shoot"))) as fn(&TestWorld),
+        ),
+        ("permissions changed", |w: &TestWorld| {
+            w.fs.set_unreadable("/shoot")
+        }),
+    ] {
+        let world = in_place_world();
+        let p = world.pipeline();
+        p.register_open_folder().unwrap();
+        scan_all(&p);
+        p.run_until_idle();
+        assert_eq!(world.catalog.photo_count().unwrap(), 2, "{case}");
+        let saved = world.fs.snapshot();
+        unplug(&world);
+
+        scan_all(&p);
+        p.run_until_idle();
+
+        // Nothing waits, yet the review screen is told why nothing comes.
+        let paused = p.status().paused.unwrap_or_default();
+        assert!(
+            paused.starts_with("the Review folder /shoot cannot be read ("),
+            "{case}: {paused}"
+        );
+        assert!(paused.contains("reconnect its drive"), "{case}");
+        let source = &p.sources().unwrap()[0];
+        assert!(
+            source
+                .scan_error
+                .as_deref()
+                .is_some_and(|e| e.starts_with("Cannot read the Review folder /shoot")),
+            "{case}: {:?}",
+            source.scan_error
+        );
+        // Photos already shown stay.
+        assert_eq!(world.catalog.photo_count().unwrap(), 2, "{case}");
+
+        // Plugged back in, with a new arrival.
+        for (path, bytes) in &saved {
+            world.fs.write(path, bytes);
+        }
+        world.fs.set_readable("/shoot");
+        world
+            .fs
+            .write(Path::new("/shoot/IMG_3.JPG"), b"\xFF\xD8jpg three\xFF\xD9");
+        p.run_until_idle();
+        assert!(p.status().paused.is_none(), "{case}");
+        scan_all(&p);
+        p.run_until_idle();
+        assert_eq!(world.catalog.photo_count().unwrap(), 3, "{case}");
+        assert!(p.sources().unwrap()[0].scan_error.is_none(), "{case}");
+    }
+}

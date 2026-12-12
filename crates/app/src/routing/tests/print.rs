@@ -255,11 +255,15 @@ fn refuses_before_changing_anything() {
 fn a_staging_failure_leaves_nothing_behind() {
     type Setup = fn(&TestWorld);
     let cases: [(&str, Setup, &str); 2] = [
-        // The first copy fits, the second does not.
+        // The first copy fits, the second does not; free space cannot be
+        // read, so only the copy finds the disk full.
         (
             "disk full",
-            |w| w.fs.set_space(Some(12)),
-            "the disk is full",
+            |w| {
+                w.fs.set_space_unknown();
+                w.fs.set_space(Some(12));
+            },
+            "IMG_1.JPG: the disk is full",
         ),
         (
             "original changed",

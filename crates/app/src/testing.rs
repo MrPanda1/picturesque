@@ -77,6 +77,8 @@ struct State {
     volumes: Vec<PathBuf>,
     /// Free space; `None` is unlimited. Copies use it up.
     space: Option<u64>,
+    /// Free space cannot be read (copies still use it up).
+    space_unknown: bool,
     clock: u64,
 }
 
@@ -214,6 +216,15 @@ impl MemFs {
             .insert(PathBuf::from(path));
     }
 
+    /// Makes a folder readable again.
+    pub fn set_readable(&self, path: &str) {
+        self.state
+            .lock()
+            .unwrap()
+            .unreadable
+            .remove(Path::new(path));
+    }
+
     pub fn read_only(self, path: &str) -> Self {
         self.state
             .lock()
@@ -267,6 +278,12 @@ impl MemFs {
     /// Limits free space (`None`: unlimited); copies that do not fit fail.
     pub fn set_space(&self, bytes: Option<u64>) {
         self.state.lock().unwrap().space = bytes;
+    }
+
+    /// Makes free space unreadable, so only the copy itself finds the
+    /// disk full.
+    pub fn set_space_unknown(&self) {
+        self.state.lock().unwrap().space_unknown = true;
     }
 }
 
@@ -471,7 +488,11 @@ impl FileSystem for MemFs {
     }
 
     fn available_space(&self, _path: &Path) -> Result<u64, String> {
-        Ok(self.state.lock().unwrap().space.unwrap_or(u64::MAX))
+        let s = self.state.lock().unwrap();
+        if s.space_unknown {
+            return Err("unknown".into());
+        }
+        Ok(s.space.unwrap_or(u64::MAX))
     }
 }
 

@@ -89,6 +89,19 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
+  it("says on the review screen why new photos stopped coming", async () => {
+    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    const reason =
+      "the Review folder /media/card cannot be read (it does not exist); reconnect its drive or check its permissions. Photos already shown stay";
+    pipelineStatus.mockResolvedValue({ ...idle, paused: reason });
+
+    render(App);
+
+    expect(await screen.findByTestId("import-paused")).toHaveTextContent(
+      `Importing paused: ${reason}.`,
+    );
+  });
+
   it("asks for a folder when none is open", async () => {
     appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
 

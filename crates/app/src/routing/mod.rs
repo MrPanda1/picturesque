@@ -7,6 +7,7 @@
 //! where it was. Nothing is ever overwritten, and a source is never
 //! removed before its copy is checked.
 
+mod checks;
 mod moves;
 mod print;
 mod recover;

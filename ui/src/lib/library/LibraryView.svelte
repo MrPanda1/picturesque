@@ -36,6 +36,9 @@
     /** What to set before printing or rejecting; `null` when every
      * folder is chosen. */
     outputsMissing?: string | null;
+    /** Why new photos are not coming in (the Review folder cannot be
+     * read, the catalog disk is full); `null` when they are. */
+    importPaused?: string | null;
     /** Opens Settings. */
     onsettings?: () => void;
     /** After an action in the loupe, show the next photo (else close). */
@@ -59,6 +62,7 @@
     analysis = new AnalysisProgress(api),
     openFolder,
     outputsMissing = null,
+    importPaused = null,
     onsettings,
     autoAdvance = true,
     confirmReject = false,
@@ -401,6 +405,15 @@
       {#if onsettings}
         <button class="small" onclick={onsettings}>Open Settings</button>
       {/if}
+    </p>
+  {/if}
+  {#if importPaused}
+    <p
+      class="outputs-notice error-text"
+      role="alert"
+      data-testid="import-paused"
+    >
+      Importing paused: {importPaused}.
     </p>
   {/if}
   {#if routing.message}

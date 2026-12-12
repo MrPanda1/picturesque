@@ -11,7 +11,7 @@ use picturesque_core::photo::PhotoId;
 
 use super::moves::Undone;
 use super::reject::files_of;
-use super::{PrintResult, RoutingError, RoutingService, check_unchanged, file_name, partial};
+use super::{PrintResult, RoutingError, RoutingService, file_name, partial};
 use crate::ports::catalog::CatalogError;
 use crate::ports::fs::{RenameError, jpeg_complete};
 use crate::ports::journal::{
@@ -104,13 +104,7 @@ impl RoutingService {
             }
             Err(reason) => return Err(fail(reason)),
         }
-        let mut sources: Vec<(PathBuf, u64)> = Vec::new();
-        for asset in &assets {
-            let src = root.join(&asset.path);
-            let size = check_unchanged(self.fs.as_ref(), &src, &asset.hash, "the Review folder")
-                .map_err(fail)?;
-            sources.push((src, size));
-        }
+        let sources = self.check_sources(&root, &assets, &format!("print {name}"), &fail)?;
         let jpeg_src = root.join(&jpeg.path);
         let jpeg_size = jpeg.size;
         // Never print a JPEG cut short (a copy that stopped halfway).
@@ -122,6 +116,20 @@ impl RoutingService {
                 )));
             }
             Err(reason) => return Err(fail(format!("{name} cannot be read ({reason})"))),
+        }
+        // Refused up front rather than stopping with some copies in Print.
+        let moved: u64 = sources.iter().map(|(_, size)| size).sum();
+        let moved = if self.fs.same_volume(&root, &completed) == Ok(true) {
+            0
+        } else {
+            moved
+        };
+        let needs = [
+            ("Staging", staging.as_path(), jpeg_size * u64::from(copies)),
+            ("Completed", completed.as_path(), moved),
+        ];
+        if let Some(reason) = self.short_of_space(&needs) {
+            return Err(fail(reason));
         }
         let names = self.print_names_for(&jpeg_src, copies as usize, &print, &staging)?;
         let named: Vec<(PathBuf, String)> = sources
@@ -376,7 +384,12 @@ impl RoutingService {
                 Err(RenameError::CrossDevice) => {
                     return Err("the Staging folder is not on the Print folder's drive".into());
                 }
-                Err(RenameError::Other(reason)) => return Err(reason),
+                Err(RenameError::Other(reason)) => {
+                    return Err(format!(
+                        "{} could not be moved into the Print folder ({reason})",
+                        file_name(temp)
+                    ));
+                }
             }
             self.journal
                 .set_file(op, f.seq, FileState::Done)

@@ -109,16 +109,19 @@ impl ImportPipeline {
         let job = match self.deps.store.next_job() {
             Ok(Some(job)) => job,
             Ok(None) => {
-                // Nothing waits, so nothing is paused.
-                if self
-                    .shared
-                    .lock()
-                    .expect("pipeline lock")
-                    .paused
-                    .take()
-                    .is_some()
-                {
+                // Nothing waits: paused only while the open folder cannot
+                // be read (its drive unplugged), so the review screen says
+                // why no new photos appear.
+                if let Some(reason) = self.open_folder().and_then(|_| self.usable_folder().err()) {
+                    self.pause(&reason, None);
+                    return false;
+                }
+                let was_paused = self.shared.lock().expect("pipeline lock").paused.take();
+                if was_paused.is_some() {
                     self.emit_progress(true);
+                    // Back: watch it again and catch up on what arrived.
+                    self.sync_watches();
+                    self.request_scan(None);
                 }
                 return false;
             }
@@ -175,7 +178,10 @@ impl ImportPipeline {
     pub(super) fn usable_folder(&self) -> Result<PathBuf, String> {
         let root = self.open_folder().ok_or("open a folder to review")?;
         self.deps.fs.list_dir(&root).map_err(|reason| {
-            format!("the folder {} is not available ({reason})", root.display())
+            format!(
+                "the Review folder {} cannot be read ({reason}); reconnect its drive or check its permissions. Photos already shown stay",
+                root.display()
+            )
         })?;
         Ok(root)
     }

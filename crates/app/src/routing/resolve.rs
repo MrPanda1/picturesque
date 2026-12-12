@@ -178,7 +178,7 @@ impl RoutingService {
             if let Some(temp) = &f.temp {
                 self.remove_ours(temp, &f.hash).map_err(|reason| {
                     RoutingError::Failed(format!(
-                        "Could not cancel printing {name}: {} cannot be removed from the Staging folder ({reason}).",
+                        "Could not cancel printing {name}: {} cannot be removed from the Staging folder ({reason}). The print still waits; close the program using it, then choose Cancel print again.",
                         file_name(temp)
                     ))
                 })?;

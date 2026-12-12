@@ -200,6 +200,7 @@
             {analysis}
             openFolder={settings === null ? undefined : settings.open_folder}
             outputsMissing={settings === null ? null : outputsNotice(settings)}
+            importPaused={pipeline.status?.paused ?? null}
             onsettings={() => (tab = "settings")}
             autoAdvance={settings?.auto_advance ?? true}
             confirmReject={settings?.confirm_reject ?? false}
