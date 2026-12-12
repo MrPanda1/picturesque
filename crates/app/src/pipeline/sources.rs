@@ -178,7 +178,26 @@ impl ImportPipeline {
     }
 
     /// Scans the requested sources (`None` = all) on the calling thread.
+    /// Photos whose files are still changing are offered by a later scan,
+    /// once they have settled.
     pub fn scan_now(&self, requests: &HashSet<Option<i64>>) {
+        self.scan(requests, true);
+    }
+
+    /// Scans as if every file had settled, for folders whose files are
+    /// known to be complete (tests and tools).
+    pub fn scan_settled(&self, requests: &HashSet<Option<i64>>) {
+        self.scan(requests, false);
+    }
+
+    /// The photo holding `path` is offered by the next scan without
+    /// waiting for it to settle: the app put it there itself, complete
+    /// (Undo).
+    pub fn trust_complete(&self, path: &Path) {
+        self.settling.lock().expect("settling lock").trust(path);
+    }
+
+    fn scan(&self, requests: &HashSet<Option<i64>>, settle: bool) {
         if self.open_folder().is_none() {
             return;
         }
@@ -196,14 +215,33 @@ impl ImportPipeline {
         self.scanning.store(true, Ordering::Release);
         self.emit_progress(true);
         for source in sources {
-            self.scan_source(&source);
+            self.scan_source(&source, settle);
         }
         self.scanning.store(false, Ordering::Release);
         self.emit_progress(true);
     }
 
-    pub(super) fn scan_source(&self, source: &ImportSource) {
+    pub(super) fn scan_source(&self, source: &ImportSource, settle: bool) {
         let fs = self.deps.fs.as_ref();
+        // Files a Print, Reject or Undo is moving are neither dropped nor
+        // offered: halfway through, a pair may look like a lone JPEG.
+        let busy: HashSet<PathBuf> = match self.deps.journal.open_operations() {
+            Ok(ops) => ops
+                .into_iter()
+                .flat_map(|op| op.files)
+                .flat_map(|f| [Some(f.src), f.temp, f.dst])
+                .flatten()
+                .collect(),
+            Err(e) => {
+                self.log(
+                    LogLevel::Error,
+                    None,
+                    None,
+                    &format!("Cannot scan {}: {e}", source.path.display()),
+                );
+                return;
+            }
+        };
         if let Err(reason) = fs.list_dir(&source.path) {
             let message = format!(
                 "Cannot read import folder {}: {reason}",
@@ -217,7 +255,7 @@ impl ImportPipeline {
         }
         let report = scan_sources(fs, std::slice::from_ref(&source.path));
         let unreadable: Vec<PathBuf> = report.unreadable.iter().map(|(p, _)| p.clone()).collect();
-        self.drop_missing(&source.path, &unreadable);
+        self.drop_missing(&source.path, &unreadable, &busy);
         for (path, reason) in &report.unreadable {
             self.log(
                 LogLevel::Warn,
@@ -227,7 +265,12 @@ impl ImportPipeline {
             );
         }
         let mut queued = 0;
+        let mut settling = self.settling.lock().expect("settling lock");
+        let mut wait: Option<Duration> = None;
         for photo in &report.photos {
+            if photo.files().any(|f| busy.contains(&f.path)) {
+                continue;
+            }
             let files: Vec<JobFile> = photo
                 .files()
                 // Sidecars are found when a photo is read, so writing one
@@ -241,6 +284,11 @@ impl ImportPipeline {
                 })
                 .collect();
             let key = photo.primary().path.clone();
+            let now = Instant::now();
+            if let Some(left) = settling.check(&key, &files, now).filter(|_| settle) {
+                wait = Some(wait.map_or(left, |w| w.min(left)));
+                continue;
+            }
             match self.deps.store.offer_job(source.id, &key, &files) {
                 Ok(Some(_)) => {
                     queued += 1;
@@ -258,6 +306,25 @@ impl ImportPipeline {
                     );
                 }
             }
+        }
+        settling.keep(
+            &report
+                .photos
+                .iter()
+                .map(|p| p.primary().path.clone())
+                .collect(),
+        );
+        drop(settling);
+        if let Some(wait) = wait {
+            // Look again once they may have settled, even if the folder
+            // reports no further change.
+            let mut shared = self.shared.lock().expect("pipeline lock");
+            let now = Instant::now();
+            shared
+                .schedule
+                .get_or_insert_with(|| Schedule::new(now))
+                .later(source.id, now + wait);
+            self.signal.notify_all();
         }
         if queued > 0 {
             self.log(

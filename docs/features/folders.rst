@@ -26,7 +26,13 @@ statistics all work on this folder. The **Activity** tab shows the
 folder's photos and log.
 
 The folder is watched: photos that arrive (from a camera, say) appear
-without reopening it, and photos that leave it are forgotten. When the app
+without reopening it, and photos that leave it are forgotten. A photo
+appears once it is complete: its size and modification time must stay
+the same for two seconds, so a file the camera or a network copy is still
+writing is never shown half written. A photo that stays the same but
+cannot be read is a damaged file: **Activity** lists it as failed with the
+reason. While a print, reject or undo is moving a photo's files, the
+folder scan leaves them alone until it has finished. When the app
 starts, it reopens the folder that was open when it was closed.
 
 What changes in the folder

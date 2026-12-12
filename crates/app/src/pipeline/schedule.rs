@@ -10,7 +10,7 @@ pub(super) const SETTLE: Duration = Duration::from_secs(2);
 
 #[derive(Debug)]
 pub(super) struct Schedule {
-    /// Last change seen per source.
+    /// When each source with pending changes is due for a scan.
     changes: HashMap<i64, Instant>,
     last_rescan: Instant,
 }
@@ -34,8 +34,17 @@ impl Schedule {
         }
     }
 
+    /// A change at `now`: the source is scanned once it has been quiet
+    /// for [`SETTLE`]; later changes push that back.
     pub fn changed(&mut self, source: i64, now: Instant) {
-        self.changes.insert(source, now);
+        self.changes.insert(source, now + SETTLE);
+    }
+
+    /// Scans `source` again at `at` at the latest, for files still
+    /// settling.
+    pub fn later(&mut self, source: i64, at: Instant) {
+        let due = self.changes.entry(source).or_insert(at);
+        *due = (*due).min(at);
     }
 
     /// Takes what is due at `now`; `rescan` is the periodic interval, if
@@ -44,8 +53,7 @@ impl Schedule {
         let mut due = Due::default();
         let mut wait: Option<Duration> = None;
         let mut soonest = |d: Duration| wait = Some(wait.map_or(d, |w| w.min(d)));
-        self.changes.retain(|&id, &mut at| {
-            let ready = at + SETTLE;
+        self.changes.retain(|&id, &mut ready| {
             if ready <= now {
                 due.changed.push(id);
                 false
@@ -88,6 +96,11 @@ mod tests {
         let due = schedule.due(t0 + 3 * S, None);
         assert_eq!((due.changed, due.wait), (vec![7], None));
         assert_eq!(schedule.due(t0 + 9 * S, None), Due::default());
+        // A rescan for settling files: the sooner time wins.
+        schedule.later(7, t0 + 12 * S);
+        schedule.later(7, t0 + 11 * S);
+        assert_eq!(schedule.due(t0 + 10 * S, None).wait, Some(S));
+        assert_eq!(schedule.due(t0 + 11 * S, None).changed, vec![7]);
     }
 
     #[test]

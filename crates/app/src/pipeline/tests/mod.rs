@@ -9,6 +9,7 @@ use super::*;
 use crate::settings::Settings;
 use crate::testing::{FakeMetadata, MemFs, TestWorld};
 
+mod arrivals;
 mod in_place;
 mod jobs;
 mod sources;

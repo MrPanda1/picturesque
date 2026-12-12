@@ -181,6 +181,7 @@ impl Api {
             metadata: Arc::clone(&ctx.metadata),
             events: Arc::clone(&events) as Arc<dyn EventSink>,
             watcher: Arc::clone(&ctx.watcher),
+            journal: Arc::clone(&ctx.journal),
         }));
         {
             // Each imported photo gets its thumbnail, analysis and series.
@@ -220,6 +221,8 @@ impl Api {
     fn catalogue_again(&self, restored: &Path) -> Option<i64> {
         let root = self.pipeline.open_folder()?;
         let relative = restored.strip_prefix(&root).ok()?;
+        // Undo put its files back complete: no need to wait for them.
+        self.pipeline.trust_complete(restored);
         self.pipeline
             .scan_now(&std::collections::HashSet::from([None]));
         // ponytail: imports everything queued, the restored photo last; fine
@@ -290,7 +293,7 @@ impl Api {
         let _ = self.pipeline.register_open_folder();
         self.pipeline.resume();
         self.pipeline
-            .scan_now(&std::collections::HashSet::from([None]));
+            .scan_settled(&std::collections::HashSet::from([None]));
         let imported = self.pipeline.run_until_idle();
         self.thumbnails.wait_for_prefill();
         imported

@@ -1138,6 +1138,7 @@ impl TestWorld {
                 metadata: self.metadata.clone(),
                 events: self.events.clone(),
                 watcher: self.watcher.clone(),
+                journal: self.catalog.clone(),
             },
         ))
     }

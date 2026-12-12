@@ -37,15 +37,21 @@ impl ImportPipeline {
         // 1. Read.
         self.set_stage(job, JobStage::Reading, None, None);
         let fs = self.deps.fs.as_ref();
-        if let Some(changed) = job.files.iter().find(|f| {
-            fs.stamp(&f.path).map(|s| s.size).ok() != Some(f.size)
-                || modified_ns(fs, &f.path) != f.modified_ns
-        }) {
-            // The next scan queues it again with its files as they are then.
-            return fail(format!(
+        let changed = || {
+            job.files.iter().find(|f| {
+                fs.stamp(&f.path).map(|s| s.size).ok() != Some(f.size)
+                    || modified_ns(fs, &f.path) != f.modified_ns
+            })
+        };
+        // The next scan queues it again with its files as they are then.
+        let changed_message = |f: &JobFile| {
+            format!(
                 "{} changed since it was found; it will be imported again",
-                file_name(&changed.path)
-            ));
+                file_name(&f.path)
+            )
+        };
+        if let Some(changed) = changed() {
+            return fail(changed_message(changed));
         }
         let source = SourcePhoto {
             raw: job
@@ -69,7 +75,8 @@ impl ImportPipeline {
         };
         let mut photo = read_one(&readers, &source);
         if let Some(reason) = &photo.reason {
-            return fail(reason.clone());
+            // Still being written: not corrupt, it is read again once done.
+            return fail(changed().map_or_else(|| reason.clone(), changed_message));
         }
 
         // 2. Duplicate check: hash media files whose size is already

@@ -90,7 +90,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - A stale `.picturesque-partial` left by a crash no longer blocks its name: startup recovery removes it (at journaled names only).
 - [x] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
   - The originals move back first; copies are removed only after, and only when they hold the journaled hash. A copy missing, changed or locked (the printer reading it) is reported as consumed, not an error.
-  - Open (review): during a slow cross-volume move the scanner may drop the photo halfway and briefly catalogue a leftover pair/sidecar JPEG. Fix later by skipping sources of open operations in the scan.
+  - A scan reads the journal first and leaves every src/temp/dst of an open (`running`/`attention`) operation alone: a photo being moved is neither dropped nor catalogued again as a leftover JPEG halfway through.
 - [x] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
   - `routing/recover.rs`, run by `Host::start` (`Api::recover`) before the first scan, under the routing lock. Files are found by hash at src/dst; a file with another hash is never touched.
   - Reject / undo of a reject: all at dst → roll forward and commit (reject forgets the photo); all at src or dst → put back, `failed`; a file missing or src taken → `attention` with where each file is.
@@ -103,7 +103,9 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - A `planned` copy step's Staging temp (journal-reserved, app-owned folder) is removed whatever its hash: a torn full-size copy no longer blocks Finish.
   - `recovery_report` returns what recovery did once; the review screen shows it in the banner.
   - Open: recovery runs only at app start, not when another folder is opened (a crash cannot happen between). A recovery step that fails (a locked file) leaves the op `attention` rather than retrying; the operator fixes and dismisses (or, for a print, finish/cancel).
-- [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
+- [x] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
+  - `pipeline/settle.rs`: a scan offers a photo only once its files' sizes and modification times are unchanged at two looks `SETTLE` (2 s, `pipeline/schedule.rs`, also the watcher's quiet time) apart; a photo still settling schedules its own rescan, so no further watcher event is needed. Undo's restored photo is trusted (complete) and catalogued at once; `run_imports` (tests/tools) scans as settled; unit tests use no delay.
+  - A read that fails while the file is still changing reports "changed since it was found" and is retried by the next scan; a settled file that cannot be read fails once with its reason (the corrupt-JPEG error the Activity view shows).
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
 - [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption
 

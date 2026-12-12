@@ -29,6 +29,7 @@ use ts_rs::TS;
 use crate::ports::catalog::{CatalogError, PhotoCatalog};
 use crate::ports::events::EventSink;
 use crate::ports::fs::FileSystem;
+use crate::ports::journal::OperationJournal;
 use crate::ports::metadata::MetadataReader;
 use crate::ports::pipeline::{JobFile, JobStage, LogLevel, PipelineStore};
 use crate::ports::settings::SettingsStore;
@@ -38,11 +39,13 @@ mod process;
 mod read;
 mod reconcile;
 mod schedule;
+mod settle;
 mod sources;
 mod status;
 mod worker;
 
 use schedule::Schedule;
+use settle::Settling;
 
 /// Log entries kept.
 const LOG_KEEP: usize = 20_000;
@@ -63,6 +66,9 @@ pub struct PipelineDeps {
     pub metadata: Arc<dyn MetadataReader>,
     pub events: Arc<dyn EventSink>,
     pub watcher: Arc<dyn FolderWatcher>,
+    /// Files of open Print, Reject and Undo operations are left alone by
+    /// scans until they finish.
+    pub journal: Arc<dyn OperationJournal>,
 }
 
 impl fmt::Debug for PipelineDeps {
@@ -264,6 +270,8 @@ pub struct ImportPipeline {
     /// One job at a time, so a command can import on its own thread
     /// while the worker runs.
     processing: Mutex<()>,
+    /// Photos found but not yet offered: their files are still changing.
+    settling: Mutex<Settling>,
 }
 
 impl fmt::Debug for ImportPipeline {
@@ -316,6 +324,12 @@ impl ImportPipeline {
             on_imported: Mutex::new(None),
             me: OnceLock::new(),
             processing: Mutex::new(()),
+            // Unit tests catalogue at the first look unless they ask.
+            settling: Mutex::new(Settling::new(if cfg!(test) {
+                Duration::ZERO
+            } else {
+                schedule::SETTLE
+            })),
         }
     }
 

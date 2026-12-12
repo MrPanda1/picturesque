@@ -36,7 +36,11 @@ application layer.
 - A **scan** groups a source's files into photos and offers each to the
   queue, keyed by its primary file. A photo is queued when it is new, or
   when it finished before and its files' sizes or modification times have
-  changed. Unchanged photos are not read again.
+  changed. Unchanged photos are not read again. In-place (ADR-0018), a
+  photo is offered only once its files have kept the same sizes and
+  modification times for two seconds (``SETTLE``), so files still being
+  written are not shown; a scan leaves alone the files of open journaled
+  operations (ADR-0020).
 - One **job** per photo moves through stages: ``queued`` →
   ``reading`` (metadata, duplicate check) → ``copying`` (copy, verify,
   catalogue) → ``imported``, ``duplicate`` or ``failed``. Jobs live in the

@@ -2,6 +2,7 @@
 //! deleted by another program) leave the catalog too. Only catalog rows
 //! are removed, never files.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::{ImportPipeline, LogLevel, file_name};
@@ -13,15 +14,24 @@ impl ImportPipeline {
     /// many photos were removed.
     ///
     /// Photos under a folder the scan could not read are kept: they may
-    /// still be there.
-    pub(super) fn drop_missing(&self, root: &Path, unreadable: &[PathBuf]) -> usize {
+    /// still be there. So are photos whose primary file is `busy`: an open
+    /// operation is moving it.
+    pub(super) fn drop_missing(
+        &self,
+        root: &Path,
+        unreadable: &[PathBuf],
+        busy: &HashSet<PathBuf>,
+    ) -> usize {
         let Ok(photos) = self.deps.catalog.all_photos() else {
             return 0;
         };
         let mut removed = 0;
         for photo in photos {
             let path = root.join(&photo.assets.primary().path);
-            if unreadable.iter().any(|dir| path.starts_with(dir)) || self.deps.fs.exists(&path) {
+            if unreadable.iter().any(|dir| path.starts_with(dir))
+                || busy.contains(&path)
+                || self.deps.fs.exists(&path)
+            {
                 continue;
             }
             // Before the photo goes: the catalog unlinks its jobs then.
