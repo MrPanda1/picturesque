@@ -62,6 +62,13 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Done: the four folders, default/maximum copy count (`copies`, 1/99), auto-advance (`auto_advance`, on) and confirm before rejecting (`confirm_reject`, off) are stored and editable; nothing uses the last three yet. Series threshold already existed (10 s).
   - Exists without a setting: EXIF orientation is always applied to previews (`infra/images/vips.rs`); the last folder is always reopened at startup; the window always starts maximised (`tauri.conf.json`). Decide whether these need switches.
 - [ ] Operation journal in SQLite (new migration; ask before schema change) (§9.3)
+  - Decided (maintainer, 2026-12-11): migration `0021_operations.sql` with `operation` (kind reject/print/undo; state running/committed/failed/attention/undone; photo name, copies, error, times) and `operation_file` (move/copy/remove; src, temp, dst, SHA-256, size; planned/staged/placed/done/skipped). Every step is journaled before it happens; files are checked against the hash on recovery.
+  - Staging: a separate **Staging folder** setting, validated to be on the Print folder's drive and not inside (or containing) any of the four folders.
+  - Print names: `<stem>_NNN<ext>`, continuing the numbering past names already in Print, in staging or in the journal (`IMG_1234_003.JPG` after `_001`/`_002`); the extension keeps the original's case.
+  - Prints are byte-identical copies of the original (§6.3).
+  - A print that stops after some copies reached Print: the original stays in Review and the operator chooses "send the remaining" or "cancel" (cancel removes only our copies still in Print).
+  - Rejects go flat into Reject, `unique_stem` suffix on collision; Undo restores to the photo's original place, even if another Review folder is open.
+  - Undo (U) keeps stepping back through earlier actions that can still be undone.
 - [ ] Print (P): stage N copies on the same volume as Print, verify, rename in, then move the original to Completed (§6)
 - [ ] Unique print filenames (`IMG_1234_001.jpg`…, with a fallback on collision) (§6.3)
 - [ ] Reject (X): immediate move to Reject, with collision-safe naming (§7)
