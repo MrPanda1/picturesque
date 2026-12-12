@@ -61,9 +61,14 @@ A file step:
 Moving a file:
 
 - **Same drive:** rename to the destination without replacing anything
-  (``rename_no_replace``; a hard link then unlink, which fails if the name
-  is taken). The file is at the source or at the destination, never both
-  and never neither.
+  (``rename_no_replace``). On Windows this is ``MoveFileExW`` with only
+  ``MOVEFILE_WRITE_THROUGH``: without ``MOVEFILE_REPLACE_EXISTING`` it
+  fails atomically if the name is taken (even by a file the camera wrote
+  a moment before), and without ``MOVEFILE_COPY_ALLOWED`` another drive is
+  an error (``CrossDevice``), not a copy. ``std::fs::rename`` is never
+  used: on Windows it replaces. Elsewhere (development only) it is a hard
+  link then unlink, with no replacing fallback. The file is at the source
+  or at the destination, never both and never neither.
 - **Another drive** (the rename reports ``CrossDevice``; that is the
   same-drive check): copy to ``<dst>.picturesque-partial`` while hashing,
   compare with the hash recorded when planned (a mismatch means the file
@@ -84,15 +89,26 @@ with the photo still in Review; if moving back fails too, the operation
 needs ``attention`` and its error names where each file is. Temporary
 copies are removed.
 
-**Commit** forgets the photo's import jobs, removes its catalog row and
-marks the operation ``committed``; an undo's commit also marks the
-operation it reverses ``undone``. The photo leaves the grid through the
+A **roll-back is not journaled** step by step: putting a file back is a
+move the other way (``dst`` to ``src``, through ``partial(src)`` across
+drives), and a crash during it can leave a file journaled ``done`` that
+is back at its source, or a copy at ``partial(src)``. The journal states
+only say how far the forward move got; recovery does not trust them for
+where a file is (see Consequences).
+
+**Commit** marks the operation ``committed`` as soon as every file is
+``done`` (the files are the truth), then forgets the photo's import jobs
+and removes its catalog row. If that catalog update fails, the operation
+stays committed and undoable, the operator is told, and the next scan of
+Review drops the stale row (its file is gone). An undo's commit also
+marks the operation it reverses ``undone``. The photo leaves the grid through the
 usual ``series_changed`` refresh.
 
 **Undo** reverses the latest committed Print or Reject that is not undone
 yet; pressing it again steps further back. Undoing a Reject moves its
 files back to the paths they had (even when another Review folder is open
-now; a folder that no longer exists is an error), with a new stem on
+now; a folder that no longer exists, or that is now the Print, Reject,
+Completed or Staging folder or overlaps one, is an error), with a new stem on
 collision, then scans the photo's folder at once so it is catalogued
 again: the scan dedupes on path and file details (``offer_job``) and the
 commit forgot the photo's jobs, so it is found as new. It is not left to
@@ -118,8 +134,10 @@ Consequences
 ------------
 
 - Startup recovery (to be built) reads ``running`` and ``attention``
-  operations and, for each file, finds it at the source, at ``temp`` or at
-  the destination, checked by hash.
+  operations and, for each file, finds it by hash at ``src``, ``dst``,
+  ``partial(src)`` and ``partial(dst)`` (``temp``), whatever its journaled
+  state says, and sweeps leftover ``*.picturesque-partial`` files at those
+  names.
 - The journal grows with every action; it is small (one row per file) and
   kept as history.
 - Commands: ``reject_photo`` and ``undo_last``, failing with

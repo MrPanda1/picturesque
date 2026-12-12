@@ -68,10 +68,11 @@ pub trait FileSystem: Send + Sync {
     /// nothing, if `dst` exists; on any other failure `dst` is removed.
     fn copy_hashing(&self, src: &Path, dst: &Path) -> Result<(ContentHash, u64), String>;
 
-    /// Renames `from` to `to`, failing with [`RenameError::Exists`] rather
-    /// than replacing an existing `to`, and with
-    /// [`RenameError::CrossDevice`] when they are on different volumes.
-    /// Either the file is at `to` afterwards, or nothing changed.
+    /// Renames `from` to `to` atomically and never replaces a file: if
+    /// `to` exists (even one created a moment before), it fails with
+    /// [`RenameError::Exists`] and `to` is untouched; on different volumes
+    /// it fails with [`RenameError::CrossDevice`]. Either the file is at
+    /// `to` afterwards, or nothing changed. Read-only files can be renamed.
     fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<(), RenameError>;
 
     /// Whether two existing folders are on the same volume, so a file

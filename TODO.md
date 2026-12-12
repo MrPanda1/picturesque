@@ -84,7 +84,9 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
   - Undo forgets the photo's import job when rejecting and runs a scan of the open folder itself, synchronously, so the photo is catalogued again with a new id.
   - Open: a stale `.picturesque-partial` temp file left by a crash blocks that name ("is in the way") until startup recovery cleans it up.
 - [ ] Undo for Print: remove copies still in Print, restore the original; explain when copies were already consumed (§9.1)
+  - Open (review): during a slow cross-volume move the scanner may drop the photo halfway and briefly catalogue a leftover pair/sidecar JPEG. Fix later by skipping sources of open operations in the scan.
 - [ ] Startup recovery: reconcile the journal with the filesystem; ask the operator when it's ambiguous, never regenerate prints silently
+  - Sweep `*.picturesque-partial` next to journaled src/dst; locate files by hash (roll-backs are not journaled, so a file journaled `done` may be back at src).
 - [ ] Wait for incoming JPEGs to be stable and readable before showing them (§9.2)
 - [ ] Error handling: locked files, disk full, permissions, missing folders, corrupt JPEGs
 - [ ] Tests: collisions, partial failure, interrupted operations, cross-volume moves, simulated printer consumption

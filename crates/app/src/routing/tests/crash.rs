@@ -154,3 +154,47 @@ fn a_crash_at_any_write_loses_nothing() {
         );
     }
 }
+
+#[test]
+fn a_crash_while_rolling_back_loses_nothing() {
+    // The JPEG (file 2) cannot leave Review, so the RAW (file 1) goes
+    // back; the power goes off at every write of that.
+    for (case, fs) in [
+        ("same volume", same_volume as fn() -> MemFs),
+        ("across volumes", across_volumes),
+    ] {
+        for n in 0.. {
+            let (world, api) = station(fs());
+            let photo = id(&world, "IMG_2.CR3");
+            world.fs.set_locked("/review/IMG_2.JPG", true);
+            let before = world.fs.snapshot();
+            world.fs.crash.after(n);
+            assert!(reject(&api, photo).is_err());
+            let writes = world.fs.crash.restart();
+            let case = format!("{case}, crash after {n} writes");
+            let Some(op) = operations(&world).into_iter().next() else {
+                continue;
+            };
+            for f in &op.files {
+                let (dst, bytes) = (f.dst.as_ref().unwrap(), &before[&f.src]);
+                let full = |p: &Path| at(&world, p).as_ref() == Some(bytes);
+                assert!(
+                    full(&f.src) || full(dst),
+                    "{case}: {} lost",
+                    f.src.display()
+                );
+                // Final names hold complete files; partial names may not.
+                for p in [&f.src, dst] {
+                    if let Some(b) = at(&world, p) {
+                        assert_eq!(&b, bytes, "{case}: {} is partial", p.display());
+                    }
+                }
+            }
+            if writes <= n {
+                assert_eq!(op.state, OperationState::Failed, "{case}");
+                assert_eq!(world.fs.snapshot(), before, "{case}");
+                break;
+            }
+        }
+    }
+}

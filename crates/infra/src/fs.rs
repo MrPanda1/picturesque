@@ -119,31 +119,7 @@ impl FileSystem for StdFileSystem {
     }
 
     fn rename_no_replace(&self, from: &Path, to: &Path) -> Result<(), RenameError> {
-        // A hard link fails atomically if `to` exists. File systems without
-        // hard links (FAT, exFAT) fall back to check-then-rename, which is
-        // safe here because Picturesque is the only writer during an import.
-        match std::fs::hard_link(from, to) {
-            Ok(()) => std::fs::remove_file(from).map_err(|e| {
-                // `from` is locked or read-only: undo the link, so the file
-                // is in one place only.
-                let _ = std::fs::remove_file(to);
-                RenameError::Other(io_reason(&e))
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(RenameError::Exists),
-            Err(e) if crosses_devices(&e) => Err(RenameError::CrossDevice),
-            Err(_) => {
-                if std::fs::symlink_metadata(to).is_ok() {
-                    return Err(RenameError::Exists);
-                }
-                std::fs::rename(from, to).map_err(|e| {
-                    if crosses_devices(&e) {
-                        RenameError::CrossDevice
-                    } else {
-                        RenameError::Other(io_reason(&e))
-                    }
-                })
-            }
-        }
+        move_no_replace(from, to).map_err(|e| rename_error(&e))
     }
 
     fn same_volume(&self, a: &Path, b: &Path) -> Result<bool, String> {
@@ -162,12 +138,61 @@ impl FileSystem for StdFileSystem {
     }
 }
 
-/// Windows' ERROR_NOT_SAME_DEVICE, for errors std does not classify.
+/// Renames `from` to `to` in one step that fails if `to` exists:
+/// `MoveFileExW` without `MOVEFILE_REPLACE_EXISTING` (std's rename always
+/// replaces on Windows) and without `MOVEFILE_COPY_ALLOWED`, so another
+/// volume is an error, not a copy. Works on read-only files.
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "std has no rename that refuses to replace on Windows; see ADR-0020"
+)]
+fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_WRITE_THROUGH, MoveFileExW};
+    let wide = |p: &Path| -> Vec<u16> { p.as_os_str().encode_wide().chain([0]).collect() };
+    let (from, to) = (wide(from), wide(to));
+    // SAFETY: both are NUL-terminated UTF-16 strings that outlive the call,
+    // which only reads them.
+    let moved = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_WRITE_THROUGH) };
+    if moved == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+/// A hard link fails atomically if `to` exists; then `from` is unlinked.
+/// Never falls back to `rename`, which replaces. The app ships on Windows
+/// only; this keeps tests and development builds safe elsewhere.
+#[cfg(not(windows))]
+fn move_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::hard_link(from, to)?;
+    std::fs::remove_file(from).inspect_err(|_| {
+        // `from` cannot be removed: undo the link, so the file is in one
+        // place only.
+        let _ = std::fs::remove_file(to);
+    })
+}
+
+/// ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS and ERROR_NOT_SAME_DEVICE.
+const ERROR_FILE_EXISTS: i32 = 80;
+const ERROR_ALREADY_EXISTS: i32 = 183;
 const ERROR_NOT_SAME_DEVICE: i32 = 17;
 
-fn crosses_devices(e: &std::io::Error) -> bool {
-    e.kind() == std::io::ErrorKind::CrossesDevices
-        || (cfg!(windows) && e.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE))
+fn rename_error(e: &std::io::Error) -> RenameError {
+    let os = if cfg!(windows) {
+        e.raw_os_error()
+    } else {
+        None
+    };
+    match os {
+        Some(ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS) => RenameError::Exists,
+        Some(ERROR_NOT_SAME_DEVICE) => RenameError::CrossDevice,
+        _ if e.kind() == std::io::ErrorKind::AlreadyExists => RenameError::Exists,
+        _ if e.kind() == std::io::ErrorKind::CrossesDevices => RenameError::CrossDevice,
+        _ => RenameError::Other(io_reason(e)),
+    }
 }
 
 /// What identifies the volume holding the existing folder `path`: on Unix
@@ -306,9 +331,78 @@ mod tests {
             Err(RenameError::Exists)
         );
         assert_eq!(std::fs::read(&b).unwrap(), b"b");
+        assert_eq!(std::fs::read(&b).unwrap(), b"b");
+        assert_eq!(std::fs::read(&a).unwrap(), b"a");
         assert_eq!(StdFileSystem.rename_no_replace(&a, &c), Ok(()));
         assert!(!a.exists());
         assert_eq!(std::fs::read(&c).unwrap(), b"a");
+    }
+
+    #[test]
+    fn rename_no_replace_never_overwrites_a_read_only_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"b").unwrap();
+        let mut ro = std::fs::metadata(&b).unwrap().permissions();
+        ro.set_readonly(true);
+        std::fs::set_permissions(&b, ro.clone()).unwrap();
+
+        assert_eq!(
+            StdFileSystem.rename_no_replace(&a, &b),
+            Err(RenameError::Exists)
+        );
+        assert_eq!(std::fs::read(&b).unwrap(), b"b");
+        assert_eq!(std::fs::read(&a).unwrap(), b"a");
+        #[expect(clippy::permissions_set_readonly_false, reason = "test cleanup")]
+        ro.set_readonly(false);
+        std::fs::set_permissions(&b, ro).unwrap();
+    }
+
+    /// Cameras can mark files read-only; renaming them must still work.
+    #[cfg(windows)]
+    #[test]
+    fn rename_no_replace_moves_a_read_only_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        std::fs::write(&a, b"a").unwrap();
+        let mut ro = std::fs::metadata(&a).unwrap().permissions();
+        ro.set_readonly(true);
+        std::fs::set_permissions(&a, ro).unwrap();
+
+        assert_eq!(StdFileSystem.rename_no_replace(&a, &b), Ok(()));
+        assert!(!a.exists());
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        let mut rw = std::fs::metadata(&b).unwrap().permissions();
+        #[expect(clippy::permissions_set_readonly_false, reason = "test cleanup")]
+        rw.set_readonly(false);
+        std::fs::set_permissions(&b, rw).unwrap();
+    }
+
+    #[test]
+    fn rename_errors_map_to_exists_and_cross_device() {
+        use std::io::{Error, ErrorKind};
+        let mut cases = vec![
+            (Error::from(ErrorKind::AlreadyExists), RenameError::Exists),
+            (
+                Error::from(ErrorKind::CrossesDevices),
+                RenameError::CrossDevice,
+            ),
+        ];
+        if cfg!(windows) {
+            cases.extend([
+                (Error::from_raw_os_error(80), RenameError::Exists),
+                (Error::from_raw_os_error(183), RenameError::Exists),
+                (Error::from_raw_os_error(17), RenameError::CrossDevice),
+            ]);
+        }
+        for (e, expected) in cases {
+            assert_eq!(rename_error(&e), expected, "{e}");
+        }
+        assert!(matches!(
+            rename_error(&Error::from(ErrorKind::NotFound)),
+            RenameError::Other(_)
+        ));
     }
 
     #[test]

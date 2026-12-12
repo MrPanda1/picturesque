@@ -1,6 +1,5 @@
 //! Minimal FFI to LibRaw (thread-safe `libraw_r`): embedded preview
-//! extraction only (ADR-0005). This is the only module in the workspace
-//! that uses `unsafe`.
+//! extraction only (ADR-0005).
 
 use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use std::path::Path;

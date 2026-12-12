@@ -180,3 +180,69 @@ fn undo_fails_clearly_when_the_photo_cannot_go_back() {
         );
     }
 }
+
+#[test]
+fn a_catalog_failure_after_the_move_still_commits() {
+    use std::sync::atomic::Ordering;
+    let (world, api) = station(review());
+    let photo = id(&world, "IMG_1.JPG");
+    world.catalog.full.store(true, Ordering::Relaxed);
+
+    let err = reject(&api, photo).unwrap_err();
+
+    assert!(
+        err.message
+            .contains("was moved to the Reject folder, but the catalog could not be updated"),
+        "{}",
+        err.message
+    );
+    assert_eq!(files(&world, "/reject"), ["IMG_1.JPG"]);
+    assert_eq!(operations(&world)[0].state, OperationState::Committed);
+    assert!(world.catalog.open_operations().unwrap().is_empty());
+    // The next scan drops the stale row.
+    world.catalog.full.store(false, Ordering::Relaxed);
+    api.run_imports();
+    assert!(
+        world
+            .catalog
+            .photo(picturesque_core::photo::PhotoId(photo))
+            .unwrap()
+            .is_none()
+    );
+    // It can be undone like any reject.
+    assert_eq!(restored(&undo(&api).unwrap()), "/review/IMG_1.JPG");
+}
+
+#[test]
+fn undo_refuses_to_restore_into_an_output_folder() {
+    for (case, field) in [
+        ("Print", 0),
+        ("Completed", 1),
+        ("Staging", 2),
+        ("Reject inside", 3),
+    ] {
+        let (world, api) = station(review().dir("/other").dir("/review/out"));
+        reject(&api, id(&world, "IMG_1.JPG")).unwrap();
+        let mut s = world.settings.load_settings().unwrap();
+        s.open_folder = Some("/other".into());
+        match field {
+            0 => s.print_folder = Some("/review".into()),
+            1 => s.completed_folder = Some("/review".into()),
+            2 => s.staging_folder = Some("/review".into()),
+            _ => s.reject_folder = Some("/review/out".into()),
+        }
+        world.settings.save_settings(&s).unwrap();
+        let before = world.fs.snapshot();
+
+        let err = undo(&api).unwrap_err();
+
+        assert_eq!(err.code, ApiErrorCode::RoutingFailed, "{case}");
+        assert!(
+            err.message.contains("its folder `/review` is now the"),
+            "{case}: {}",
+            err.message
+        );
+        assert_eq!(world.fs.snapshot(), before, "{case}");
+        assert_eq!(operations(&world).len(), 1, "{case}");
+    }
+}

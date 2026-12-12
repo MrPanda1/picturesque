@@ -44,7 +44,9 @@ impl RoutingService {
             ))
         })?;
         let assets = files_of(&photo);
-        let name = file_name(&assets[0].path);
+        let name = assets.first().map(|a| file_name(&a.path)).ok_or_else(|| {
+            RoutingError::Failed(format!("Photo {} has no files to reject.", id.0))
+        })?;
         let fail = |reason: String| {
             RoutingError::Failed(format!(
                 "Could not reject {name}: {reason}. It is still in Review."
@@ -102,7 +104,14 @@ impl RoutingService {
                 )));
             }
         }
-        self.commit(op, Some(id)).map_err(|e| {
+        self.commit(op).map_err(|e| {
+            RoutingError::Failed(format!(
+                "{name} was moved to the Reject folder, but the journal could not be updated ({e})."
+            ))
+        })?;
+        // The files are the truth and the operation is committed; a stale
+        // row is dropped by the next scan of Review.
+        self.forget(id).map_err(|e| {
             RoutingError::Failed(format!(
                 "{name} was moved to the Reject folder, but the catalog could not be updated ({e}). It disappears from Review at the next scan."
             ))
@@ -113,18 +122,20 @@ impl RoutingService {
         })
     }
 
-    /// Every file is where it should be: forget the photo and close the
-    /// operation. The photo's jobs go first, so its files are catalogued
-    /// again if they come back.
-    pub(super) fn commit(&self, op: i64, photo: Option<PhotoId>) -> Result<(), String> {
-        if let Some(id) = photo {
-            self.pipeline
-                .forget_photo_jobs(id)
-                .map_err(|e| e.to_string())?;
-            self.catalog.remove_photo(id).map_err(|e| e.to_string())?;
-        }
+    /// Every file is where it should be: close the operation. Done first,
+    /// so a catalog failure afterwards cannot leave it running.
+    pub(super) fn commit(&self, op: i64) -> Result<(), String> {
         self.journal
             .set_state(op, OperationState::Committed, None)
             .map_err(|e| e.to_string())
+    }
+
+    /// Removes a photo whose files left Review. Its jobs go first, so its
+    /// files are catalogued again if they come back.
+    fn forget(&self, id: PhotoId) -> Result<(), String> {
+        self.pipeline
+            .forget_photo_jobs(id)
+            .map_err(|e| e.to_string())?;
+        self.catalog.remove_photo(id).map_err(|e| e.to_string())
     }
 }

@@ -756,6 +756,7 @@ impl PhotoCatalog for MemoryCatalog {
 
     fn remove_photo(&self, id: PhotoId) -> Result<(), CatalogError> {
         self.crash.write().map_err(crashed)?;
+        self.check_space()?;
         self.photos.lock().unwrap().retain(|p| p.id != id);
         Ok(())
     }

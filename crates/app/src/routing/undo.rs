@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use picturesque_core::hash::ContentHash;
+use picturesque_core::paths::{Relation, relation};
 
 use super::moves::Undone;
 use super::{RoutingError, RoutingService, UndoResult, check_unchanged, file_name, partial};
@@ -44,8 +45,27 @@ impl RoutingService {
                 .map_err(fail)?;
             back.push((at, &f.src, size, f.hash));
         }
+        let settings = self.settings.load_settings()?;
+        let outputs = [
+            ("Print", settings.print_folder.as_deref()),
+            ("Reject", settings.reject_folder.as_deref()),
+            ("Completed", settings.completed_folder.as_deref()),
+            ("Staging", settings.staging_folder.as_deref()),
+        ];
         for (_, home, _, _) in &back {
             let dir = home.parent().unwrap_or(Path::new(""));
+            // The folder it came from may be an output folder now.
+            for (folder, path) in outputs {
+                if let Some(path) = path
+                    && relation(dir, path, cfg!(windows)) != Relation::Apart
+                {
+                    return Err(fail(format!(
+                        "its folder `{}` is now the {folder} folder `{}` or overlaps it; change the folders in Settings first",
+                        dir.display(),
+                        path.display()
+                    )));
+                }
+            }
             self.fs.probe_writable_dir(dir).map_err(|reason| {
                 fail(format!(
                     "its folder `{}` cannot be used ({reason}); it may have been moved or renamed",
@@ -98,7 +118,7 @@ impl RoutingService {
             }
         }
         let restored = files[0].dst.clone().unwrap_or_default();
-        self.commit(op, None).map_err(|e| {
+        self.commit(op).map_err(|e| {
             RoutingError::Failed(format!(
                 "{name} is back in {}, but the journal could not be updated ({e}).",
                 restored.parent().unwrap_or(Path::new("")).display()

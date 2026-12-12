@@ -130,11 +130,9 @@ impl RoutingService {
         if self.fs.exists(&temp) {
             return Err(stopped(format!("{} is in the way", file_name(&temp))));
         }
-        let (copied, _) = self.fs.copy_hashing(from, &temp).map_err(|reason| {
-            // Nothing was there, so this is our partial copy.
-            let _ = self.fs.remove_file(&temp);
-            stopped(reason)
-        })?;
+        // `copy_hashing` removes its own partial copy on failure; `temp`
+        // may now be another program's file that won the race to create it.
+        let (copied, _) = self.fs.copy_hashing(from, &temp).map_err(stopped)?;
         let checked = (copied == *hash)
             .then(|| self.fs.hash_file(&temp))
             .and_then(Result::ok)
@@ -169,6 +167,13 @@ impl RoutingService {
 
     /// Undoes a move of `from` to `to`: removes our copy when the
     /// original is still at `from`, else moves the file back.
+    ///
+    // recovery: a roll-back is not journaled step by step. A crash here can
+    // leave a file journaled `done` (or `placed`) that is back at `from`,
+    // or a copy at `partial(from)`. Startup recovery therefore finds each
+    // journaled file by its hash at `src`, `dst`, `partial(src)` and
+    // `partial(dst)`, and sweeps those partial names; the journal states
+    // only say how far the forward move got.
     fn put_back(&self, from: &Path, to: &Path, hash: &ContentHash) -> Result<(), String> {
         if self.fs.exists(from) {
             return match self.fs.hash_file(from) {
