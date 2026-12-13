@@ -25,16 +25,24 @@ export function isPair(
 /**
  * URL of the photo's image showing `view` (default: the setting). Only
  * pairs name a view, so other photos keep one URL whatever is chosen.
- * Images shown as stored get their own URL, so the web view loads them
- * anew when `apply_orientation` changes; the backend ignores the query.
+ * The URL carries the photo's content version, so a web view never shows
+ * an image it holds for other contents under the same URL. Images shown
+ * as stored get their own URL, so the web view loads them anew when
+ * `apply_orientation` changes; the backend ignores the query.
  */
 export function photoUrl(
-  photo: Pick<PhotoSummary, "id" | "has_raw" | "has_image">,
+  photo: Pick<PhotoSummary, "id" | "has_raw" | "has_image" | "version">,
   size: ImageSize,
   view: PairView = pairSetting.view,
 ): string {
-  const url = imageUrl(photo.id, size, isPair(photo) ? view : undefined);
-  return pairSetting.upright ? url : `${url}?stored`;
+  const url = imageUrl(
+    photo.id,
+    size,
+    isPair(photo) ? view : undefined,
+    photo.version,
+  );
+  if (pairSetting.upright) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}stored`;
 }
 
 /** `JPEG` for `a.jpg`, `HEIC` for `a.heic`: the format of the photo's rendered image. */

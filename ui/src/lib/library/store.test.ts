@@ -18,6 +18,7 @@ function photo(id: number): PhotoSummary {
     best_in_series: false,
     series_size: 0,
     quality: null,
+    version: `v${id}`,
   };
 }
 

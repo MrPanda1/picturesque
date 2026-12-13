@@ -71,8 +71,10 @@ Commands
    ``has_raw``, ``has_image`` (both are ``true`` for a RAW+JPEG pair),
    ``file_name``, ``series_id`` (the first photo of its
    series, or ``null``), ``best_in_series``, ``series_size`` (0 when
-   in no series) ``quality`` (the combined score,
-   :ref:`features-series-score`; ``null`` until analyzed).
+   in no series), ``quality`` (the combined score,
+   :ref:`features-series-score`; ``null`` until analyzed) and ``version``
+   (the first 12 hex digits of the shown file's content hash; image URLs
+   carry it, see `Images`_).
 
 ``get_photo``
    ``{ "photo_id": 7 }``. A ``PhotoDetail``: capture time and UTC offset,
@@ -289,6 +291,13 @@ Images are generated on first request and cached
 (:doc:`data-locations`). Responses carry an ``ETag``; a request with a
 matching ``If-None-Match`` gets ``304 Not Modified``. An unknown photo is
 ``404``, a malformed path ``400``.
+
+The UI adds a query that both servers ignore: ``?v={version}`` (the
+photo's ``PhotoSummary.version``), so a web view never shows an image it
+already holds for other contents under the same URL, and ``stored`` when
+photos are shown as stored (``?v=…&stored``). Photo ids are never reused
+(catalog migration 0022), so a new photo never gets a rejected or printed
+photo's URL either.
 
 Events
 ------

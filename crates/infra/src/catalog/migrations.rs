@@ -79,6 +79,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0021_operations",
         include_str!("migrations/0021_operations.sql"),
     ),
+    (
+        "0022_photo_id_mark",
+        include_str!("migrations/0022_photo_id_mark.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.
@@ -151,5 +155,34 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// 0022 starts the id mark at the highest photo id of a catalog that
+    /// already has photos, so ids removed before the upgrade are not
+    /// given again either.
+    #[test]
+    fn the_id_mark_starts_at_the_highest_photo() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        for (index, (_, sql)) in MIGRATIONS.iter().enumerate().take(21) {
+            conn.execute_batch(sql).unwrap();
+            conn.pragma_update(None, "user_version", index as i64 + 1)
+                .unwrap();
+        }
+        conn.execute_batch("INSERT INTO photo (id) VALUES (3), (7)")
+            .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let mark: i64 = conn
+            .query_row("SELECT last_id FROM photo_id_mark", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(mark, 7);
+        // Any insert moves the mark, also one that names its id.
+        conn.execute_batch("INSERT INTO photo (id) VALUES (9); DELETE FROM photo WHERE id = 9")
+            .unwrap();
+        let mark: i64 = conn
+            .query_row("SELECT last_id FROM photo_id_mark", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(mark, 9);
     }
 }

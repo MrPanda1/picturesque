@@ -247,6 +247,11 @@ fn summaries_carry_what_the_grid_needs() {
     assert!(first.has_image);
     assert!(!photo(2).has_image);
     assert!(photo(3).has_image);
+    // The version is the start of the shown file's hash: the JPEG of a pair.
+    for p in &page.photos {
+        let shown = c.photo(PhotoId(p.id)).unwrap().unwrap();
+        assert_eq!(p.version, shown.assets.display().hash.to_hex()[..12]);
+    }
 }
 
 #[test]

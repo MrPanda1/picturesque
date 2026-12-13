@@ -245,7 +245,8 @@ mod images {
 
         let again = router
             .oneshot(
-                Request::get(format!("/api/images/grid/{id}"))
+                // The UI's version query is ignored when serving.
+                Request::get(format!("/api/images/grid/{id}?v=0a1b2c3d4e5f&stored"))
                     .header(header::IF_NONE_MATCH, &etag)
                     .body(Body::empty())
                     .unwrap(),

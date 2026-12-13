@@ -137,6 +137,21 @@ describe("imageUrl", () => {
       "/api/images/grid/12/image",
     );
   });
+
+  it("carries the content version, so new contents get a new URL", () => {
+    const t = httpTransport(fetch, "");
+    expect(t.imageUrl(12, "grid", undefined, "0a1b2c3d4e5f")).toBe(
+      "/api/images/grid/12?v=0a1b2c3d4e5f",
+    );
+    expect(t.imageUrl(12, "full", "raw", "abc")).toBe(
+      "/api/images/full/12/raw?v=abc",
+    );
+    // A photo given a removed photo's id (older catalogs) still differs.
+    expect(t.imageUrl(12, "grid", undefined, "aaa")).not.toBe(
+      t.imageUrl(12, "grid", undefined, "bbb"),
+    );
+    expect(t.imageUrl(12, "grid", undefined, "")).toBe("/api/images/grid/12");
+  });
 });
 
 describe("selectTransport", () => {

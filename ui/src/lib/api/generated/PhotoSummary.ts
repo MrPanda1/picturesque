@@ -40,4 +40,10 @@ series_size: number,
 /**
  * Combined quality score, 0–1; `null` until analyzed.
  */
-quality: number | null, };
+quality: number | null, 
+/**
+ * Short version of the shown file's contents (the first 12 hex digits
+ * of its hash). Image URLs carry it, so a web view never shows the
+ * cached image of other contents under the same URL.
+ */
+version: string, };

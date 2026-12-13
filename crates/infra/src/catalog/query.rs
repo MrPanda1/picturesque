@@ -368,7 +368,10 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 sm.series_id, sm.best IS NOT NULL,
                 (SELECT count(*) FROM series_member x WHERE x.series_id = sm.series_id),
                 {QUALITY_SQL} AS quality,
-                EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image')
+                EXISTS (SELECT 1 FROM asset a WHERE a.photo_id = p.id AND a.role = 'image'),
+                (SELECT lower(hex(substr(a.hash, 1, 6))) FROM asset a
+                 WHERE a.photo_id = p.id AND a.role <> 'sidecar'
+                 ORDER BY a.role = 'raw' LIMIT 1)
          FROM ({page}) pg JOIN photo p ON p.id = pg.id
                 LEFT JOIN series_member sm ON sm.photo_id = p.id
          ORDER BY {}",
@@ -406,6 +409,7 @@ fn query_page(conn: &Connection, query: &PhotoQuery) -> Result<PhotoPage, Catalo
                 best_in_series: row.get::<_, Option<bool>>(11)?.unwrap_or(false),
                 series_size: row.get::<_, u32>(12)?,
                 quality: quality.map(|q| q as f32),
+                version: row.get::<_, Option<String>>(15)?.unwrap_or_default(),
             };
             // The exact stored score, for the cursor.
             Ok((summary, quality))

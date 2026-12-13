@@ -11,8 +11,16 @@ export interface Transport {
   /**
    * URL of a photo's cached image, usable as an `<img src>`. `view` picks
    * the file of a RAW+JPEG pair; without it, the `pair_view` setting does.
+   * `version` (`PhotoSummary.version`) is added as `?v=`, so a new photo
+   * or new contents never reuse an image the web view already holds; the
+   * backend ignores it.
    */
-  imageUrl(photoId: number, size: ImageSize, view?: PairView): string;
+  imageUrl(
+    photoId: number,
+    size: ImageSize,
+    view?: PairView,
+    version?: string,
+  ): string;
 }
 
 /** Cached image sizes (see `picturesque_app::thumbnails::ImageSize`). */
@@ -24,6 +32,11 @@ export type PairView = "image" | "raw";
 /** The image request path `{size}/{photo_id}[/{view}]`. */
 function imagePath(photoId: number, size: ImageSize, view?: PairView): string {
   return view ? `${size}/${photoId}/${view}` : `${size}/${photoId}`;
+}
+
+/** `?v={version}`, or nothing without a version. */
+function versionQuery(version?: string): string {
+  return version ? `?v=${encodeURIComponent(version)}` : "";
 }
 
 /** Name of the Tauri event carrying backend events (see src-tauri/src/lib.rs). */
@@ -52,9 +65,13 @@ export const tauriTransport: Transport = {
       stop?.();
     };
   },
-  imageUrl(photoId, size, view) {
-    // The `picturesque://` protocol (src-tauri/src/images.rs).
-    return convertFileSrc(imagePath(photoId, size, view), "picturesque");
+  imageUrl(photoId, size, view, version) {
+    // The `picturesque://` protocol (src-tauri/src/images.rs), which
+    // serves by path and ignores the query.
+    return (
+      convertFileSrc(imagePath(photoId, size, view), "picturesque") +
+      versionQuery(version)
+    );
   },
 };
 
@@ -105,8 +122,8 @@ export function httpTransport(
       };
       return () => source.close();
     },
-    imageUrl(photoId, size, view) {
-      return `${baseUrl}/api/images/${imagePath(photoId, size, view)}`;
+    imageUrl(photoId, size, view, version) {
+      return `${baseUrl}/api/images/${imagePath(photoId, size, view)}${versionQuery(version)}`;
     },
   };
 }

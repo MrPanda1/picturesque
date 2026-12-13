@@ -548,6 +548,8 @@ pub struct MemoryCatalog {
     /// Shared with the file system in a [`TestWorld`]: journal writes and
     /// photo removals count as writes.
     pub crash: Arc<Crash>,
+    /// The highest photo id given: like the catalog, ids are never reused.
+    pub last_id: std::sync::atomic::AtomicI64,
 }
 
 fn crashed(e: String) -> CatalogError {
@@ -717,7 +719,15 @@ impl PhotoCatalog for MemoryCatalog {
         }) {
             return Err(CatalogError::Duplicate(a.path.display().to_string()));
         }
-        let id = PhotoId(photos.iter().map(|p| p.id.0).max().unwrap_or(0) + 1);
+        let highest = photos.iter().map(|p| p.id.0).max().unwrap_or(0);
+        let id = PhotoId(
+            self.last_id
+                .fetch_max(highest, std::sync::atomic::Ordering::Relaxed)
+                .max(highest)
+                + 1,
+        );
+        self.last_id
+            .fetch_max(id.0, std::sync::atomic::Ordering::Relaxed);
         photos.push(Photo {
             id,
             metadata: photo.metadata.clone(),
@@ -813,6 +823,7 @@ impl PhotoCatalog for MemoryCatalog {
                 best_in_series: false,
                 series_size: 0,
                 quality: None,
+                version: p.assets.display().hash.to_hex()[..12].to_owned(),
             })
             .collect();
         let total = summaries.len();

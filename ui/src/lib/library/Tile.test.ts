@@ -22,6 +22,7 @@ function photo(over: Partial<PhotoSummary> = {}): PhotoSummary {
     best_in_series: false,
     series_size: 1,
     quality: null,
+    version: "000000000001",
     ...over,
   };
 }
@@ -46,6 +47,25 @@ describe("Tile badges", () => {
   it("leaves other photos unmarked", () => {
     show(photo());
     expect(screen.queryByTestId("best-mark")).toBeNull();
+  });
+});
+
+describe("Tile image", () => {
+  // A new photo under a reused id must not show the old photo's image
+  // the web view still holds (station testing, note 3).
+  it("changes its URL when the photo's contents change", async () => {
+    const { rerender } = render(Tile, {
+      photo: photo({ id: 5, version: "aaaaaaaaaaaa" }),
+      size: 200,
+      selected: false,
+      focused: false,
+      onclick: () => {},
+      ondblclick: () => {},
+    });
+    const img = () => screen.getByRole("img") as HTMLImageElement;
+    expect(img().getAttribute("src")).toBe("/api/images/grid/5?v=aaaaaaaaaaaa");
+    await rerender({ photo: photo({ id: 5, version: "bbbbbbbbbbbb" }) });
+    expect(img().getAttribute("src")).toBe("/api/images/grid/5?v=bbbbbbbbbbbb");
   });
 });
 

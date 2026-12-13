@@ -40,10 +40,19 @@ describe("pair view", () => {
     expect(photoUrl(jpegOnly, "full", "raw")).toBe("/api/images/full/7");
   });
 
+  it("carries the content version", () => {
+    expect(photoUrl(photo({ version: "0a1b2c" }), "grid")).toBe(
+      "/api/images/grid/7?v=0a1b2c",
+    );
+  });
+
   it("gives images shown as stored their own URL", () => {
     pairSetting.upright = false;
     try {
       expect(photoUrl(jpegOnly, "grid")).toBe("/api/images/grid/7?stored");
+      expect(photoUrl(photo({ version: "abc" }), "grid")).toBe(
+        "/api/images/grid/7?v=abc&stored",
+      );
     } finally {
       pairSetting.upright = true;
     }

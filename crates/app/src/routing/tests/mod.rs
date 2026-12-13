@@ -151,6 +151,30 @@ fn rejects_a_photo_with_all_its_files_and_undoes_it() {
     }
 }
 
+/// A photo arriving after the newest was rejected gets a new id, so its
+/// image URL is not the rejected photo's, which the web view may still
+/// hold (station testing, note 3).
+#[test]
+fn a_photo_arriving_after_a_reject_never_takes_its_id() {
+    let (world, api) = station(review());
+    let newest = world
+        .catalog
+        .all_photos()
+        .unwrap()
+        .iter()
+        .map(|p| p.id.0)
+        .max()
+        .unwrap();
+    reject(&api, newest).unwrap();
+
+    world
+        .fs
+        .write(Path::new("/review/IMG_4.JPG"), b"\xFF\xD8jpeg four\xFF\xD9");
+    api.run_imports();
+
+    assert!(id(&world, "IMG_4.JPG") > newest);
+}
+
 #[test]
 fn name_collisions_give_every_file_of_the_photo_the_same_new_stem() {
     for (taken, photo, expected) in [

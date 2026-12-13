@@ -393,3 +393,35 @@ fn stores_and_replaces_analysis_results() {
         "results need a photo"
     );
 }
+
+/// A removed photo's id is never given to a later photo, also after the
+/// catalog is reopened: image URLs name photos by id, and the web view
+/// would show the removed photo's cached image (station testing, note 3).
+#[test]
+fn photo_ids_are_never_reused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("catalog.sqlite");
+    let catalog = SqliteCatalog::open(&path).unwrap();
+    let insert = |c: &SqliteCatalog, n: u8| {
+        c.insert_photo(&photo(
+            CaptureMetadata::default(),
+            vec![asset(&format!("{n}.JPG"), n)],
+        ))
+        .unwrap()
+    };
+    let first = insert(&catalog, 1);
+    let second = insert(&catalog, 2);
+    catalog.remove_photo(second).unwrap();
+    let third = insert(&catalog, 3);
+    assert!(third.0 > second.0, "{third:?} reuses {second:?}");
+
+    catalog.remove_photo(third).unwrap();
+    drop(catalog);
+    let catalog = SqliteCatalog::open(&path).unwrap();
+    let fourth = insert(&catalog, 4);
+    assert!(
+        fourth.0 > third.0,
+        "{fourth:?} reuses {third:?} after a restart"
+    );
+    assert!(first.0 < second.0);
+}

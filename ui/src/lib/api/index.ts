@@ -152,14 +152,16 @@ export function getPhoto(photoId: number): Promise<PhotoDetail> {
 /**
  * URL of a photo's cached image (`grid`: 512 px, `preview`: 2048 px, `full`:
  * native size). `view` picks the file of a RAW+JPEG pair; without it, the
- * `pair_view` setting does.
+ * `pair_view` setting does. `version` (`PhotoSummary.version`) makes the
+ * URL change with the photo's contents.
  */
 export function imageUrl(
   photoId: number,
   size: ImageSize,
   view?: PairView,
+  version?: string,
 ): string {
-  return transport.imageUrl(photoId, size, view);
+  return transport.imageUrl(photoId, size, view, version);
 }
 
 /** A page of photos matching the filters (default: newest first, 200 per page). */

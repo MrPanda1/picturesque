@@ -24,11 +24,17 @@ impl PhotoCatalog for SqliteCatalog {
         let mut conn = self.conn();
         let tx = conn.transaction().map_err(storage)?;
         tx.execute(
+            // The id after the highest ever given (migration 0022): never
+            // one of a removed photo.
             "INSERT INTO photo (
-                captured_local, captured_offset_s, camera_make, camera_model, lens,
+                id, captured_local, captured_offset_s, camera_make, camera_model, lens,
                 iso, f_number, exposure_num, exposure_den, focal_length_mm,
                 gps_lat, gps_lon, orientation, width, height
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            ) VALUES (
+                (SELECT max(m.last_id, coalesce((SELECT max(id) FROM photo), 0)) + 1
+                 FROM photo_id_mark m),
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+            )",
             params![
                 m.captured_at
                     .map(|t| t.local.format(TIME_FORMAT).to_string()),
