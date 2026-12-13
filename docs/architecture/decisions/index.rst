@@ -27,3 +27,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0018-review-folder-only
    0019-no-culling-decisions
    0020-journaled-file-routing
+   0021-action-bar-and-copies-confirmation

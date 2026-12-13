@@ -194,13 +194,15 @@ When the operator presses P:
 6. Update the application's review history and current session.
 7. Advance to the next photograph when auto-advance is enabled.
 
-The Print action must not require a separate confirmation under normal operating conditions.
+Print offers an optional copies confirmation, on by default: a small dialog names the photo, starts at the selected copy count, lets the operator change it (arrows, typed digits, − and + buttons) and prints with Enter, or cancels with Esc. The count chosen applies to that print only. It can be turned off in Settings, and then P prints at once with no confirmation.
+
+*Changed 2026-12-12 after station testing: operators who are not comfortable with computers wanted to see and confirm the number of copies before printing (ADR-0021). Print, Reject, Undo and the copy count are also on large labelled buttons at the bottom of the review screen, the keys staying as shortcuts.*
 
 **6.2 Copy Selection**
 
 - Copy count must be visible in the primary review interface.
 - The default copy count must be 1.
-- The operator must be able to change the count without opening a separate dialog.
+- The operator must be able to change the count without opening a separate dialog (the optional copies confirmation in §6.1 is a second chance to change it, not the only one).
 - Supported range: 1–99 copies.
 - The selected copy count should persist while reviewing photographs, until changed by the operator.
 - Keyboard shortcuts should support quickly increasing and decreasing the count.
@@ -361,6 +363,7 @@ The settings interface should support:
 | Series grouping threshold   | 10 seconds          |
 | Auto-advance after action   | Enabled             |
 | Confirm before rejecting    | Disabled            |
+| Confirm copies before print | Enabled             |
 | EXIF orientation correction | Enabled             |
 | Remember previous session   | Enabled             |
 | Start maximized             | Enabled             |

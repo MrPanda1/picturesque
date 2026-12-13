@@ -33,19 +33,45 @@ To choose between similar shots, select them and press :kbd:`C`
 (:doc:`/features/compare`). To select, use :kbd:`Shift` with the arrows,
 or :kbd:`Space` on each photo.
 
+The buttons at the bottom
+-------------------------
+
+Along the bottom of the Review screen, also in the large view and in
+compare, are big buttons for everything you do with a photo:
+
+- **−** and **+** around **Copies: 2** set the number of copies.
+- **Print 2 copies** (green) prints the photo.
+- **Reject** (red) moves it to the Reject folder.
+- **Undo** takes the last print or reject back.
+
+Each button shows its key in small letters (:kbd:`P`, :kbd:`X`,
+:kbd:`U`). The keys do exactly the same as the buttons, so use whichever
+you prefer. A grey button cannot be used yet; point at it to see why (no
+photo selected, or a folder not set in Settings).
+
 Set the copies
 --------------
 
-The number of copies is shown at the bottom left. Press :kbd:`+` or
-:kbd:`=` for one more, :kbd:`-` for one fewer, or :kbd:`1` to :kbd:`9` to
-set it. It stays as you set it until you change it.
+Click **+** or **−** next to **Copies**. On the keyboard: :kbd:`+` or
+:kbd:`=` for one more, :kbd:`-` for one fewer, :kbd:`1` to :kbd:`9` to set
+it. It stays as you set it until you change it.
 
 Print
 -----
 
-Press :kbd:`P`. The copies go to the Print folder and the original moves
-to Completed. There is no question first (:doc:`/features/print`). Only
-JPEG photos can be printed.
+Click **Print** (or press :kbd:`P`). A small window asks **How many
+copies?**, already filled in with the number from the bottom bar:
+
+- Press :kbd:`Enter` or click **Print 2 copies** to print.
+- To print another number this time, type it, or use :kbd:`↑` :kbd:`↓`
+  or the **−** **+** buttons. It is used for this print only; the bottom
+  bar keeps its number.
+- :kbd:`Esc` or **Cancel** prints nothing.
+
+The copies go to the Print folder and the original moves to Completed
+(:doc:`/features/print`). Only JPEG photos can be printed. To print at
+once without the question, turn off **Ask how many copies before
+printing** in Settings.
 
 With several photos selected, each is printed in turn. If one cannot be
 printed, the rest are not.
@@ -53,15 +79,15 @@ printed, the rest are not.
 Reject
 ------
 
-Press :kbd:`X`. The photo moves to the Reject folder
+Click **Reject** (or press :kbd:`X`). The photo moves to the Reject folder
 (:doc:`/features/reject`). If you turned on **Ask before rejecting a
 photo**, confirm first.
 
 Undo
 ----
 
-Press :kbd:`U` to undo the last print or reject. Press it again to go
-further back. The photo comes back to Review.
+Click **Undo** (or press :kbd:`U`) to undo the last print or reject. Click
+it again to go further back. The photo comes back to Review.
 
 For a print, the copies still in Print are removed. Copies the printer
 already took cannot be taken back. The message then says that some copies

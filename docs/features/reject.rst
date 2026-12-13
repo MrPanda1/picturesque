@@ -3,9 +3,10 @@
 Reject and Undo
 ===============
 
-Press **X** to reject a photo: its original moves straight to the Reject
-folder (:doc:`station-folders`) and leaves Review. Press **U** to undo the
-latest reject; press it again to step further back.
+Click **Reject** in the action bar at the bottom of the review screen, or
+press **X**, to reject a photo: its original moves straight to the Reject
+folder (:doc:`station-folders`) and leaves Review. Click **Undo** (or press
+**U**) to undo the latest reject; again steps further back.
 
 Which photo
 -----------

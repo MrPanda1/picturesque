@@ -22,6 +22,8 @@
     copies?: number;
     /** U: undoes the latest action. */
     onundo?: () => void;
+    /** The active photo changed (for the action bar). */
+    onactive?: (photo: { id: number; name: string } | undefined) => void;
   }
 
   let {
@@ -33,6 +35,7 @@
     onprint,
     copies = 1,
     onundo,
+    onactive,
   }: Props = $props();
 
   // The view is recreated for each comparison, so the initial props suffice.
@@ -59,6 +62,9 @@
   const active = $derived(
     compare.activeId === undefined ? undefined : photos[compare.activeId],
   );
+  $effect(() => {
+    onactive?.(active ? { id: active.id, name: active.file_name } : undefined);
+  });
 
   async function chooseBest() {
     if (!active || active.series_id === null) return;
@@ -173,7 +179,7 @@
 <style>
   .compare {
     position: fixed;
-    inset: 0;
+    inset: 0 0 var(--action-bar, 0);
     z-index: 10;
     display: flex;
     flex-direction: column;

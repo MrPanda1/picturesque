@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { folderName, outputsNotice, sessionLabel } from "./session";
+import {
+  actionBlocked,
+  folderName,
+  outputsNotice,
+  sessionLabel,
+} from "./session";
 
 describe("folderName", () => {
   it("is the last part of a path on any platform", () => {
@@ -52,5 +57,20 @@ describe("outputsNotice", () => {
       ],
     ] as const)
       expect(outputsNotice(settings)).toBe(notice);
+  });
+
+  it("says which folders keep each button off", () => {
+    expect(actionBlocked(all, "print")).toBeNull();
+    expect(actionBlocked(all, "reject")).toBeNull();
+    expect(
+      actionBlocked(
+        { ...all, print_folder: null, staging_folder: null },
+        "print",
+      ),
+    ).toBe("Set the Print and Staging folders in Settings first.");
+    expect(actionBlocked({ ...all, reject_folder: null }, "print")).toBeNull();
+    expect(actionBlocked({ ...all, reject_folder: null }, "reject")).toBe(
+      "Set the Reject folder in Settings first.",
+    );
   });
 });

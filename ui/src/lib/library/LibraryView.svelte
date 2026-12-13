@@ -9,8 +9,11 @@
   import { Filters } from "./filters.svelte";
   import { neighbour, type Direction, type Layout } from "./layout";
   import Loupe from "./Loupe.svelte";
+  import ActionBar from "./ActionBar.svelte";
   import { Copies } from "./copies.svelte";
-  import { Routing } from "./routing.svelte";
+  import PrintDialog from "./PrintDialog.svelte";
+  import { PrintPrompt } from "./print-prompt.svelte";
+  import { Routing, type Target } from "./routing.svelte";
   import { Selection } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
   import Timeline from "./Timeline.svelte";
@@ -45,6 +48,12 @@
     autoAdvance?: boolean;
     /** Ask before rejecting. */
     confirmReject?: boolean;
+    /** Ask how many copies before printing. */
+    confirmCopies?: boolean;
+    /** Why the Print button is off (a folder is not set); `null` when on. */
+    printBlocked?: string | null;
+    /** Why the Reject button is off; `null` when on. */
+    rejectBlocked?: string | null;
     /** The copy count Print starts at, and its maximum (Settings). */
     copySettings?: { default: number; max: number };
     routing?: Routing;
@@ -66,6 +75,9 @@
     onsettings,
     autoAdvance = true,
     confirmReject = false,
+    confirmCopies = false,
+    printBlocked = null,
+    rejectBlocked = null,
     copySettings = { default: 1, max: 99 },
     routing = new Routing(api),
     copies = new Copies(),
@@ -246,34 +258,44 @@
     }
   }
 
-  /** `x`: rejects the loupe photo, else each selected photo, else the
-   * focused one. The grid focus stays at its place, on the next photo. */
-  async function reject(ids?: number[]) {
-    const photos =
-      ids === undefined
-        ? targets()
-            .sort((a, b) => a - b)
-            .map((i) => store.photos[i])
-        : ids.map((id) => store.photos.find((p) => p.id === id));
-    const chosen = photos
+  /** The active photo of the open comparison. */
+  let compareCurrent = $state<Target | undefined>();
+
+  /** What Print and Reject apply to, by key or button: the active photo
+   * in compare, the loupe photo, else each selected photo, else the
+   * focused one. */
+  function chosen(): Target[] {
+    if (compare) return compareCurrent ? [compareCurrent] : [];
+    return targets()
+      .sort((a, b) => a - b)
+      .map((i) => store.photos[i])
       .filter((p) => p !== undefined)
       .map((p) => ({ id: p.id, name: p.file_name }));
-    afterRouting(await routing.reject(chosen, confirmReject));
+  }
+  const chosenCount = $derived(chosen().length);
+
+  /** `x`: rejects the chosen photos. The grid focus stays at its place,
+   * on the next photo. */
+  async function reject(photos = chosen()) {
+    afterRouting(await routing.reject(photos, confirmReject));
   }
 
-  /** `p`: prints the loupe photo, else each selected photo, else the
-   * focused one, with the copy count shown. */
-  async function print(ids?: number[]) {
-    const photos =
-      ids === undefined
-        ? targets()
-            .sort((a, b) => a - b)
-            .map((i) => store.photos[i])
-        : ids.map((id) => store.photos.find((p) => p.id === id));
-    const chosen = photos
-      .filter((p) => p !== undefined)
-      .map((p) => ({ id: p.id, name: p.file_name }));
-    afterRouting(await routing.print(chosen, copies.count));
+  /** The question before printing, when `confirmCopies` is on. */
+  const prompt = new PrintPrompt();
+
+  /** `p`: prints the chosen photos with the copy count shown, after
+   * asking how many when `confirmCopies` is on. */
+  async function print(photos = chosen()) {
+    if (routing.busy || photos.length === 0) return;
+    if (confirmCopies) prompt.start(photos, copies.count, copies.max);
+    else afterRouting(await routing.print(photos, copies.count));
+  }
+
+  /** The copies question was answered; the count is for this print only. */
+  async function printAsked() {
+    const answer = prompt.finish();
+    if (answer)
+      afterRouting(await routing.print(answer.targets, answer.copies));
   }
 
   /** The operator chose for the print that stopped halfway. */
@@ -324,7 +346,12 @@
       return;
     // The library is hidden while the Import tab is shown; the compare
     // view and the reject confirmation handle their own keys.
-    if (!section?.offsetParent || routing.confirming || routing.unfinished)
+    if (
+      !section?.offsetParent ||
+      routing.confirming ||
+      routing.unfinished ||
+      prompt.open
+    )
       return;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     // The copy count works everywhere, compare included.
@@ -364,6 +391,8 @@
   }
 
   let section: HTMLElement | undefined = $state();
+  /** The Print, Reject and Undo buttons, once a folder is open. */
+  const showActions = $derived(!!store.facets && !!openFolder);
 
   /** While importing, new photos show up at most this often. */
   const LIVE_REFRESH_MS = 1500;
@@ -398,7 +427,12 @@
 
 <svelte:window {onkeydown} />
 
-<section class="library" aria-label="Review" bind:this={section}>
+<section
+  class="library"
+  class:with-actions={showActions}
+  aria-label="Review"
+  bind:this={section}
+>
   {#if outputsMissing}
     <p class="outputs-notice" role="status" data-testid="outputs-missing">
       {outputsMissing}
@@ -627,28 +661,6 @@
           ><Icon name="rectangle-stack" /> Stack series</button
         >
       </div>
-      <div class="group copies" role="group" aria-label="Copies to print">
-        <button
-          class="small"
-          aria-label="Fewer copies"
-          onclick={(e) => {
-            (e.currentTarget as HTMLElement).blur();
-            copies.set(copies.count - 1);
-          }}><Icon name="minus" /></button
-        >
-        <span title="Copies Print (P) sends; + and − change it, 1–9 set it"
-          ><span data-testid="copy-count">{copies.count}</span>
-          {copies.count === 1 ? "copy" : "copies"}</span
-        >
-        <button
-          class="small"
-          aria-label="More copies"
-          onclick={(e) => {
-            (e.currentTarget as HTMLElement).blur();
-            copies.set(copies.count + 1);
-          }}><Icon name="plus" /></button
-        >
-      </div>
       <div class="group" role="group" aria-label="Actions">
         <button
           class="small"
@@ -709,14 +721,9 @@
         activeId={compare.activeId}
         scores={compare.scores}
         onclose={closeCompare}
-        onreject={(photo) =>
-          void routing
-            .reject([photo], confirmReject)
-            .then((done) => afterRouting(done))}
-        onprint={(photo) =>
-          void routing
-            .print([photo], copies.count)
-            .then((done) => afterRouting(done))}
+        onactive={(photo) => (compareCurrent = photo)}
+        onreject={(photo) => void reject([photo])}
+        onprint={(photo) => void print([photo])}
         onundo={() => void undo()}
       />
     {/if}
@@ -734,14 +741,35 @@
       />
     {/if}
   {/if}
+  {#if showActions}
+    <ActionBar
+      {copies}
+      targets={chosenCount}
+      {printBlocked}
+      {rejectBlocked}
+      busy={routing.busy}
+      onprint={() => void print()}
+      onreject={() => void reject()}
+      onundo={() => void undo()}
+    />
+  {/if}
+  {#if prompt.open}
+    <PrintDialog {prompt} onprint={() => void printAsked()} />
+  {/if}
 </section>
 
 <style>
   .library {
+    /* The action bar's height; the loupe and compare end above it. */
+    --action-bar: 4.5rem;
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
+  }
+
+  .library.with-actions {
+    padding-bottom: var(--action-bar);
   }
 
   .bar {
@@ -866,7 +894,7 @@
 
   .toast {
     position: fixed;
-    bottom: 1.2rem;
+    bottom: calc(var(--action-bar) + 0.8rem);
     left: 50%;
     transform: translateX(-50%);
     z-index: 60;
@@ -880,12 +908,6 @@
     display: grid;
     place-items: center;
     background: rgb(0 0 0 / 0.5);
-  }
-
-  .copies {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
   }
 
   .confirm {

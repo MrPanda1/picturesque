@@ -73,6 +73,11 @@ auto_advance: boolean,
  */
 confirm_reject: boolean, 
 /**
+ * Ask how many copies before printing, starting from the copy count
+ * shown on the Review screen.
+ */
+confirm_copies: boolean, 
+/**
  * Show photos upright from their EXIF orientation; off shows the
  * stored pixels as they are. Originals are never changed.
  */

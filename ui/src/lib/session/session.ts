@@ -43,3 +43,29 @@ export function outputsNotice(settings: Outputs): string | null {
     .join(" or ");
   return `Set ${names} in Settings before ${blocked}.`;
 }
+
+const NEEDS = {
+  print: ["Print", "Completed", "Staging"],
+  reject: ["Reject"],
+} as const;
+
+/** Why the Print or Reject button cannot be used yet; `null` when the
+ * folders it needs are set. */
+export function actionBlocked(
+  settings: Outputs,
+  action: keyof typeof NEEDS,
+): string | null {
+  const paths: Record<string, string | null> = {
+    Print: settings.print_folder,
+    Reject: settings.reject_folder,
+    Completed: settings.completed_folder,
+    Staging: settings.staging_folder,
+  };
+  const missing = NEEDS[action].filter((name) => !paths[name]);
+  if (missing.length === 0) return null;
+  const names =
+    missing.length === 1
+      ? `the ${missing[0]} folder`
+      : `the ${missing.slice(0, -1).join(", ")} and ${missing.at(-1)} folders`;
+  return `Set ${names} in Settings first.`;
+}

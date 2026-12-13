@@ -66,6 +66,9 @@ Under **Printing** in Settings (:doc:`/reference/settings`):
 - **Move to the next photo after printing or rejecting**: on by default.
 - **Ask before rejecting a photo**: off by default. Turn it on to get a
   question before every reject.
+- **Ask how many copies before printing**: on by default. **Print** then
+  shows the number of copies to confirm or change, and :kbd:`Enter`
+  prints. Turn it off to print at once.
 
 Under **Display and start**, all on by default: **Turn photos upright from
 their camera orientation**, **Reopen the Review folder at start** (off
@@ -84,5 +87,7 @@ the tray icon to bring it back.
 Check it works
 --------------
 
-Put one test photo in Review, press :kbd:`P`, and see the copy appear in
-Print and the original in Completed. Press :kbd:`U` to take it back.
+Put one test photo in Review, click it, click **Print 1 copy** at the
+bottom and press :kbd:`Enter`. See the copy appear in Print and the
+original in Completed. Click **Undo** to take it back. The keys
+:kbd:`P` and :kbd:`U` do the same.

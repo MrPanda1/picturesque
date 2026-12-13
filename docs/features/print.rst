@@ -3,10 +3,28 @@
 Print
 =====
 
-Press **P** to print a photo: the number of copies shown at the bottom left
-of the review screen go to the Print folder, where the printer software
-picks them up, and the photo moves to the Completed folder
-(:doc:`station-folders`). There is no confirmation.
+Click **Print** in the action bar at the bottom of the review screen, or
+press **P**: the number of copies shown go to the Print folder, where the
+printer software picks them up, and the photo moves to the Completed
+folder (:doc:`station-folders`).
+
+The action bar
+--------------
+
+The review screen, the loupe and compare share one bar along the bottom
+(ADR-0021):
+
+- **−** **Copies: 2** **+**: the copy count;
+- **Print 2 copies** (green; *Print 1 copy* for one, *… each (3 photos)*
+  with several selected);
+- **Reject** (red; see :ref:`features-reject`);
+- **Undo**.
+
+Each button shows its key (**P**, **X**, **U**) and acts on the same
+photos as the key. A button that cannot be used is greyed out, and its
+tooltip says why: no photo is selected, or a folder it needs is not set
+in Settings. All three are off while an action runs. Undo stays on; when
+there is nothing to undo, the message says so.
 
 Copies
 ------
@@ -16,9 +34,30 @@ and stays as you set it while you review, until you change it:
 
 - **+** or **=** adds one, **-** takes one away;
 - **1** to **9** set it directly;
-- the buttons beside the count do the same.
+- the **−** and **+** buttons do the same.
 
 It never goes below 1 or above **Maximum number of copies**.
+
+How many copies?
+----------------
+
+With **Ask how many copies before printing** on (the default; Settings,
+**Printing**, ``confirm_copies``), Print first opens a small dialog:
+*Print IMG_1234.JPG* (or *Print 3 photos*), with the copy count in a large
+field, selected so that typing replaces it.
+
+- **↑** and **↓**, or the **−** and **+** buttons, change it by one,
+  within 1 and the maximum.
+- Digits are typed directly. A number above the maximum becomes the
+  maximum; anything else that is not 1 to the maximum is shown as wrong
+  under the field and cannot be printed.
+- **Enter** or **Print** prints that many copies of each photo; **Esc**
+  or **Cancel** prints nothing.
+
+The count chosen is for this print only: the copy count in the action bar
+does not change. While the dialog is open, the review keys (P, X, U, +,
+−, digits, arrows, Space) do nothing else. With the setting off, Print
+prints the count shown at once.
 
 Which photo
 -----------

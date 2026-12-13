@@ -25,6 +25,11 @@ export const REVIEW_TOUR: TourStep[] = [
     text: "Press C to see the selected photos, or a photo's series, side by side. B marks the best photo of the series.",
   },
   {
+    target: "[data-testid=action-bar]",
+    title: "Print or reject",
+    text: "Choose the copies with − and +, then press Print. Reject moves the photo to the Reject folder, Undo takes the last one back. The letter on each button is its key.",
+  },
+  {
     target: "[data-testid=toggle-filters]",
     title: "Filter",
     text: "Show only sharp photos, the best of each series, one camera or one day.",

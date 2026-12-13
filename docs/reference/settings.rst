@@ -35,14 +35,17 @@ How many copies a print makes. In the Settings tab: **Printing**.
 :Default: ``{ "default": 1, "max": 99 }``
 :Values: ``max``: 1–99. ``default``: 1 to ``max``.
 
-``auto_advance``, ``confirm_reject``
-------------------------------------
+``auto_advance``, ``confirm_reject``, ``confirm_copies``
+--------------------------------------------------------
 
-Whether the next photo is shown after printing or rejecting, and whether
-rejecting asks first. In the Settings tab: **Printing**.
+Whether the next photo is shown after printing or rejecting, whether
+rejecting asks first, and whether printing asks how many copies first
+(starting from the copy count shown; the number chosen is for that print
+only, :ref:`features-print`). In the Settings tab: **Printing**.
 
 :Type: booleans
-:Default: ``auto_advance``: ``true``; ``confirm_reject``: ``false``
+:Default: ``auto_advance``: ``true``; ``confirm_reject``: ``false``;
+   ``confirm_copies``: ``true``
 
 .. _reference-settings-display:
 
@@ -170,7 +173,7 @@ API
         "pair_view": "image",
         "print_folder": null, "reject_folder": null, "completed_folder": null,
         "copies": { "default": 1, "max": 99 },
-        "auto_advance": true, "confirm_reject": false,
+        "auto_advance": true, "confirm_reject": false, "confirm_copies": true,
         "apply_orientation": true, "reopen_last_folder": true,
         "start_maximized": true }
 

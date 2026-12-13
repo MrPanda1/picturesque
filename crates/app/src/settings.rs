@@ -64,6 +64,9 @@ pub struct Settings {
     pub auto_advance: bool,
     /// Ask before rejecting a photo.
     pub confirm_reject: bool,
+    /// Ask how many copies before printing, starting from the copy count
+    /// shown on the Review screen.
+    pub confirm_copies: bool,
     /// Show photos upright from their EXIF orientation; off shows the
     /// stored pixels as they are. Originals are never changed.
     pub apply_orientation: bool,
@@ -91,6 +94,7 @@ impl Default for Settings {
             copies: CopySettings::default(),
             auto_advance: true,
             confirm_reject: false,
+            confirm_copies: true,
             apply_orientation: true,
             reopen_last_folder: true,
             start_maximized: true,
@@ -232,6 +236,8 @@ pub struct SettingsUpdate {
     #[ts(optional)]
     pub confirm_reject: Option<bool>,
     #[ts(optional)]
+    pub confirm_copies: Option<bool>,
+    #[ts(optional)]
     pub apply_orientation: Option<bool>,
     #[ts(optional)]
     pub reopen_last_folder: Option<bool>,
@@ -336,6 +342,9 @@ impl SettingsService {
         }
         if let Some(on) = update.confirm_reject {
             settings.confirm_reject = on;
+        }
+        if let Some(on) = update.confirm_copies {
+            settings.confirm_copies = on;
         }
         if let Some(on) = update.apply_orientation {
             settings.apply_orientation = on;

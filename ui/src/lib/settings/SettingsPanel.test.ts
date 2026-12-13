@@ -31,6 +31,7 @@ const SETTINGS: Settings = {
   copies: { default: 1, max: 99 },
   auto_advance: true,
   confirm_reject: false,
+  confirm_copies: true,
   apply_orientation: true,
   reopen_last_folder: true,
   start_maximized: true,
@@ -73,6 +74,8 @@ describe("SettingsPanel", () => {
       target: { value: "2" },
     });
     await fireEvent.click(screen.getByTestId("confirm-reject"));
+    expect(screen.getByTestId("confirm-copies")).toBeChecked();
+    await fireEvent.click(screen.getByTestId("confirm-copies"));
 
     await fireEvent.click(screen.getByTestId("save-settings"));
 
@@ -81,6 +84,7 @@ describe("SettingsPanel", () => {
       reject_folder: "C:\\Reject",
       copies: { default: 2, max: 99 },
       confirm_reject: true,
+      confirm_copies: false,
     });
   });
 

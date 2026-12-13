@@ -7,7 +7,7 @@
   import { ringState } from "./lib/activity/ring";
   import { AnalysisProgress } from "./lib/library/analysis.svelte";
   import FolderSwitcher from "./lib/session/FolderSwitcher.svelte";
-  import { outputsNotice } from "./lib/session/session";
+  import { actionBlocked, outputsNotice } from "./lib/session/session";
   import LibraryView from "./lib/library/LibraryView.svelte";
   import { pairSetting } from "./lib/library/pair-view.svelte";
   import SettingsPanel from "./lib/settings/SettingsPanel.svelte";
@@ -204,6 +204,9 @@
             onsettings={() => (tab = "settings")}
             autoAdvance={settings?.auto_advance ?? true}
             confirmReject={settings?.confirm_reject ?? false}
+            confirmCopies={settings?.confirm_copies ?? true}
+            printBlocked={settings && actionBlocked(settings, "print")}
+            rejectBlocked={settings && actionBlocked(settings, "reject")}
             copySettings={settings?.copies}
             {tour}
             ontourend={() => void endTour()}

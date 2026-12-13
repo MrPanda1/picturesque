@@ -5,6 +5,10 @@ Shortcuts work in the Review tab, both in the timeline and in the loupe.
 They are ignored while typing in a text field. On macOS use ⌘ where Ctrl
 is listed.
 
+Print, Reject, Undo and the copy count are also buttons in the action bar
+at the bottom of the review screen (:ref:`features-print`); each shows
+its key.
+
 In the app, press **?** (or click **Help** in the header) to see these
 shortcuts, with links to the Getting Started guides and this
 documentation; the links open in your browser.
@@ -47,7 +51,8 @@ Timeline
 
    * - P
      - Print: send the number of copies shown to the Print folder, then
-       move the photo to Completed. With several photos selected, each is
+       move the photo to Completed. With **Ask how many copies before
+       printing** on (the default), a dialog asks first (below). With several photos selected, each is
        printed in turn; the first that cannot be stops the rest. Also in
        the loupe and in compare. See :ref:`features-print`.
    * - \+ or =
@@ -64,6 +69,27 @@ Timeline
    * - U
      - Undo the latest print or reject; again to step further back. Also
        in the loupe and in compare.
+
+How many copies?
+----------------
+
+In the dialog Print opens with ``confirm_copies`` on. Other review keys do
+nothing while it is open.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Key
+     - Action
+   * - ↑ ↓
+     - One copy more or fewer (1 to the maximum)
+   * - 0–9
+     - Type the number of copies; it replaces the number shown
+   * - Enter
+     - Print that many copies (this print only)
+   * - Esc
+     - Cancel; nothing is printed
 
 Anywhere
 --------

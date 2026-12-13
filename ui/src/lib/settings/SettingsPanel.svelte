@@ -53,6 +53,7 @@
   let copies = $state({ default: 1, max: 99 });
   let autoAdvance = $state(true);
   let confirmReject = $state(false);
+  let confirmCopies = $state(true);
   /** The display switches, each saved under the same name. */
   const SWITCHES = [
     {
@@ -124,6 +125,7 @@
         copiesChanged ||
         autoAdvance !== saved.auto_advance ||
         confirmReject !== saved.confirm_reject ||
+        confirmCopies !== saved.confirm_copies ||
         SWITCHES.some((s) => switchChanged(s.key)) ||
         seriesChanged ||
         rankingChanged ||
@@ -147,6 +149,7 @@
     copies = { ...settings.copies };
     autoAdvance = settings.auto_advance;
     confirmReject = settings.confirm_reject;
+    confirmCopies = settings.confirm_copies;
     for (const s of SWITCHES) switches[s.key] = settings[s.key];
     onchange?.(settings);
   }
@@ -170,6 +173,8 @@
       if (autoAdvance !== saved.auto_advance) update.auto_advance = autoAdvance;
       if (confirmReject !== saved.confirm_reject)
         update.confirm_reject = confirmReject;
+      if (confirmCopies !== saved.confirm_copies)
+        update.confirm_copies = confirmCopies;
       for (const s of SWITCHES)
         if (switchChanged(s.key)) update[s.key] = switches[s.key];
       apply(await updateSettings(update));
@@ -275,6 +280,18 @@
       />
       Ask before rejecting a photo
     </label>
+    <label class="inline">
+      <input
+        type="checkbox"
+        bind:checked={confirmCopies}
+        data-testid="confirm-copies"
+      />
+      Ask how many copies before printing
+    </label>
+    <p class="hint muted">
+      Print then asks for the number of copies, starting from the count on the
+      Review screen. Off prints at once.
+    </p>
   </fieldset>
 
   <fieldset class="field group" data-testid="settings-display">

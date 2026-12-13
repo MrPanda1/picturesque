@@ -83,3 +83,30 @@ test("a name taken in the Reject folder gets a new one", async ({
   expect(existsSync(join(REVIEW, "reject/twin.JPG"))).toBe(true);
   expect(existsSync(join(REJECT, "twin.JPG"))).toBe(true);
 });
+
+test("the Reject and Undo buttons do what X and U do", async ({
+  page,
+  request,
+}) => {
+  await importFiles(request, {
+    "reject/by-button.JPG": { bytes: jpeg(9803), time: TIME },
+  });
+  const original = join(REVIEW, "reject/by-button.JPG");
+  await page.goto("/");
+  await page.locator("[data-photo-id]").first().click();
+  await page.keyboard.press("End");
+  await expect(page.getByTestId("library-current")).toContainText(
+    "by-button.JPG",
+  );
+  await page.getByTestId("action-reject").click();
+
+  await expect(tile(page, "by-button.JPG")).toHaveCount(0);
+  expect(existsSync(join(REJECT, "by-button.JPG"))).toBe(true);
+
+  await page.getByTestId("action-undo").click();
+  await expect(page.getByTestId("routing-message")).toContainText(
+    "by-button.JPG is back in Review.",
+  );
+  await expect(tile(page, "by-button.JPG")).toHaveCount(1);
+  expect(existsSync(original)).toBe(true);
+});

@@ -46,6 +46,7 @@ describe("SHORTCUTS", () => {
       "Series",
       "Photo (loupe)",
       "Compare",
+      "How many copies?",
       "Anywhere",
     ]);
   });

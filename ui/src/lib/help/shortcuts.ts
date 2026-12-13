@@ -37,7 +37,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       {
         keys: ["P"],
         action:
-          "Print the photo (in the timeline: each selected photo): copies to Print, the photo to Completed",
+          "Print the photo (in the timeline: each selected photo): copies to Print, the photo to Completed. Asks how many copies first, unless turned off in Settings",
       },
       { keys: ["+"], action: "One more copy (also =)" },
       { keys: ["-"], action: "One copy fewer" },
@@ -83,6 +83,16 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["P"], action: "Print the active photo" },
       { keys: ["X"], action: "Reject the active photo" },
       { keys: ["Esc"], action: "Back to the timeline" },
+    ],
+  },
+  {
+    title: "How many copies?",
+    note: "In the question before printing",
+    items: [
+      { keys: ["↑", "↓"], action: "One copy more or fewer" },
+      { keys: ["0–9"], action: "Type the number of copies" },
+      { keys: ["Enter"], action: "Print" },
+      { keys: ["Esc"], action: "Cancel; nothing is printed" },
     ],
   },
   {

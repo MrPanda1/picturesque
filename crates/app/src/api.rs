@@ -772,6 +772,7 @@ mod tests {
                 "copies": { "default": 1, "max": 99 },
                 "auto_advance": true,
                 "confirm_reject": false,
+                "confirm_copies": true,
                 "apply_orientation": true,
                 "reopen_last_folder": true,
                 "start_maximized": true

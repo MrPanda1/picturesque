@@ -471,7 +471,7 @@
 <style>
   .loupe {
     position: fixed;
-    inset: 0;
+    inset: 0 0 var(--action-bar, 0);
     z-index: 10;
     display: flex;
     background: #0d0d0c;

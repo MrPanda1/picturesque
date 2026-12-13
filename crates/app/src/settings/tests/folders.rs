@@ -252,6 +252,7 @@ fn saves_printing_switches() {
     let defaults = service.get().unwrap();
     assert!(defaults.auto_advance);
     assert!(!defaults.confirm_reject);
+    assert!(defaults.confirm_copies);
     assert!(defaults.apply_orientation);
     assert!(defaults.reopen_last_folder);
     assert!(defaults.start_maximized);
@@ -267,6 +268,7 @@ fn saves_printing_switches() {
         .update(SettingsUpdate {
             auto_advance: Some(false),
             confirm_reject: Some(true),
+            confirm_copies: Some(false),
             apply_orientation: Some(false),
             reopen_last_folder: Some(false),
             start_maximized: Some(false),
@@ -276,6 +278,7 @@ fn saves_printing_switches() {
 
     assert!(!saved.auto_advance);
     assert!(saved.confirm_reject);
+    assert!(!saved.confirm_copies);
     assert!(!saved.apply_orientation);
     assert!(!saved.reopen_last_folder);
     assert!(!saved.start_maximized);
@@ -299,5 +302,6 @@ fn settings_saved_before_the_station_folders_still_load() {
     );
     assert_eq!(settings.print_folder, None);
     assert!(settings.auto_advance);
+    assert!(settings.confirm_copies);
     assert_eq!(settings.copies.max, 99);
 }
