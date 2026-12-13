@@ -1,12 +1,18 @@
-//! When watched sources are scanned: after a change has settled, and
+//! When watched sources are scanned: soon after a change, and
 //! periodically.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-/// How long a watched folder must be quiet after a change before it is
-/// scanned, so files being copied in are complete.
+/// How long a photo's files must stay unchanged before it is offered, so
+/// files being copied in are complete (per photo, see `settle.rs`).
 pub const SETTLE: Duration = Duration::from_secs(2);
+
+/// How soon a watched folder is looked at after a change. Later changes
+/// do not push the look back: each photo settles on its own, so a long
+/// transfer does not hold back the photos it has already finished
+/// (station testing, note 4). A burst of events gives one look.
+pub const LOOK: Duration = Duration::from_millis(500);
 
 #[derive(Debug)]
 pub(super) struct Schedule {
@@ -34,10 +40,10 @@ impl Schedule {
         }
     }
 
-    /// A change at `now`: the source is scanned once it has been quiet
-    /// for [`SETTLE`]; later changes push that back.
+    /// A change at `now`: the source is scanned [`LOOK`] later, or sooner
+    /// if a scan is already due; later changes never push it back.
     pub fn changed(&mut self, source: i64, now: Instant) {
-        self.changes.insert(source, now + SETTLE);
+        self.later(source, now + LOOK);
     }
 
     /// Scans `source` again at `at` at the latest, for files still
@@ -85,15 +91,14 @@ mod tests {
     const S: Duration = Duration::from_secs(1);
 
     #[test]
-    fn a_change_is_due_once_the_folder_is_quiet() {
+    fn a_change_is_due_soon_and_more_changes_do_not_push_it_back() {
         let t0 = Instant::now();
         let mut schedule = Schedule::new(t0);
         schedule.changed(7, t0);
-        assert_eq!(schedule.due(t0 + S, None).wait, Some(S));
-        // More changes keep pushing it back.
-        schedule.changed(7, t0 + S);
-        assert_eq!(schedule.due(t0 + 2 * S, None).changed, Vec::<i64>::new());
-        let due = schedule.due(t0 + 3 * S, None);
+        assert_eq!(schedule.due(t0, None).wait, Some(LOOK));
+        // More changes before the look do not postpone it.
+        schedule.changed(7, t0 + LOOK / 2);
+        let due = schedule.due(t0 + LOOK, None);
         assert_eq!((due.changed, due.wait), (vec![7], None));
         assert_eq!(schedule.due(t0 + 9 * S, None), Due::default());
         // A rescan for settling files: the sooner time wins.
@@ -117,6 +122,6 @@ mod tests {
         assert!(schedule.due(t0 + 72 * S, Some(10 * S)).rescan);
         // Changes and the rescan: the sooner one sets the wait.
         schedule.changed(1, t0 + 72 * S);
-        assert_eq!(schedule.due(t0 + 73 * S, every).wait, Some(S));
+        assert_eq!(schedule.due(t0 + 72 * S, every).wait, Some(LOOK));
     }
 }

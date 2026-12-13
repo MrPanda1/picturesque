@@ -29,7 +29,9 @@ The folder is watched: photos that arrive (from a camera, say) appear
 without reopening it, and photos that leave it are forgotten. A photo
 appears once it is complete: its size and modification time must stay
 the same for two seconds, so a file the camera or a network copy is still
-writing is never shown half written. A file another program still has
+writing is never shown half written. Each photo waits only for its own
+file: during a long transfer, photos appear one by one, about three
+seconds after each has been copied. A file another program still has
 open for writing (Explorer or a network copy that paused) keeps waiting,
 and so, for a few more seconds, does a JPEG whose end is missing. A JPEG
 still missing its end after that is incomplete: **Activity** lists it as

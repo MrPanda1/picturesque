@@ -70,23 +70,29 @@ test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({
   await expect(tile.getByTestId("tile-raw")).toBeVisible();
   await expect(tile.locator("img")).toHaveAttribute(
     "src",
-    /\/grid\/\d+\/image$/,
+    /\/grid\/\d+\/image(\?v=\w+)?$/,
   );
 
   await tile.dblclick();
   const fitted = page.getByTestId("loupe-image");
   const jpegButton = page.getByTestId("loupe-show-image");
   const rawButton = page.getByTestId("loupe-show-raw");
-  await expect(fitted).toHaveAttribute("src", /\/preview\/\d+\/image$/);
+  await expect(fitted).toHaveAttribute(
+    "src",
+    /\/preview\/\d+\/image(\?v=\w+)?$/,
+  );
   await expect(jpegButton).toHaveAttribute("aria-pressed", "true");
   await expect(jpegButton).toHaveText("JPEG");
 
   // The button and R switch between the two files.
   await rawButton.click();
-  await expect(fitted).toHaveAttribute("src", /\/preview\/\d+\/raw$/);
+  await expect(fitted).toHaveAttribute("src", /\/preview\/\d+\/raw(\?v=\w+)?$/);
   await expect(rawButton).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("r");
-  await expect(fitted).toHaveAttribute("src", /\/preview\/\d+\/image$/);
+  await expect(fitted).toHaveAttribute(
+    "src",
+    /\/preview\/\d+\/image(\?v=\w+)?$/,
+  );
 
   // This RAW cannot be rendered, and the loupe says so.
   await rawButton.click();
@@ -105,10 +111,13 @@ test("shows the JPEG of a RAW+JPEG pair and switches to the RAW", async ({
     await showPair();
     await expect(tile.locator("img")).toHaveAttribute(
       "src",
-      /\/grid\/\d+\/image$/,
+      /\/grid\/\d+\/image(\?v=\w+)?$/,
     );
     await tile.dblclick();
-    await expect(fitted).toHaveAttribute("src", /\/preview\/\d+\/raw$/);
+    await expect(fitted).toHaveAttribute(
+      "src",
+      /\/preview\/\d+\/raw(\?v=\w+)?$/,
+    );
     await expect(rawButton).toHaveAttribute("aria-pressed", "true");
   } finally {
     await call(request, "update_settings", { pair_view: "image" });

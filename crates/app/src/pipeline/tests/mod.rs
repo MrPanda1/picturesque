@@ -10,6 +10,7 @@ use crate::settings::Settings;
 use crate::testing::{FakeMetadata, MemFs, TestWorld};
 
 mod arrivals;
+mod burst;
 mod in_place;
 mod incomplete;
 mod jobs;

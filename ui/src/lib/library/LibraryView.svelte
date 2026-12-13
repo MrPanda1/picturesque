@@ -394,8 +394,9 @@
   /** The Print, Reject and Undo buttons, once a folder is open. */
   const showActions = $derived(!!store.facets && !!openFolder);
 
-  /** While importing, new photos show up at most this often. */
-  const LIVE_REFRESH_MS = 1500;
+  /** While importing, new photos show up at most this often (and this
+   * soon after being imported: station testing, note 4). */
+  const LIVE_REFRESH_MS = 500;
   let lastImported: number | null = null;
   let liveTimer: ReturnType<typeof setTimeout> | undefined;
 

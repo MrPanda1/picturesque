@@ -69,11 +69,19 @@ impl ImportPipeline {
     }
 
     pub(super) fn worker(&self) {
+        let mut busy = false;
         loop {
             if self.stopped.load(Ordering::Acquire) {
                 return;
             }
-            if !self.run_next() {
+            if self.run_next() {
+                busy = true;
+            } else {
+                if std::mem::take(&mut busy) {
+                    // Progress is throttled while photos are imported: say
+                    // where things ended, so the last photo is shown now.
+                    self.emit_progress(true);
+                }
                 let mut shared = self.shared.lock().expect("pipeline lock");
                 let wait = if shared.paused.is_some() {
                     PAUSE_RETRY

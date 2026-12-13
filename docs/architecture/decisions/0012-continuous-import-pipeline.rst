@@ -175,3 +175,32 @@ Two related changes:
   no file per photo (costly over SMB). The settle delay is a pipeline
   dependency (``PipelineDeps::settle``; none in unit tests). Paths compare
   without case on Windows.
+
+Amendment: each photo settles on its own
+----------------------------------------
+
+:Date: 2026-12-12
+
+On the station, photos showed up only once a whole camera transfer had
+stopped: every change pushed the folder's next scan two seconds back, so
+during a continuous transfer nothing was scanned at all, and the first
+photo of a 20-photo transfer appeared 14 s after it was written. Settling
+was already per photo (``settle.rs``); only the folder's scan waited for
+quiet.
+
+- A change schedules a look at the folder ``LOOK`` (0.5 s) later and never
+  postpones one already due, so a burst of events gives one scan per
+  0.5 s. Each photo is offered once its own files have kept their sizes
+  and times for ``SETTLE`` and are ready, as before; a photo still
+  settling schedules the next look itself.
+- When the worker runs out of photos it sends progress at once, since
+  progress is throttled to four a second while it imports and the last
+  photo of a batch was otherwise announced only at the next event. The
+  grid refreshes at most every 0.5 s while photos arrive (was 1.5 s).
+
+Measured with 20 photos of 21 MB, each written over 0.5 s back to back
+(``infra/tests/arrival_latency.rs``, ignored, run by hand in release):
+from a photo's write to its thumbnail, 7–14 s before and 2.4–2.9 s
+after. A fake-clock test (``pipeline/tests/burst.rs``) checks that every
+photo is offered within ``SETTLE + LOOK`` of its own write.
+
