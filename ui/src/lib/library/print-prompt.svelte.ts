@@ -14,6 +14,8 @@ export class PrintPrompt {
   /** What the field shows, as typed. */
   text = $state("");
   max = $state(99);
+  /** What the dialog does: a print from Review, or a reprint. */
+  verb = $state<"Print" | "Reprint">("Print");
 
   get open(): boolean {
     return this.targets !== null;
@@ -21,7 +23,9 @@ export class PrintPrompt {
 
   get title(): string {
     const t = this.targets ?? [];
-    return t.length === 1 ? `Print ${t[0]!.name}` : `Print ${t.length} photos`;
+    return t.length === 1
+      ? `${this.verb} ${t[0]!.name}`
+      : `${this.verb} ${t.length} photos`;
   }
 
   /** The count typed; `null` unless it is a whole number from 1 to max. */
@@ -38,7 +42,13 @@ export class PrintPrompt {
       : null;
   }
 
-  start(targets: Target[], count: number, max: number) {
+  start(
+    targets: Target[],
+    count: number,
+    max: number,
+    verb: "Print" | "Reprint" = "Print",
+  ) {
+    this.verb = verb;
     this.max = Math.max(1, max);
     this.text = String(Math.min(Math.max(1, count), this.max));
     this.targets = targets;

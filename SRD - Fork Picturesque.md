@@ -245,6 +245,19 @@ If print-file generation or delivery fails, the original must remain in Review a
 
 The application must never move the original into Completed when it has failed to create the requested number of print files.
 
+**6.6 Reprint**
+
+A **Printed** tab, next to Review, lists the photos printed today, newest first and grouped by day, with a Show more button for earlier days. Each print and each reprint is its own row, with the photo, its name, the time, the number of copies and a Reprint mark for reprints.
+
+A large **Reprint** button on each row sends more copies of that photo to the Print folder from the Completed folder:
+
+- The original stays in Completed; nothing else moves.
+- The copy count is chosen as for Print (§6.1, §6.2), including the optional copies confirmation.
+- Copies are staged, verified and committed as in §6.4, with names that continue the photo's numbering (§6.3).
+- A reprint is journaled, recovered and undone like a print (§9). It is refused, with nothing sent, when the photo is no longer in Completed or was changed there.
+
+*Added 2026-12-12 after station testing: operators need to print a photo again (another copy for a customer, a jammed printer) after it left Review (ADR-0022).*
+
 **7\. Reject Workflow**
 
 **7.1 Reject Action**
@@ -308,6 +321,8 @@ The application should support undoing the most recent Print or Reject action.
 - Remove the generated print files only if they are still present in the Print folder.
 - Never attempt to delete files that have already been consumed or moved by the external printer software.
 - If any print files have already been consumed, explain that the operation cannot be fully undone.
+
+**Reprint undo:** remove the reprint's files still in the Print folder, under the same rules as Print undo; the original stays in Completed. *Added 2026-12-12 after station testing (§6.6, ADR-0022).*
 
 **9.2 Error Handling**
 

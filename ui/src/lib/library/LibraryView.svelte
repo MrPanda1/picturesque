@@ -14,6 +14,7 @@
   import PrintDialog from "./PrintDialog.svelte";
   import { PrintPrompt } from "./print-prompt.svelte";
   import { Routing, type Target } from "./routing.svelte";
+  import RoutingNotices from "./RoutingNotices.svelte";
   import { Selection } from "./selection.svelte";
   import { LibraryStore } from "./store.svelte";
   import Timeline from "./Timeline.svelte";
@@ -451,21 +452,6 @@
       Importing paused: {importPaused}.
     </p>
   {/if}
-  {#if routing.message}
-    <p
-      class="outputs-notice toast"
-      class:error-text={routing.message.error}
-      role={routing.message.error ? "alert" : "status"}
-      data-testid="routing-message"
-    >
-      {routing.message.text}
-      <button
-        class="small"
-        aria-label="Dismiss"
-        onclick={() => (routing.message = null)}><Icon name="x-mark" /></button
-      >
-    </p>
-  {/if}
   {#if routing.confirming}
     <div class="backdrop">
       <div
@@ -496,80 +482,7 @@
       </div>
     </div>
   {/if}
-  {#if routing.unfinished?.kind === "print"}
-    <div class="backdrop">
-      <div
-        class="confirm card"
-        role="alertdialog"
-        aria-modal="true"
-        aria-label="Unfinished print"
-        data-testid="print-unfinished"
-        tabindex="-1"
-        onkeydown={(e) => e.stopPropagation()}
-      >
-        <p>
-          Printing {routing.unfinished.photo_name} stopped: {routing.unfinished
-            .delivered} of {routing.unfinished.copies} copies reached the Print folder.
-        </p>
-        {#if routing.unfinished.error}
-          <p class="muted">{routing.unfinished.error}</p>
-        {/if}
-        <p class="muted">
-          Send the remaining copies and move the photo to Completed, or cancel:
-          our copies still in Print are removed and the photo stays in Review.
-        </p>
-        <div class="buttons">
-          <button
-            disabled={routing.busy}
-            onclick={() => void resolve("cancel")}
-            data-testid="print-cancel">Cancel print</button
-          >
-          <!-- svelte-ignore a11y_autofocus -->
-          <button
-            class="primary"
-            autofocus
-            disabled={routing.busy}
-            onclick={() => void resolve("finish")}
-            data-testid="print-finish">Send the remaining</button
-          >
-        </div>
-      </div>
-    </div>
-  {:else if routing.unfinished}
-    <div class="backdrop">
-      <div
-        class="confirm card"
-        role="alertdialog"
-        aria-modal="true"
-        aria-label="Unfinished {routing.unfinished.kind}"
-        data-testid="operation-unfinished"
-        tabindex="-1"
-        onkeydown={(e) => e.stopPropagation()}
-      >
-        <p>
-          The {routing.unfinished.kind} of {routing.unfinished.photo_name} needs your
-          attention.
-        </p>
-        {#if routing.unfinished.error}
-          <p class="muted">{routing.unfinished.error}</p>
-        {/if}
-        <p class="muted">
-          Print, Reject and Undo wait until its files are back together and you
-          confirm.
-        </p>
-        <div class="buttons">
-          <!-- svelte-ignore a11y_autofocus -->
-          <button
-            class="primary"
-            autofocus
-            disabled={routing.busy}
-            onclick={() => void resolve("dismiss")}
-            data-testid="operation-dismiss">I've fixed it</button
-          >
-        </div>
-      </div>
-    </div>
-  {/if}
+  <RoutingNotices {routing} onresolve={(a) => void resolve(a)} />
   {#if store.error}
     <p class="error-text" role="alert">{store.error}</p>
   {:else if store.facets && store.total === 0 && !filters.active}
@@ -891,15 +804,6 @@
     border-radius: var(--radius);
     background: var(--surface-2);
     font-size: 0.9rem;
-  }
-
-  .toast {
-    position: fixed;
-    bottom: calc(var(--action-bar) + 0.8rem);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 60;
-    max-width: min(40rem, 90vw);
   }
 
   .backdrop {

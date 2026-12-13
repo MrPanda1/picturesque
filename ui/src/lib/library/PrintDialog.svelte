@@ -104,7 +104,8 @@
       class:muted={prompt.error === null}
       data-testid="print-prompt-hint"
     >
-      {prompt.error ?? "↑ ↓ change it, or type a number. Enter prints."}
+      {prompt.error ??
+        `↑ ↓ change it, or type a number. Enter ${prompt.verb === "Print" ? "prints" : "reprints"}.`}
     </p>
     <div class="buttons">
       <button class="big" onclick={() => prompt.cancel()}
@@ -116,8 +117,8 @@
         onclick={onprint}
         data-testid="print-prompt-yes"
         >{prompt.count === null
-          ? "Print"
-          : `Print ${prompt.count} ${prompt.count === 1 ? "copy" : "copies"}`}
+          ? prompt.verb
+          : `${prompt.verb} ${prompt.count} ${prompt.count === 1 ? "copy" : "copies"}`}
         <kbd>Enter</kbd></button
       >
     </div>

@@ -9,6 +9,9 @@
   import FolderSwitcher from "./lib/session/FolderSwitcher.svelte";
   import { actionBlocked, outputsNotice } from "./lib/session/session";
   import LibraryView from "./lib/library/LibraryView.svelte";
+  import { Copies } from "./lib/library/copies.svelte";
+  import { Routing } from "./lib/library/routing.svelte";
+  import PrintedView from "./lib/printed/PrintedView.svelte";
   import { pairSetting } from "./lib/library/pair-view.svelte";
   import SettingsPanel from "./lib/settings/SettingsPanel.svelte";
   import StatsView from "./lib/stats/StatsView.svelte";
@@ -17,9 +20,10 @@
   import { tourWanted } from "./lib/tour/policy";
   import { FullScreen } from "./lib/api/window";
 
-  type Tab = "library" | "activity" | "statistics" | "settings";
+  type Tab = "library" | "printed" | "activity" | "statistics" | "settings";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
     { id: "library", label: "Review", icon: "photo" },
+    { id: "printed", label: "Printed", icon: "printer" },
     { id: "activity", label: "Activity", icon: "arrow-path" },
     { id: "statistics", label: "Statistics", icon: "chart-bar" },
     { id: "settings", label: "Settings", icon: "cog-6-tooth" },
@@ -65,6 +69,10 @@
       // Not saved: the tour shows again next time.
     }
   }
+
+  // Shared by Review and Printed: one action at a time, one copy count.
+  const routing = new Routing(api);
+  const copies = new Copies();
 
   const pipeline = new Pipeline(api);
   const analysis = new AnalysisProgress(api);
@@ -208,8 +216,19 @@
             printBlocked={settings && actionBlocked(settings, "print")}
             rejectBlocked={settings && actionBlocked(settings, "reject")}
             copySettings={settings?.copies}
+            {routing}
+            {copies}
             {tour}
             ontourend={() => void endTour()}
+          />
+        </div>
+        <div class="view page" hidden={tab !== "printed"}>
+          <PrintedView
+            {routing}
+            {copies}
+            visible={tab === "printed"}
+            confirmCopies={settings?.confirm_copies ?? true}
+            reprintBlocked={settings && actionBlocked(settings, "reprint")}
           />
         </div>
         <div class="view page" hidden={tab !== "activity"}>

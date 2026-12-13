@@ -49,7 +49,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       },
       {
         keys: ["U"],
-        action: "Undo the latest print or reject; again steps back",
+        action:
+          "Undo the latest print, reprint or reject; again steps back. Also on the Printed tab",
       },
     ],
   },

@@ -31,6 +31,18 @@ function api(failOn?: number) {
         completed_name: `${id}`,
       };
     }),
+    reprintPhoto: vi.fn<RoutingApi["reprintPhoto"]>(async (op, copies) => {
+      if (op === failOn)
+        throw new ApiError(
+          "routing_failed",
+          "IMG_1.JPG is no longer in the Completed folder; it cannot be reprinted.",
+        );
+      return {
+        operation: 50,
+        file_names: Array.from({ length: copies }, (_, i) => `r_${i}`),
+        completed_name: "IMG_1.JPG",
+      };
+    }),
     openOperations: vi.fn<RoutingApi["openOperations"]>(async () => [
       unfinished,
     ]),
@@ -49,6 +61,7 @@ const unfinished = {
   kind: "print" as const,
   state: "attention" as const,
   photo_name: "IMG_2.JPG",
+  reprint: false,
   copies: 3,
   delivered: 1,
   error: "1 of 3 copies of IMG_2.JPG reached the Print folder.",
@@ -103,6 +116,7 @@ describe("Routing", () => {
     const undone = {
       operation: 5,
       kind: "reject" as const,
+      reprint: false,
       restored: "C:\\Review\\IMG_1.JPG",
       photo_id: 9,
       consumed: [],
@@ -183,6 +197,7 @@ describe("Routing", () => {
     backend.undoLast.mockResolvedValueOnce({
       operation: 8,
       kind: "print",
+      reprint: false,
       restored: "C:\\Review\\IMG_1.JPG",
       photo_id: 3,
       consumed: ["IMG_1_001.JPG", "IMG_1_002.JPG"],
@@ -192,6 +207,54 @@ describe("Routing", () => {
 
     expect(routing.message?.text).toBe(
       "Undid printing IMG_1.JPG; it is back in Review. 2 copies were already taken by the printer and could not be removed: IMG_1_001.JPG, IMG_1_002.JPG.",
+    );
+  });
+
+  it("reprints, and says so on undo and when a reprint stopped", async () => {
+    const backend = api(14);
+    const routing = new Routing(backend);
+
+    expect(await routing.reprint({ operation: 7, name: "IMG_1.JPG" }, 2)).toBe(
+      true,
+    );
+    expect(backend.reprintPhoto).toHaveBeenCalledWith(7, 2);
+    expect(routing.message?.text).toBe(
+      "Sent 2 copies of IMG_1.JPG to Print again.",
+    );
+    expect(await routing.reprint({ operation: 14, name: "IMG_1.JPG" }, 1)).toBe(
+      false,
+    );
+    expect(routing.message).toEqual({
+      text: "IMG_1.JPG is no longer in the Completed folder; it cannot be reprinted.",
+      error: true,
+    });
+
+    backend.undoLast.mockResolvedValueOnce({
+      operation: 9,
+      kind: "print",
+      reprint: true,
+      restored: "C:\\Completed\\IMG_1.JPG",
+      photo_id: null,
+      consumed: ["IMG_1_003.JPG"],
+    });
+    await routing.undo();
+    expect(routing.message?.text).toBe(
+      "Undid reprinting IMG_1.JPG; its copies were removed from Print. 1 copy was already taken by the printer and could not be removed: IMG_1_003.JPG.",
+    );
+
+    backend.openOperations.mockResolvedValueOnce([
+      { ...unfinished, reprint: true },
+    ]);
+    await routing.check();
+    backend.resolveOperation.mockResolvedValueOnce({
+      operation: 7,
+      file_names: [],
+      completed_name: null,
+      consumed: [],
+    });
+    await routing.resolve("cancel");
+    expect(routing.message?.text).toBe(
+      "Cancelled reprinting IMG_2.JPG; it is still in Completed.",
     );
   });
 });

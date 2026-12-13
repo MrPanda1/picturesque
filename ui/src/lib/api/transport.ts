@@ -21,6 +21,11 @@ export interface Transport {
     view?: PairView,
     version?: string,
   ): string;
+  /**
+   * URL of the cached image of the JPEG a print copied (`operation`), from
+   * the Completed folder: the Printed tab. `version` as for `imageUrl`.
+   */
+  printedImageUrl(operation: number, size: ImageSize, version?: string): string;
 }
 
 /** Cached image sizes (see `picturesque_app::thumbnails::ImageSize`). */
@@ -32,6 +37,11 @@ export type PairView = "image" | "raw";
 /** The image request path `{size}/{photo_id}[/{view}]`. */
 function imagePath(photoId: number, size: ImageSize, view?: PairView): string {
   return view ? `${size}/${photoId}/${view}` : `${size}/${photoId}`;
+}
+
+/** The image request path of a printed photo. */
+function printedPath(operation: number, size: ImageSize): string {
+  return `printed/${size}/${operation}`;
 }
 
 /** `?v={version}`, or nothing without a version. */
@@ -70,6 +80,12 @@ export const tauriTransport: Transport = {
     // serves by path and ignores the query.
     return (
       convertFileSrc(imagePath(photoId, size, view), "picturesque") +
+      versionQuery(version)
+    );
+  },
+  printedImageUrl(operation, size, version) {
+    return (
+      convertFileSrc(printedPath(operation, size), "picturesque") +
       versionQuery(version)
     );
   },
@@ -124,6 +140,9 @@ export function httpTransport(
     },
     imageUrl(photoId, size, view, version) {
       return `${baseUrl}/api/images/${imagePath(photoId, size, view)}${versionQuery(version)}`;
+    },
+    printedImageUrl(operation, size, version) {
+      return `${baseUrl}/api/images/${printedPath(operation, size)}${versionQuery(version)}`;
     },
   };
 }

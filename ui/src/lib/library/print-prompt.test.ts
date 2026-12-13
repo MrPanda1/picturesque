@@ -13,6 +13,12 @@ describe("PrintPrompt", () => {
     expect(prompt.text).toBe("2");
     prompt.start([...one, { id: 2, name: "b" }, { id: 3, name: "c" }], 1, 99);
     expect(prompt.title).toBe("Print 3 photos");
+    prompt.start(one, 2, 99, "Reprint");
+    expect(prompt.title).toBe("Reprint IMG_1234.JPG");
+    expect(prompt.verb).toBe("Reprint");
+    // A print afterwards is a print again.
+    prompt.start(one, 2, 99);
+    expect(prompt.title).toBe("Print IMG_1234.JPG");
   });
 
   it("starts within 1 and the maximum", () => {

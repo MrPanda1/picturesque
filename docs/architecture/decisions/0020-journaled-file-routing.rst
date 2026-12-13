@@ -281,3 +281,6 @@ Consequences
   (:doc:`/reference/api`). ``resolve_operation`` accepts only
   ``attention`` operations: finish or cancel for a print, dismiss for a
   reject or undo; recovery leaves no operation ``running``.
+- Reprint (:doc:`0022-reprint-from-completed`) is a ``print`` operation
+  with copy steps only, from the JPEG in Completed; it reuses this
+  journal, its recovery and Undo without a schema change.

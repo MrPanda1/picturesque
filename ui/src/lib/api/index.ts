@@ -14,6 +14,7 @@ import type { PhotoPage } from "./generated/PhotoPage";
 import type { PhotoQuery } from "./generated/PhotoQuery";
 import type { OpenOperation } from "./generated/OpenOperation";
 import type { PrintResult } from "./generated/PrintResult";
+import type { PrintedPage } from "./generated/PrintedPage";
 import type { RejectResult } from "./generated/RejectResult";
 import type { ResolveAction } from "./generated/ResolveAction";
 import type { ResolveResult } from "./generated/ResolveResult";
@@ -53,6 +54,8 @@ export type { SettingsUpdate } from "./generated/SettingsUpdate";
 export type { RejectResult } from "./generated/RejectResult";
 export type { UndoResult } from "./generated/UndoResult";
 export type { PrintResult } from "./generated/PrintResult";
+export type { PrintedPage } from "./generated/PrintedPage";
+export type { PrintedPhoto } from "./generated/PrintedPhoto";
 export type { OpenOperation } from "./generated/OpenOperation";
 export type { ResolveAction } from "./generated/ResolveAction";
 export type { ResolveResult } from "./generated/ResolveResult";
@@ -164,6 +167,18 @@ export function imageUrl(
   return transport.imageUrl(photoId, size, view, version);
 }
 
+/**
+ * URL of the cached image of the JPEG print `operation` copied, from the
+ * Completed folder (the Printed tab). `version` is `PrintedPhoto.version`.
+ */
+export function printedImageUrl(
+  operation: number,
+  size: ImageSize,
+  version?: string,
+): string {
+  return transport.printedImageUrl(operation, size, version);
+}
+
 /** A page of photos matching the filters (default: newest first, 200 per page). */
 export function queryPhotos(query: PhotoQuery = {}): Promise<PhotoPage> {
   return transport.call<PhotoPage>("query_photos", query);
@@ -258,6 +273,25 @@ export function printPhoto(
     photo_id: photoId,
     copies,
   });
+}
+
+/**
+ * Sends `copies` more copies of the JPEG a committed print (or reprint)
+ * `operation` copied, from Completed, which keeps it. Errors as for
+ * `printPhoto`; `routing_failed` too when the JPEG is gone from Completed
+ * or changed there.
+ */
+export function reprintPhoto(
+  operation: number,
+  copies: number,
+): Promise<PrintResult> {
+  return transport.call<PrintResult>("reprint_photo", { operation, copies });
+}
+
+/** Prints and reprints since `since` (UTC, ISO 8601), newest first, and
+ * when the newest earlier one still in Completed was made. */
+export function printedPhotos(since: string): Promise<PrintedPage> {
+  return transport.call<PrintedPage>("printed_photos", { since });
 }
 
 /** Operations that stopped halfway, oldest first. */

@@ -209,7 +209,7 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    ``[]``.
 
 ``undo_last``
-   No arguments. Undoes the latest print or reject not yet undone, moving
+   No arguments. Undoes the latest print, reprint or reject not yet undone, moving
    its files back to where they were; for a print, it then removes the
    copies still in the Print folder. Returns ``{ "operation": 13, "kind":
    "print", "reprint": false, "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31,

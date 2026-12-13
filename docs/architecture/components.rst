@@ -47,6 +47,10 @@ Crates
    journaled operations over the ``OperationJournal`` port, which lives in
    the home catalog so it outlives a folder session
    (:doc:`ADR-0020 </architecture/decisions/0020-journaled-file-routing>`).
+   It also prints (copies to Print, the photo to Completed) and reprints
+   from Completed, a print with copy steps only, and lists committed prints
+   for the Printed tab
+   (:doc:`ADR-0022 </architecture/decisions/0022-reprint-from-completed>`).
 
 ``picturesque-infra``
    Implementations of the ports: SQLite catalog (``rusqlite``), image

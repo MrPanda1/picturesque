@@ -67,8 +67,9 @@ Timeline
        stops the rest. Also in the loupe (the photo shown) and in compare
        (the active photo). See :ref:`features-reject`.
    * - U
-     - Undo the latest print or reject; again to step further back. Also
-       in the loupe and in compare.
+     - Undo the latest print, reprint or reject; again to step further
+       back. Also in the loupe, in compare and on the Printed tab
+       (:ref:`features-reprint`).
 
 How many copies?
 ----------------

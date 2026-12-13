@@ -154,6 +154,16 @@ describe("imageUrl", () => {
   });
 });
 
+describe("printedImageUrl", () => {
+  it("points at the printed photo's image, with its version", () => {
+    const t = httpTransport(fetch, "");
+    expect(t.printedImageUrl(14, "grid")).toBe("/api/images/printed/grid/14");
+    expect(t.printedImageUrl(14, "preview", "3f9a")).toBe(
+      "/api/images/printed/preview/14?v=3f9a",
+    );
+  });
+});
+
 describe("selectTransport", () => {
   it("uses Tauri IPC inside the desktop shell", () => {
     expect(selectTransport(true)).toBe(tauriTransport);

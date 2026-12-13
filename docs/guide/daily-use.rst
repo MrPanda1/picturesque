@@ -94,6 +94,17 @@ already took cannot be taken back. The message then says that some copies
 were *already taken by the printer*, and names them. Nothing is wrong:
 those copies are already printing or printed.
 
+Print again
+-----------
+
+The **Printed** tab, next to **Review**, shows what was printed today,
+newest first. Click the green **Reprint** button on a row to send more
+copies of that photo to the printer; it asks how many, like Print. The
+photo stays in the Completed folder. **Show more** shows earlier days.
+:kbd:`U` takes the last reprint back: its copies still in Print are
+removed. A grey **Reprint** button means the photo is no longer in the
+Completed folder (:ref:`features-reprint`).
+
 What the messages mean
 ----------------------
 

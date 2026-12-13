@@ -47,9 +47,11 @@ export function outputsNotice(settings: Outputs): string | null {
 const NEEDS = {
   print: ["Print", "Completed", "Staging"],
   reject: ["Reject"],
+  // A reprint only reads Completed.
+  reprint: ["Print", "Staging"],
 } as const;
 
-/** Why the Print or Reject button cannot be used yet; `null` when the
+/** Why the Print, Reject or Reprint button cannot be used yet; `null` when the
  * folders it needs are set. */
 export function actionBlocked(
   settings: Outputs,

@@ -142,3 +142,38 @@ Undo
 Review, then removes its copies that are still in Print. Copies the
 printer already took (or is reading at that moment) are left alone, and
 the message says how many could not be removed.
+
+.. _features-reprint:
+
+Reprint
+-------
+
+The **Printed** tab, next to **Review**, lists what was printed today,
+newest first, grouped by day; **Show more** adds the day of the newest
+earlier print still in Completed. Each row shows the photo, its name, the
+time, the number of copies and, for a reprint, a **Reprint** badge. Each
+reprint is its own row.
+
+.. image:: /_static/printed-tab.png
+   :alt: The Printed tab: today's prints with a green Reprint button on each row.
+
+**Reprint** sends more copies of the photo from the Completed folder; the
+photo stays there and nothing else moves. It asks how many copies like
+Print does (**Ask how many copies before printing**), starting at the
+action bar's count, or uses that count at once when the question is off.
+Copies are staged, checked and renamed into Print exactly like a print's,
+and their numbers continue after the earlier copies: printing 2 copies of
+``IMG_0001.JPG`` and then reprinting 3 gives ``IMG_0001_003.JPG`` to
+``IMG_0001_005.JPG``. Only the Print and Staging folders need to be set.
+
+Reprint is refused, with nothing sent, when the photo is no longer in
+Completed or was changed there (the button is grey, *No longer in
+Completed*, when it is gone), or when its print was undone. A reprint that
+stops after some copies reached Print opens the same dialog as a print:
+**Send the remaining** (refused if the photo in Completed changed
+meanwhile) or **Cancel reprint**. After an unexpected stop it is settled
+like a print, and a copy is never sent twice.
+
+**U** works on the Printed tab too. Undoing a reprint removes its copies
+still in Print; the photo stays in Completed. Undo steps back through
+reprints, prints and rejects in the order they were made.

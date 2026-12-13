@@ -17,6 +17,7 @@ function split(path: string): [string, string] {
 /** Backend calls Print, Reject and Undo need (injectable for tests). */
 export interface RoutingApi {
   printPhoto(photoId: number, copies: number): Promise<PrintResult>;
+  reprintPhoto(operation: number, copies: number): Promise<PrintResult>;
   rejectPhoto(photoId: number): Promise<RejectResult>;
   undoLast(): Promise<UndoResult | null>;
   openOperations(): Promise<OpenOperation[]>;
@@ -109,6 +110,24 @@ export class Routing {
     );
   }
 
+  /** Sends `copies` more copies of a printed photo (its print
+   * `operation`) from Completed; whether it went. */
+  async reprint(
+    target: { operation: number; name: string },
+    copies: number,
+  ): Promise<boolean> {
+    if (this.busy) return false;
+    const done = await this.each(
+      [{ id: target.operation, name: target.name }],
+      async (t) => {
+        const r = await this.api.reprintPhoto(t.id, copies);
+        return `Sent ${plural(r.file_names.length, "copy", "copies")} of ${t.name} to Print again.`;
+      },
+      "reprinted",
+    );
+    return done.length > 0;
+  }
+
   /** Runs `action` on each target; a string it returns is the banner. */
   private async each(
     targets: Target[],
@@ -171,9 +190,10 @@ export class Routing {
       this.message = {
         text:
           (action === "finish"
-            ? `Sent the remaining copies of ${op.photo_name}; it moved to Completed.`
+            ? `Sent the remaining copies of ${op.photo_name}` +
+              (op.reprint ? "." : "; it moved to Completed.")
             : action === "cancel"
-              ? `Cancelled printing ${op.photo_name}; it is still in Review.`
+              ? `Cancelled ${op.reprint ? "reprinting" : "printing"} ${op.photo_name}; it is still in ${op.reprint ? "Completed" : "Review"}.`
               : `Marked the ${op.kind} of ${op.photo_name} as fixed.`) +
           (r.consumed.length > 0
             ? ` Already taken by the printer: ${r.consumed.join(", ")}.`
@@ -206,7 +226,9 @@ export class Routing {
         this.message = {
           text:
             undone.kind === "print"
-              ? `Undid printing ${name}; it is back in ${where}.` +
+              ? (undone.reprint
+                  ? `Undid reprinting ${name}; its copies were removed from Print.`
+                  : `Undid printing ${name}; it is back in ${where}.`) +
                 (taken > 0
                   ? ` ${plural(taken, "copy was", "copies were")} already taken by the printer and could not be removed: ${undone.consumed.join(", ")}.`
                   : "")

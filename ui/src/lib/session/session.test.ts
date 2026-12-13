@@ -72,5 +72,11 @@ describe("outputsNotice", () => {
     expect(actionBlocked({ ...all, reject_folder: null }, "reject")).toBe(
       "Set the Reject folder in Settings first.",
     );
+    expect(
+      actionBlocked({ ...all, completed_folder: null }, "reprint"),
+    ).toBeNull();
+    expect(actionBlocked({ ...all, staging_folder: null }, "reprint")).toBe(
+      "Set the Staging folder in Settings first.",
+    );
   });
 });

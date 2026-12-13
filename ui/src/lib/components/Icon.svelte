@@ -25,6 +25,7 @@
   import minus from "heroicons/20/solid/minus.svg?raw";
   import photo from "heroicons/20/solid/photo.svg?raw";
   import plus from "heroicons/20/solid/plus.svg?raw";
+  import printer from "heroicons/20/solid/printer.svg?raw";
   import questionMarkCircle from "heroicons/20/solid/question-mark-circle.svg?raw";
   import rectangleStack from "heroicons/20/solid/rectangle-stack.svg?raw";
   import sparkles from "heroicons/20/solid/sparkles.svg?raw";
@@ -59,6 +60,7 @@
     minus: minus,
     photo: photo,
     plus: plus,
+    printer: printer,
     "question-mark-circle": questionMarkCircle,
     "rectangle-stack": rectangleStack,
     sparkles: sparkles,
