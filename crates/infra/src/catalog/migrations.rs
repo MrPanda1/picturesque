@@ -83,6 +83,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0022_photo_id_mark",
         include_str!("migrations/0022_photo_id_mark.sql"),
     ),
+    (
+        "0023_operation_file_names",
+        include_str!("migrations/0023_operation_file_names.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.
@@ -184,5 +188,32 @@ mod tests {
             .query_row("SELECT last_id FROM photo_id_mark", [], |r| r.get(0))
             .unwrap();
         assert_eq!(mark, 9);
+    }
+
+    /// 0023: the name checks of `dst_used` use an index on both
+    /// platforms' comparisons, never a scan of `operation_file`.
+    #[test]
+    fn journaled_name_checks_use_an_index() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn).unwrap();
+        for query in [
+            "SELECT 1 FROM operation_file WHERE dst = ?1 COLLATE NOCASE",
+            "SELECT 1 FROM operation_file WHERE temp = ?1 COLLATE NOCASE",
+            "SELECT 1 FROM operation_file WHERE dst = ?1",
+            "SELECT 1 FROM operation_file WHERE temp = ?1",
+        ] {
+            let plan: Vec<String> = conn
+                .prepare(&format!("EXPLAIN QUERY PLAN {query}"))
+                .unwrap()
+                .query_map(["x"], |r| r.get::<_, String>(3))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect();
+            assert!(
+                plan.iter()
+                    .any(|d| d.contains("USING") && d.contains("INDEX")),
+                "{query}: {plan:?}"
+            );
+        }
     }
 }

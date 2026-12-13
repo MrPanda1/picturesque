@@ -264,9 +264,10 @@ Consequences
   with ``FILE_SHARE_DELETE``, a delete can succeed while the printer is
   reading the file, so a copy reported removed may still print.
 - Names in the journal are compared without case on Windows
-  (``dst_used``; ``COLLATE NOCASE``, no schema change), as the file
-  system does, so a consumed ``IMG_1_001.JPG`` keeps ``img_1_001.jpg``
-  from being picked again.
+  (``dst_used``; ``COLLATE NOCASE``), as the file system does, so a
+  consumed ``IMG_1_001.JPG`` keeps ``img_1_001.jpg`` from being picked
+  again. Migration 0023 indexes ``dst`` and ``temp`` both ways, so each
+  name checked is an index lookup, not a scan of the whole journal.
 - One instance per data folder: two processes would share the journal,
   and the in-process lock does not cover that. Each entry point takes an
   exclusive lock (std ``File::try_lock``) on ``picturesque.lock`` next
