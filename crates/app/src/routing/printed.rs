@@ -3,15 +3,19 @@
 
 use std::path::PathBuf;
 
+use chrono::NaiveDateTime;
 use picturesque_core::hash::ContentHash;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{RoutingError, RoutingService};
-use crate::ports::journal::Operation;
+use crate::ports::journal::{Operation, OperationState};
 
 /// Prints read from the journal at a time.
 const BATCH: usize = 200;
+
+/// The journal's time form.
+const FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
 
 /// Arguments of `printed_photos`.
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -51,15 +55,23 @@ pub struct PrintedPhoto {
 pub struct PrintedPage {
     /// Newest first.
     pub photos: Vec<PrintedPhoto>,
-    /// When the newest earlier print still in Completed was made (UTC,
-    /// ISO 8601), for Show more; `null` when there is none.
+    /// When the newest earlier print was made (UTC, ISO 8601), for Show
+    /// more; `null` when there is none.
     pub older: Option<String>,
 }
 
 impl RoutingService {
     /// Committed prints and reprints since `since`, and when the newest
-    /// earlier one that can still be reprinted was made.
+    /// earlier one was made.
     pub fn printed(&self, since: &str) -> Result<PrintedPage, RoutingError> {
+        // The journal's times compare as text, so only its own form works.
+        let valid = NaiveDateTime::parse_from_str(since, FORMAT)
+            .is_ok_and(|t| t.format(FORMAT).to_string() == since);
+        if !valid {
+            return Err(RoutingError::Invalid(format!(
+                "`since` must be a UTC time like 2026-12-12T23:00:00Z; got `{since}`."
+            )));
+        }
         let mut ops: Vec<Operation> = Vec::new();
         loop {
             let batch = self
@@ -73,17 +85,11 @@ impl RoutingService {
         }
         // Earlier prints have smaller ids (ids grow with time); with none
         // since `since`, every print is earlier.
-        let mut before = ops.last().map(|o| o.id);
-        let older = loop {
-            let batch = self.journal.committed_prints("", before, BATCH)?;
-            if let Some(op) = batch.iter().find(|op| self.in_completed(op)) {
-                break Some(op.created_at.clone());
-            }
-            if batch.len() < BATCH {
-                break None;
-            }
-            before = batch.last().map(|o| o.id);
-        };
+        let older = self
+            .journal
+            .committed_prints("", ops.last().map(|o| o.id), 1)?
+            .pop()
+            .map(|op| op.created_at);
         let photos = ops
             .iter()
             .filter_map(|op| {
@@ -111,11 +117,13 @@ impl RoutingService {
         self.fs.stamp(src).is_ok_and(|s| Some(s.size) == size)
     }
 
-    /// The JPEG print `op` copied and its hash, for its image.
+    /// The JPEG committed print `op` copied and its hash, for its image:
+    /// the prints the tab lists.
     pub fn printed_file(&self, op: i64) -> Result<Option<(PathBuf, ContentHash)>, RoutingError> {
         Ok(self
             .journal
             .operation(op)?
+            .filter(|op| op.state == OperationState::Committed)
             .and_then(|op| op.print_source().map(|(p, h)| (p.to_path_buf(), h))))
     }
 }

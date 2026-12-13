@@ -194,9 +194,10 @@ impl RoutingService {
             if let Some(temp) = &f.temp {
                 self.remove_ours(temp, &f.hash).map_err(|reason| {
                     RoutingError::Failed(format!(
-                        "Could not cancel {}ing {name}: {} cannot be removed from the Staging folder ({reason}). The {} still waits; close the program using it, then choose Cancel print again.",
+                        "Could not cancel {}ing {name}: {} cannot be removed from the Staging folder ({reason}). The {} still waits; close the program using it, then choose Cancel {} again.",
                         verb(op),
                         file_name(temp),
+                        verb(op),
                         verb(op)
                     ))
                 })?;

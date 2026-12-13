@@ -169,8 +169,9 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
 
    ``in_completed`` says whether the JPEG is still in Completed with its
    printed size (``reprint_photo`` checks its contents). ``older`` is when
-   the newest earlier print still in Completed was made, for Show more;
-   ``null`` when there is none.
+   the newest earlier print was made, for Show more; ``null`` when there
+   is none. ``since`` must be in exactly that form
+   (``2026-12-12T23:00:00Z``); anything else is ``invalid_arguments``.
 
 ``open_operations``
    No arguments. Unfinished operations, oldest first:

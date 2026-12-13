@@ -63,12 +63,14 @@ export function printedTime(at: string): string {
  */
 export class Printed {
   photos = $state<PrintedPhoto[]>([]);
-  /** When the newest earlier print still in Completed was made. */
+  /** When the newest earlier print was made. */
   older = $state<string | null>(null);
   error = $state<string | null>(null);
   loaded = $state(false);
   /** The first day shown, as UTC ISO 8601; `null` for today. */
   private since: string | null = null;
+  /** The local midnight of the last load's day. */
+  private day: string | null = null;
 
   constructor(
     private readonly api: PrintedApi,
@@ -81,10 +83,10 @@ export class Printed {
 
   /** Loads the days shown again. */
   async load(): Promise<void> {
+    const today = localMidnight(this.now());
     try {
-      const page = await this.api.printedPhotos(
-        this.since ?? localMidnight(this.now()),
-      );
+      const page = await this.api.printedPhotos(this.since ?? today);
+      this.day = today;
       this.photos = page.photos;
       this.older = page.older;
       this.error = null;
@@ -93,6 +95,13 @@ export class Printed {
     } finally {
       this.loaded = true;
     }
+  }
+
+  /** Loads again once the local date has changed since the last load,
+   * so Today and Yesterday stay right past midnight. */
+  async newDay(): Promise<void> {
+    if (this.day !== null && this.day !== localMidnight(this.now()))
+      await this.load();
   }
 
   /** Shows the day of the newest earlier print too. */

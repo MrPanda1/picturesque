@@ -14,7 +14,8 @@
     copies: Copies;
     /** Ask how many copies before reprinting. */
     confirmCopies?: boolean;
-    /** Whether the tab is on screen; the list loads each time it is shown. */
+    /** Whether the tab is on screen; the list loads each time it is shown,
+     * and again when the date changes while it is. */
     visible: boolean;
     /** Why Reprint cannot be used (a folder is not set); `null` when it can. */
     reprintBlocked?: string | null;
@@ -30,8 +31,12 @@
     printed = new Printed(api),
   }: Props = $props();
 
+  // While shown, a cheap check each minute reloads once the date changes.
   $effect(() => {
-    if (visible) void printed.load();
+    if (!visible) return;
+    void printed.load();
+    const timer = setInterval(() => void printed.newDay(), 60_000);
+    return () => clearInterval(timer);
   });
 
   const prompt = new PrintPrompt();

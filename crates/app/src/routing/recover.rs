@@ -161,7 +161,7 @@ impl RoutingService {
         match self.settle(op, every)? {
             Settled::Stuck(places) => self.attention(
                 op,
-                format!("Printing {name} was interrupted after {k} of {n} copies reached the Print folder, and its files are not all in one place: {places}. Move them back to Review by hand, then choose Send the remaining or Cancel print."),
+                format!("Printing {name} was interrupted after {k} of {n} copies reached the Print folder, and its files are not all in one place: {places}. Move them back to {held} by hand, then choose Send the remaining or Cancel {}.", verb(op)),
             ),
             Settled::Back if k == 0 => {
                 for f in &copies {
@@ -184,7 +184,7 @@ impl RoutingService {
                 if cancelling {
                     return self.attention(
                         op,
-                        format!("Cancelling the {} of {name} was interrupted; the original is in {held}. Choose Cancel print again.", verb(op)),
+                        format!("Cancelling the {} of {name} was interrupted; the original is in {held}. Choose Cancel {} again.", verb(op), verb(op)),
                     );
                 }
                 let when = if op.state == Running {
@@ -194,7 +194,7 @@ impl RoutingService {
                 };
                 self.attention(
                     op,
-                    format!("{k} of {n} copies of {name} reached the Print folder{when}; the original is in {held}. Choose Send the remaining or Cancel print."),
+                    format!("{k} of {n} copies of {name} reached the Print folder{when}; the original is in {held}. Choose Send the remaining or Cancel {}.", verb(op)),
                 )
             }
             Settled::Forward => {

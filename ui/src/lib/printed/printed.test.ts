@@ -92,6 +92,34 @@ describe("Printed", () => {
     );
   });
 
+  it("loads again once the local date changes", async () => {
+    let clock = new Date(2026, 11, 12, 23, 59);
+    const backend: PrintedApi = {
+      printedPhotos: vi.fn<PrintedApi["printedPhotos"]>(async () => ({
+        photos: [photo(1, new Date(2026, 11, 12, 22).toISOString())],
+        older: null,
+      })),
+    };
+    const printed = new Printed(backend, () => clock);
+
+    await printed.newDay();
+    expect(backend.printedPhotos).not.toHaveBeenCalled();
+    await printed.load();
+    expect(printed.days()[0]!.label).toBe("Today");
+    await printed.newDay();
+    expect(backend.printedPhotos).toHaveBeenCalledTimes(1);
+
+    clock = new Date(2026, 11, 13, 0, 1);
+    await printed.newDay();
+    expect(backend.printedPhotos).toHaveBeenCalledTimes(2);
+    expect(backend.printedPhotos).toHaveBeenLastCalledWith(
+      localMidnight(clock),
+    );
+    expect(printed.days()[0]!.label).toBe("Yesterday");
+    await printed.newDay();
+    expect(backend.printedPhotos).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a load error", async () => {
     const printed = new Printed(
       {

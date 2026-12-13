@@ -150,7 +150,7 @@ Reprint
 
 The **Printed** tab, next to **Review**, lists what was printed today,
 newest first, grouped by day; **Show more** adds the day of the newest
-earlier print still in Completed. Each row shows the photo, its name, the
+earlier print. Each row shows the photo, its name, the
 time, the number of copies and, for a reprint, a **Reprint** badge. Each
 reprint is its own row.
 

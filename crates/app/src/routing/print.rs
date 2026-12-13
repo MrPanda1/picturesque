@@ -259,7 +259,7 @@ impl RoutingService {
                 )));
             }
             return Err(self.needs_operator(
-                op.id,
+                op,
                 format!(
                     "{k} of {n} copies of {name} reached the Print folder, then {}ing stopped: {reason}. The original is still in {held}",
                     verb(op)
@@ -270,7 +270,7 @@ impl RoutingService {
             Ok(()) => {}
             Err(Undone::RolledBack(reason)) => {
                 return Err(self.needs_operator(
-                    op.id,
+                    op,
                     format!(
                         "All {n} copies of {name} reached the Print folder, but the original could not be moved to Completed: {reason}. It is still in Review"
                     ),
@@ -322,11 +322,11 @@ impl RoutingService {
     }
 
     /// The operation waits for the operator: send the rest, or cancel.
-    fn needs_operator(&self, op: i64, what: String) -> RoutingError {
-        let message = format!("{what}. Choose Send the remaining or Cancel print.");
+    fn needs_operator(&self, op: &Operation, what: String) -> RoutingError {
+        let message = format!("{what}. Choose Send the remaining or Cancel {}.", verb(op));
         let _ = self
             .journal
-            .set_state(op, OperationState::Attention, Some(&message));
+            .set_state(op.id, OperationState::Attention, Some(&message));
         RoutingError::Incomplete(message)
     }
 

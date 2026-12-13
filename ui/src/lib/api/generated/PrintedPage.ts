@@ -10,7 +10,7 @@ export type PrintedPage = {
  */
 photos: Array<PrintedPhoto>, 
 /**
- * When the newest earlier print still in Completed was made (UTC,
- * ISO 8601), for Show more; `null` when there is none.
+ * When the newest earlier print was made (UTC, ISO 8601), for Show
+ * more; `null` when there is none.
  */
 older: string | null, };

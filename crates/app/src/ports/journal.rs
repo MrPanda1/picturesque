@@ -194,9 +194,11 @@ impl Operation {
     /// Whether this is a reprint: a `print` that writes copies of a photo
     /// already in Completed and moves nothing. It rests on the invariant
     /// that a normal print always moves its JPEG (to Completed), so a
-    /// print without a `move` step can only be a reprint (ADR-0022).
+    /// print without a `move` step can only be a reprint (ADR-0022). A
+    /// reprint has no photo either: its photo left Review with the print.
     pub fn is_reprint(&self) -> bool {
         self.kind == OperationKind::Print
+            && self.photo_id.is_none()
             && !self.files.iter().any(|f| f.action == FileAction::Move)
     }
 
@@ -254,7 +256,8 @@ pub trait OperationJournal: Send + Sync {
     /// Committed prints (reprints included) created at or after `since`
     /// (UTC, ISO 8601, compared as text) and, with `before_id`, with a
     /// smaller id; newest first, at most `limit`. Undone prints are not
-    /// committed, so they never appear.
+    /// committed, so they never appear. Ids grow with time, so the
+    /// journal may stop reading at the first operation older than `since`.
     fn committed_prints(
         &self,
         since: &str,

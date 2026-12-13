@@ -1,9 +1,10 @@
 //! Reprint: more copies of a printed photo from its JPEG in Completed,
-//! which stays there; refusals, names and the Printed list.
+//! which stays there; refusals and names.
 
 use super::print::{names, print, print_station};
 use super::*;
-use crate::ports::journal::OperationKind;
+use crate::ports::journal::{FileAction, OperationKind};
+use crate::routing::file_name;
 
 pub(super) const JPEG: &[u8] = b"\xFF\xD8jpeg one\xFF\xD9";
 
@@ -12,11 +13,6 @@ pub(super) fn reprint(api: &Api, op: i64, copies: u32) -> Result<Value, ApiError
         "reprint_photo",
         json!({ "operation": op, "copies": copies }),
     )
-}
-
-pub(super) fn printed(api: &Api, since: &str) -> Value {
-    api.call("printed_photos", json!({ "since": since }))
-        .unwrap()
 }
 
 /// IMG_1.JPG printed `copies` times; the print's operation.
@@ -173,109 +169,97 @@ fn reprint_refuses_bad_counts_and_sources() {
 }
 
 #[test]
-fn printed_photos_lists_committed_prints_newest_first() {
+fn reprint_of_a_raw_jpeg_pair_copies_the_jpeg_moved_after_the_raw() {
     let (world, api) = print_station(review());
-    let a = print(&api, id(&world, "IMG_1.JPG"), 2).unwrap()["operation"]
+    let op = print(&api, id(&world, "IMG_2.CR3"), 1).unwrap()["operation"]
         .as_i64()
         .unwrap();
-    let b = print(&api, id(&world, "sub/IMG_3.JPG"), 1).unwrap()["operation"]
-        .as_i64()
-        .unwrap();
-    let r = reprint(&api, a, 1).unwrap()["operation"].as_i64().unwrap();
-    // Day 1: a; day 2: b and its reprint.
-    {
-        let mut ops = world.catalog.operations.lock().unwrap();
-        for (op, at) in [
-            (a, "2026-12-10T09:00:00Z"),
-            (b, "2026-12-11T09:00:00Z"),
-            (r, "2026-12-11T10:00:00Z"),
-        ] {
-            ops.iter_mut().find(|o| o.id == op).unwrap().created_at = at.into();
-        }
-    }
-
-    let page = printed(&api, "2026-12-11T00:00:00Z");
-
-    let ids: Vec<i64> = page["photos"]
-        .as_array()
-        .unwrap()
+    let moves: Vec<String> = operations(&world)[0]
+        .files
         .iter()
-        .map(|p| p["operation"].as_i64().unwrap())
+        .filter(|f| f.action == FileAction::Move)
+        .map(|f| file_name(&f.src))
         .collect();
-    assert_eq!(ids, [r, b]);
-    assert_eq!(page["photos"][0]["reprint"], true);
-    assert_eq!(page["photos"][0]["photo_name"], "IMG_1.JPG");
-    assert_eq!(page["photos"][0]["copies"], 1);
-    assert_eq!(page["photos"][0]["in_completed"], true);
-    assert_eq!(page["photos"][1]["reprint"], false);
-    assert_eq!(page["photos"][0]["printed_at"], "2026-12-11T10:00:00Z");
-    assert_eq!(page["older"], "2026-12-10T09:00:00Z");
-    assert_eq!(page["photos"][0]["version"].as_str().unwrap().len(), 12);
+    assert_eq!(moves.first().map(String::as_str), Some("IMG_2.CR3"));
+    assert!(moves.contains(&"IMG_2.JPG".to_owned()), "{moves:?}");
 
-    // The whole history; nothing older.
-    let all = printed(&api, "2026-12-10T00:00:00Z");
-    assert_eq!(all["photos"].as_array().unwrap().len(), 3);
-    assert_eq!(all["older"], Value::Null);
+    let r = reprint(&api, op, 2).unwrap();
 
-    // Undone prints are hidden; one gone from Completed is not offered
-    // as older, and shows as not in Completed.
-    undo(&api).unwrap(); // the reprint
-    let page = printed(&api, "2026-12-11T00:00:00Z");
-    assert_eq!(page["photos"].as_array().unwrap().len(), 1);
-    world.fs.delete(&path("/completed/IMG_1.JPG"));
-    let page = printed(&api, "2026-12-11T00:00:00Z");
-    assert_eq!(page["older"], Value::Null);
-    let all = printed(&api, "2026-12-01T00:00:00Z");
-    assert_eq!(all["photos"][1]["in_completed"], false);
+    assert_eq!(names(&r["file_names"]), ["IMG_2_002.JPG", "IMG_2_003.JPG"]);
+    assert_eq!(r["completed_name"], "IMG_2.JPG");
     assert_eq!(
-        reprint(&api, a, 1).unwrap_err().code,
-        ApiErrorCode::RoutingFailed
+        at(&world, &path("/print/IMG_2_003.JPG")).unwrap(),
+        b"\xFF\xD8jpeg two\xFF\xD9"
     );
+    let re = operations(&world).pop().unwrap();
+    assert_eq!(
+        re.print_source().map(|(p, _)| p.to_path_buf()),
+        Some(path("/completed/IMG_2.JPG"))
+    );
+}
 
-    // Nothing today: older is the newest earlier print still there.
-    let today = printed(&api, "2026-12-12T00:00:00Z");
-    assert_eq!(today["photos"], json!([]));
-    assert_eq!(today["older"], "2026-12-11T09:00:00Z");
+/// IMG_1.JPG printed once into a Completed folder that already held an
+/// IMG_1.JPG, so it was renamed `IMG_1 (2).JPG` there.
+fn printed_renamed() -> (TestWorld, Api, i64) {
+    let (world, api) = print_station(review().file("/completed/IMG_1.JPG", b"another"));
+    let r = print(&api, id(&world, "IMG_1.JPG"), 1).unwrap();
+    assert_eq!(r["completed_name"], "IMG_1 (2).JPG");
+    (world, api, r["operation"].as_i64().unwrap())
 }
 
 #[test]
-fn printed_images_come_from_completed_while_it_holds_the_printed_file() {
-    // Grid images of photos in Review were made by the import already.
-    let (world, api, op) = printed_one(1);
-    let miss = api
-        .image_request(&format!("printed/preview/{op}?v=abc"))
-        .unwrap();
-    let calls = world.decoder.calls.lock().unwrap().len();
-    assert!(world.fs.exists(&miss));
+fn reprint_of_a_jpeg_renamed_in_completed_copies_the_renamed_file() {
+    let (world, api, op) = printed_renamed();
     assert_eq!(
-        world.decoder.calls.lock().unwrap().last().unwrap().0,
-        path("/completed/IMG_1.JPG")
+        operations(&world)[0]
+            .print_source()
+            .map(|(p, _)| p.to_path_buf()),
+        Some(path("/completed/IMG_1 (2).JPG"))
     );
 
-    // A hit renders nothing, even with the file changed since.
-    world.fs.write(&path("/completed/IMG_1.JPG"), b"retouched");
+    let r = reprint(&api, op, 2).unwrap();
+
+    // Named after the photo as it was in Review.
+    assert_eq!(names(&r["file_names"]), ["IMG_1_002.JPG", "IMG_1_003.JPG"]);
+    assert_eq!(r["completed_name"], "IMG_1 (2).JPG");
+    assert_eq!(at(&world, &path("/print/IMG_1_002.JPG")).unwrap(), JPEG);
+    let re = operations(&world).pop().unwrap();
     assert_eq!(
-        api.image_request(&format!("printed/preview/{op}")).unwrap(),
-        miss
+        re.print_source().map(|(p, _)| p.to_path_buf()),
+        Some(path("/completed/IMG_1 (2).JPG"))
     );
-    assert_eq!(world.decoder.calls.lock().unwrap().len(), calls);
-
-    // A miss with the file changed is not found.
-    let err = api
-        .image_request(&format!("printed/full/{op}"))
-        .unwrap_err();
-    assert_eq!(err.code, ApiErrorCode::NotFound, "{}", err.message);
-    assert_eq!(world.decoder.calls.lock().unwrap().len(), calls);
-
-    for bad in ["printed/grid", "printed/huge/1", "printed/grid/x"] {
-        assert_eq!(
-            api.image_request(bad).unwrap_err().code,
-            ApiErrorCode::InvalidArguments,
-            "{bad}"
-        );
-    }
     assert_eq!(
-        api.image_request("printed/grid/99").unwrap_err().code,
-        ApiErrorCode::NotFound
+        at(&world, &path("/completed/IMG_1.JPG")).unwrap(),
+        b"another"
+    );
+}
+
+#[test]
+fn undo_of_a_print_after_its_reprint_was_undone_brings_back_the_renamed_jpeg() {
+    let (world, api, op) = printed_renamed();
+    reprint(&api, op, 2).unwrap();
+    let undone = undo(&api).unwrap();
+    assert_eq!(undone["reprint"], true);
+
+    let undone = undo(&api).unwrap();
+
+    assert_eq!(undone["reprint"], false);
+    assert_eq!(restored(&undone), "/review/IMG_1.JPG");
+    assert_eq!(at(&world, &path("/review/IMG_1.JPG")).unwrap(), JPEG);
+    assert_eq!(files(&world, "/completed"), ["IMG_1.JPG"]);
+    assert_eq!(
+        at(&world, &path("/completed/IMG_1.JPG")).unwrap(),
+        b"another"
+    );
+    assert!(files(&world, "/print").is_empty());
+    let states: Vec<OperationState> = operations(&world).iter().map(|o| o.state).collect();
+    assert_eq!(
+        states,
+        [
+            OperationState::Undone,
+            OperationState::Undone,
+            OperationState::Committed,
+            OperationState::Committed
+        ]
     );
 }

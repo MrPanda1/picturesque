@@ -201,3 +201,55 @@ fn committed_prints_are_newest_first_since_a_time() {
     assert_eq!(listed("9999-01-01T00:00:00Z", None, 10), Vec::<i64>::new());
     assert_eq!(listed("2000-01-01T00:00:00Z", None, 10).len(), 2);
 }
+
+#[test]
+fn committed_prints_load_each_operations_own_files() {
+    let j = SqliteCatalog::open_in_memory().unwrap();
+    let step = |seq: u32, src: &str| FileStep {
+        seq,
+        action: FileAction::Copy,
+        src: src.into(),
+        temp: None,
+        dst: Some(format!("/print/{seq}{src}").into()),
+        hash: ContentHash::from_bytes([seq as u8; 32]),
+        size: 1,
+        state: FileState::Planned,
+    };
+    let ids: Vec<i64> = [vec![step(0, "a"), step(1, "a")], vec![step(0, "b")], vec![]]
+        .into_iter()
+        .map(|files| {
+            let id = j
+                .begin(&NewOperation {
+                    kind: OperationKind::Print,
+                    copies: Some(1),
+                    files,
+                    ..reject("x", vec![])
+                })
+                .unwrap();
+            j.set_state(id, OperationState::Committed, None).unwrap();
+            id
+        })
+        .collect();
+
+    let listed = j.committed_prints("", None, 10).unwrap();
+
+    let got: Vec<(i64, Vec<(u32, String)>)> = listed
+        .iter()
+        .map(|o| {
+            let files = o
+                .files
+                .iter()
+                .map(|f| (f.seq, f.src.to_string_lossy().into_owned()))
+                .collect();
+            (o.id, files)
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (ids[2], vec![]),
+            (ids[1], vec![(0, "b".into())]),
+            (ids[0], vec![(0, "a".into()), (1, "a".into())]),
+        ]
+    );
+}

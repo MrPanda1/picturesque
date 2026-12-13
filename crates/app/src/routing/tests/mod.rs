@@ -19,6 +19,7 @@ mod print;
 mod print_crash;
 mod print_resolve;
 mod print_undo;
+mod printed;
 mod recover;
 mod recover_cases;
 mod recover_resolve;

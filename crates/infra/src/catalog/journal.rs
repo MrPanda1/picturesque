@@ -216,24 +216,49 @@ impl OperationJournal for SqliteCatalog {
         limit: usize,
     ) -> Result<Vec<Operation>, CatalogError> {
         let conn = self.conn();
-        // One row per operation, read newest first along the rowid: no
-        // index needed.
-        let ops: Vec<Operation> = conn
+        // Newest first along the rowid, stopping at the first operation
+        // older than `since` (ids grow with time): no index needed, and
+        // older rows are never read.
+        let mut stmt = conn
             .prepare_cached(&format!(
-                "SELECT {OP_COLUMNS} FROM operation
-                 WHERE state = 'committed' AND kind = 'print' AND created_at >= ?1
-                   AND (?2 IS NULL OR id < ?2)
-                 ORDER BY id DESC LIMIT ?3"
+                "SELECT {OP_COLUMNS} FROM operation WHERE (?1 IS NULL OR id < ?1)
+                 ORDER BY id DESC"
             ))
-            .map_err(storage)?
-            .query_map(
-                params![since, before_id, i64::try_from(limit).unwrap_or(i64::MAX)],
-                operation,
-            )
-            .map_err(storage)?
-            .collect::<Result<_, _>>()
             .map_err(storage)?;
-        ops.into_iter().map(|op| load(&conn, op)).collect()
+        let mut ops: Vec<Operation> = Vec::new();
+        for op in stmt.query_map([before_id], operation).map_err(storage)? {
+            let op = op.map_err(storage)?;
+            if ops.len() >= limit || op.created_at.as_str() < since {
+                break;
+            }
+            if op.state == OperationState::Committed && op.kind == OperationKind::Print {
+                ops.push(op);
+            }
+        }
+        if ops.is_empty() {
+            return Ok(ops);
+        }
+        // Every listed operation's files in one query; ids are integers,
+        // so they go into the text as is.
+        let ids: Vec<String> = ops.iter().map(|o| o.id.to_string()).collect();
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT seq, action, src, temp, dst, hash, size, state, operation_id
+                 FROM operation_file WHERE operation_id IN ({}) ORDER BY operation_id, seq",
+                ids.join(",")
+            ))
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, i64>(8)?, file(r)?)))
+            .map_err(storage)?;
+        for row in rows {
+            let (id, f) = row.map_err(storage)?;
+            // `ops` is newest first.
+            if let Ok(i) = ops.binary_search_by(|o| id.cmp(&o.id)) {
+                ops[i].files.push(f);
+            }
+        }
+        Ok(ops)
     }
 
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {

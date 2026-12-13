@@ -67,10 +67,9 @@ fn a_crash_at_any_write_of_a_reprint_is_recovered() {
                 assert_eq!(open[0]["reprint"], true, "{what}");
                 assert_eq!(open[0]["delivered"], k, "{what}");
                 assert!(
-                    re.error
-                        .as_deref()
-                        .unwrap()
-                        .contains("the original is in Completed"),
+                    re.error.as_deref().unwrap().contains(
+                        "the original is in Completed. Choose Send the remaining or Cancel reprint."
+                    ),
                     "{what}: {:?}",
                     re.error
                 );
@@ -112,7 +111,8 @@ fn finish_refuses_a_waiting_reprint_whose_source_changed() {
         err.message
     );
     assert!(
-        err.message.contains("still in Completed"),
+        err.message
+            .contains("still in Completed. Choose Send the remaining or Cancel reprint."),
         "{}",
         err.message
     );

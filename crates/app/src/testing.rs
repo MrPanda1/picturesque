@@ -561,6 +561,12 @@ impl OperationJournal for MemoryCatalog {
         self.crash.write().map_err(crashed)?;
         let mut ops = self.operations.lock().unwrap();
         let id = ops.len() as i64 + 1;
+        // Sortable as text, like the catalog's, and never going back in
+        // time; tests set their own.
+        let at = format!("2026-01-01T00:{:02}:{:02}Z", id / 60 % 60, id % 60);
+        let at = ops
+            .last()
+            .map_or(at.clone(), |o| o.created_at.clone().max(at));
         ops.push(Operation {
             id,
             kind: op.kind,
@@ -570,9 +576,8 @@ impl OperationJournal for MemoryCatalog {
             photo_name: op.photo_name.clone(),
             copies: op.copies,
             error: None,
-            // Sortable as text, like the catalog's; tests set their own.
-            created_at: format!("2026-01-01T00:{:02}:{:02}Z", id / 60 % 60, id % 60),
-            updated_at: format!("2026-01-01T00:{:02}:{:02}Z", id / 60 % 60, id % 60),
+            created_at: at.clone(),
+            updated_at: at,
             files: op
                 .files
                 .iter()
@@ -670,12 +675,10 @@ impl OperationJournal for MemoryCatalog {
             .unwrap()
             .iter()
             .rev()
-            .filter(|o| {
-                o.state == OperationState::Committed
-                    && o.kind == OperationKind::Print
-                    && o.created_at.as_str() >= since
-                    && before_id.is_none_or(|b| o.id < b)
-            })
+            .filter(|o| before_id.is_none_or(|b| o.id < b))
+            // Like the catalog: stops at the first one older than `since`.
+            .take_while(|o| o.created_at.as_str() >= since)
+            .filter(|o| o.state == OperationState::Committed && o.kind == OperationKind::Print)
             .take(limit)
             .cloned()
             .collect())

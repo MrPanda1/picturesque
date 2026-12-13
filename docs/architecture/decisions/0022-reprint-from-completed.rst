@@ -24,7 +24,8 @@ Decision
   of its N steps is a ``copy`` from the JPEG in Completed through Staging
   into Print, with the hash the original print journaled. No migration.
 - **Invariant: a normal print always moves its JPEG** (to Completed). So
-  ``Operation::is_reprint`` is *kind is print and no step is a move*.
+  ``Operation::is_reprint`` is *kind is print, no photo and no step is a
+  move*.
   ``Operation::print_source`` finds the JPEG either way: the first copy's
   source for a reprint, the destination of the move whose source is the
   copies' source for a print. A reprint of a reprint resolves the same
@@ -44,7 +45,12 @@ Decision
   ``committed_prints(since, before_id, limit)``: committed prints and
   reprints newest first, each its own row; undone prints are ``undone``,
   not ``committed``, so they are not listed. The query walks the primary
-  key backwards; the table is small, so no index is added. Thumbnails are
+  key backwards and stops at the first operation older than ``since``
+  (ids grow with time), then loads the listed operations' files in one
+  query; no index is added. Show more offers the day of the newest
+  earlier print (``older``, one ``limit`` 1 call), whether or not its
+  file is still in Completed; a row whose file is gone shows Reprint
+  disabled. Thumbnails are
   rendered from Completed (``printed/{size}/{operation}``) only while the
   file still holds the journaled hash, cached by that hash like any image.
 
