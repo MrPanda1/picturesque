@@ -11,6 +11,7 @@ use picturesque_core::photo::PhotoId;
 
 use super::moves::Undone;
 use super::reject::files_of;
+use super::reprint::{held, verb};
 use super::{PrintResult, RoutingError, RoutingService, file_name, partial};
 use crate::ports::catalog::CatalogError;
 use crate::ports::fs::{RenameError, jpeg_complete};
@@ -182,7 +183,7 @@ impl RoutingService {
 
     /// `n` consecutive free print names for `jpeg`: not in Print, not in
     /// Staging (complete or partial), not used by any journaled step.
-    fn print_names_for(
+    pub(super) fn print_names_for(
         &self,
         jpeg: &Path,
         n: usize,
@@ -230,6 +231,7 @@ impl RoutingService {
     /// finishing an unfinished print.
     pub(super) fn send(&self, op: &Operation) -> Result<PrintResult, RoutingError> {
         let name = &op.photo_name;
+        let held = held(op);
         let n = op.copies.unwrap_or(0);
         let copies: Vec<&FileStep> = op
             .files
@@ -252,13 +254,15 @@ impl RoutingService {
                     .journal
                     .set_state(op.id, OperationState::Failed, Some(&reason));
                 return Err(RoutingError::Failed(format!(
-                    "Could not print {name}: {reason}. It is still in Review."
+                    "Could not {} {name}: {reason}. It is still in {held}.",
+                    verb(op)
                 )));
             }
             return Err(self.needs_operator(
                 op.id,
                 format!(
-                    "{k} of {n} copies of {name} reached the Print folder, then printing stopped: {reason}. The original is still in Review"
+                    "{k} of {n} copies of {name} reached the Print folder, then {}ing stopped: {reason}. The original is still in {held}",
+                    verb(op)
                 ),
             ));
         }
@@ -290,10 +294,17 @@ impl RoutingService {
             .iter()
             .find(|f| Some(f.src.as_path()) == jpeg)
             .and_then(|f| f.dst.as_deref().map(file_name))
+            // A reprint moves nothing: its source stays in Completed.
+            .or_else(|| jpeg.map(file_name))
             .unwrap_or_default();
         self.commit(op.id).map_err(|e| {
+            let done = if op.is_reprint() {
+                "reprinted"
+            } else {
+                "printed and moved to Completed"
+            };
             RoutingError::Failed(format!(
-                "{name} was printed and moved to Completed, but the journal could not be updated ({e})."
+                "{name} was {done}, but the journal could not be updated ({e})."
             ))
         })?;
         if let Some(id) = op.photo_id {

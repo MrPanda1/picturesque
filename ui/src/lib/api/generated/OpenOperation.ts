@@ -6,6 +6,10 @@
  */
 export type OpenOperation = { operation: number, kind: "reject" | "print" | "undo", state: "running" | "attention", photo_name: string, 
 /**
+ * A reprint: copies of a photo in Completed, which stays there.
+ */
+reprint: boolean, 
+/**
  * For a print, how many copies were asked for.
  */
 copies: number | null, 

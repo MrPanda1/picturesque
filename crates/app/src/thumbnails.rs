@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use picturesque_core::hash::ContentHash;
+use picturesque_core::media::MediaFormat;
+use picturesque_core::metadata::Orientation;
 use picturesque_core::photo::{PairView, Photo, PhotoId};
 use serde::Deserialize;
 use ts_rs::TS;
@@ -65,6 +67,8 @@ impl ImageSize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ThumbnailError {
     NotFound(PhotoId),
+    /// A file outside the catalog is gone or holds other contents now.
+    FileGone(PathBuf),
     NoFolder,
     /// The source could not be decoded; the message says why.
     Decode(String),
@@ -75,6 +79,11 @@ impl std::fmt::Display for ThumbnailError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotFound(id) => write!(f, "There is no photo {}.", id.0),
+            Self::FileGone(path) => write!(
+                f,
+                "{} is no longer there as it was printed.",
+                path.display()
+            ),
             Self::NoFolder => f.write_str("No folder is open."),
             Self::Decode(e) => write!(f, "Cannot decode the photo: {e}"),
             Self::Storage(e) => e.fmt(f),
@@ -178,6 +187,36 @@ impl ThumbnailService {
         self.ensure(&root, &photo, size, view, upright)
     }
 
+    /// The cached image of a file outside the open folder (a printed
+    /// photo in Completed), generated if missing. A file that is gone or
+    /// no longer holds `hash` is not rendered: its image would be of
+    /// other contents.
+    pub fn image_of_file(
+        &self,
+        path: &Path,
+        hash: &ContentHash,
+        size: ImageSize,
+        upright: bool,
+    ) -> Result<PathBuf, ThumbnailError> {
+        let cached = self.cache_path(hash, size, upright);
+        if self.fs.exists(&cached) {
+            return Ok(cached);
+        }
+        if !matches!(self.fs.hash_file(path), Ok((h, _)) if h == *hash) {
+            return Err(ThumbnailError::FileGone(path.to_path_buf()));
+        }
+        // libvips reads the orientation from the file's own EXIF.
+        let (cached, _) = self.render_cached(
+            path,
+            MediaFormat::Jpeg,
+            Orientation::Normal,
+            hash,
+            size,
+            upright,
+        )?;
+        Ok(cached)
+    }
+
     fn ensure(
         &self,
         root: &Path,
@@ -187,9 +226,43 @@ impl ThumbnailService {
         upright: bool,
     ) -> Result<PathBuf, ThumbnailError> {
         let asset = photo.assets.shown(view);
-        let path = self.cache_path(&asset.hash, size, upright);
+        let orientation = photo.metadata.orientation;
+        let (path, source_size) = self.render_cached(
+            &root.join(&asset.path),
+            asset.format,
+            orientation,
+            &asset.hash,
+            size,
+            upright,
+        )?;
+        if photo.metadata.dimensions.is_none()
+            && let Some((w, h)) = source_size
+        {
+            // Stored dimensions are pre-orientation.
+            let (w, h) = if upright && orientation.swaps_dimensions() {
+                (h, w)
+            } else {
+                (w, h)
+            };
+            self.catalog.set_dimensions(photo.id, w, h)?;
+        }
+        Ok(path)
+    }
+
+    /// The cached image of `source` (contents `hash`), rendered if
+    /// missing; with the source's size when it was rendered now.
+    fn render_cached(
+        &self,
+        source: &Path,
+        format: MediaFormat,
+        orientation: Orientation,
+        hash: &ContentHash,
+        size: ImageSize,
+        upright: bool,
+    ) -> Result<(PathBuf, Option<(u32, u32)>), ThumbnailError> {
+        let path = self.cache_path(hash, size, upright);
         if self.fs.exists(&path) {
-            return Ok(path);
+            return Ok((path, None));
         }
         let dir = path.parent().expect("cache path has a folder");
         self.fs
@@ -204,14 +277,7 @@ impl ThumbnailService {
         ));
         let rendered = self
             .decoder
-            .render(
-                &root.join(&asset.path),
-                asset.format,
-                photo.metadata.orientation,
-                upright,
-                size.max_edge(),
-                &tmp,
-            )
+            .render(source, format, orientation, upright, size.max_edge(), &tmp)
             .map_err(|e| {
                 let _ = self.fs.remove_file(&tmp);
                 ThumbnailError::Decode(e)
@@ -221,18 +287,7 @@ impl ThumbnailService {
         if self.fs.rename_no_replace(&tmp, &path).is_err() {
             let _ = self.fs.remove_file(&tmp);
         }
-        if photo.metadata.dimensions.is_none()
-            && let Some((w, h)) = rendered.source_size
-        {
-            // Stored dimensions are pre-orientation.
-            let (w, h) = if upright && photo.metadata.orientation.swaps_dimensions() {
-                (h, w)
-            } else {
-                (w, h)
-            };
-            self.catalog.set_dimensions(photo.id, w, h)?;
-        }
-        Ok(path)
+        Ok((path, rendered.source_size))
     }
 
     /// Generates grid images for every photo that lacks one, on background

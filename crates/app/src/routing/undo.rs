@@ -37,7 +37,9 @@ impl RoutingService {
     /// removes its copies still in Print.
     fn undo_op(&self, target: &Operation) -> Result<UndoResult, RoutingError> {
         let name = &target.photo_name;
+        let reprint = target.is_reprint();
         let (doing, held) = match target.kind {
+            OperationKind::Print if reprint => ("reprinting", "the Completed folder"),
             OperationKind::Print => ("printing", "the Completed folder"),
             _ => ("rejecting", "the Reject folder"),
         };
@@ -148,19 +150,27 @@ impl RoutingService {
             }
         }
         let consumed = self.remove_copies(op, &files)?;
-        let restored = files
-            .first()
-            .and_then(|f| f.dst.clone())
-            .ok_or_else(|| fail("the journal has no file to restore".into()))?;
+        // A reprint moved nothing: its photo stays in Completed.
+        let restored = if reprint {
+            target.print_source().map(|(p, _)| p.to_path_buf())
+        } else {
+            files.first().and_then(|f| f.dst.clone())
+        }
+        .ok_or_else(|| fail("the journal has no file to restore".into()))?;
         self.commit(op).map_err(|e| {
-            RoutingError::Failed(format!(
-                "{name} is back in {}, but the journal could not be updated ({e}).",
-                restored.parent().unwrap_or(Path::new("")).display()
-            ))
+            RoutingError::Failed(if reprint {
+                format!("The reprint copies of {name} were removed, but the journal could not be updated ({e}).")
+            } else {
+                format!(
+                    "{name} is back in {}, but the journal could not be updated ({e}).",
+                    restored.parent().unwrap_or(Path::new("")).display()
+                )
+            })
         })?;
         Ok(UndoResult {
             operation: op,
             kind: target.kind.as_str().into(),
+            reprint,
             restored: restored.display().to_string(),
             photo_id: None,
             consumed,

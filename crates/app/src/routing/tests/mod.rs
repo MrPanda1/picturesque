@@ -22,6 +22,8 @@ mod print_undo;
 mod recover;
 mod recover_cases;
 mod recover_resolve;
+mod reprint;
+mod reprint_crash;
 
 /// Review holds a JPEG, a RAW+JPEG pair with a sidecar, and a JPEG in a
 /// subfolder; Reject is empty.

@@ -140,13 +140,46 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    While any operation is unfinished, ``print_photo``, ``reject_photo``
    and ``undo_last`` are ``routing_failed``.
 
+``reprint_photo``
+   ``{ "operation": 14, "copies": 2 }``. Sends ``copies`` more copies of
+   the JPEG a committed print (or reprint) ``operation`` copied, from where
+   it is in Completed, which stays there; nothing moves. Names continue the
+   print's numbering. Returns a ``PrintResult`` (``completed_name`` is the
+   photo's name in Completed). ``copies`` outside 1 to the maximum is
+   ``invalid_arguments``; an unknown operation or one that is not a print
+   is ``not_found``; a print not committed (undone, failed, unfinished), a
+   JPEG gone from Completed or changed there, or an unusable Print or
+   Staging folder is ``routing_failed``; ``print_incomplete`` when it
+   stopped after some copies reached Print, as for ``print_photo``
+   (:doc:`/features/print`, :doc:`/architecture/decisions/0022-reprint-from-completed`).
+
+``printed_photos``
+   ``{ "since": "2026-12-11T23:00:00Z" }`` (UTC; the UI sends the local
+   midnight of the first day it shows). Committed prints and reprints
+   made since then, newest first, each its own row; undone prints are
+   not listed:
+
+   .. code-block:: json
+
+      { "photos": [{ "operation": 15, "photo_name": "IMG_0001.JPG",
+                     "printed_at": "2026-12-12T10:04:00Z", "copies": 2,
+                     "reprint": true, "in_completed": true,
+                     "version": "3f9a0c21b7de" }],
+        "older": "2026-12-10T16:30:00Z" }
+
+   ``in_completed`` says whether the JPEG is still in Completed with its
+   printed size (``reprint_photo`` checks its contents). ``older`` is when
+   the newest earlier print still in Completed was made, for Show more;
+   ``null`` when there is none.
+
 ``open_operations``
    No arguments. Unfinished operations, oldest first:
    ``[{ "operation": 14, "kind": "print", "state": "attention",
-   "photo_name": "IMG_0001.JPG", "copies": 3, "delivered": 1,
+   "photo_name": "IMG_0001.JPG", "reprint": false, "copies": 3, "delivered": 1,
    "error": "1 of 3 copies … Choose Send the remaining or Cancel print." }]``.
    ``delivered`` counts the copies that reached (or may have reached)
-   Print. Startup recovery leaves none ``running``.
+   Print; ``reprint`` marks a reprint, whose original is in Completed.
+   Startup recovery leaves none ``running``.
 
 ``resolve_operation``
    ``{ "operation": 14, "action": "finish" }``, ``"cancel"`` or
@@ -157,7 +190,7 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    (``failed``), all at their destinations commits it, otherwise it stays
    ``attention`` and the error says where each file is. Finish refuses
    after a cancel was started (cancel again), or unless the originals in
-   Review are unchanged, then sends the copies that never reached Print (keeping
+   Review (for a reprint, the JPEG in Completed) are unchanged, then sends the copies that never reached Print (keeping
    checked staged copies, else copying the original) and moves the photo
    to Completed; a copy that may already have reached Print is never sent
    again. Cancel removes our copies still in Print (only when they hold
@@ -179,11 +212,13 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    No arguments. Undoes the latest print or reject not yet undone, moving
    its files back to where they were; for a print, it then removes the
    copies still in the Print folder. Returns ``{ "operation": 13, "kind":
-   "print", "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31,
+   "print", "reprint": false, "restored": "D:/Review/IMG_0001.JPG", "photo_id": 31,
    "consumed": ["IMG_0001_001.JPG"] }``: the undo operation, what it undid,
    the image's path now, the photo's new id (``null`` when it is not in
    the open folder) and the print copies the printer had already taken or
-   was reading (always empty for a reject). ``null`` when there is nothing
+   was reading (always empty for a reject). Undoing a reprint only removes
+   its copies: ``reprint`` is ``true``, ``restored`` is the JPEG's path in
+   Completed, where it stays, and ``photo_id`` is ``null``. ``null`` when there is nothing
    to undo; ``routing_failed`` when it cannot be done.
 
 ``analysis_status``
@@ -281,6 +316,12 @@ directly as ``<img src>``:
        ``ui/src/lib/api``
    * - Development server
      - ``GET /api/images/{size}/{photo_id}[/{view}]``
+
+A printed photo on the Printed tab is ``printed/{size}/{operation}``
+instead (``printedImageUrl()``): the JPEG the print copied, from
+Completed. It is rendered only while that file still holds the printed
+contents; a cached image is served as it is. A print that is unknown, or
+whose JPEG is gone or changed with no cached image, is ``404``.
 
 ``size`` is ``grid`` (longest edge 512 px), ``preview`` (2048 px) or
 ``full`` (native size, for 100% zoom). The optional ``view`` is ``image``

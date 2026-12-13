@@ -14,6 +14,6 @@ operation: number,
 file_names: Array<string>, 
 /**
  * The photo's name in the Completed folder (another if the name was
- * taken).
+ * taken); for a reprint, its name there, where it stays.
  */
 completed_name: string, };

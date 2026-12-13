@@ -3,6 +3,7 @@
 //! reject or undo fixed by hand (ADR-0020).
 
 use super::recover::moves;
+use super::reprint::{held, verb};
 use super::{
     OpenOperation, ResolveAction, ResolveResult, RoutingError, RoutingService, check_unchanged,
     file_name,
@@ -33,6 +34,7 @@ impl RoutingService {
                 kind: op.kind.as_str().into(),
                 state: op.state.as_str().into(),
                 photo_name: op.photo_name.clone(),
+                reprint: op.is_reprint(),
                 copies: op.copies,
                 delivered: self.delivered(&op),
                 error: op.error.clone(),
@@ -82,7 +84,8 @@ impl RoutingService {
         }
         let not_dismissed = || {
             RoutingError::Failed(format!(
-                "The print of {} cannot be dismissed: send the remaining copies or cancel it.",
+                "The {} of {} cannot be dismissed: send the remaining copies or cancel it.",
+                verb(&op),
                 op.photo_name
             ))
         };
@@ -99,7 +102,8 @@ impl RoutingService {
                     .any(|f| f.action == FileAction::Copy && f.state == FileState::Skipped)
                 {
                     return Err(RoutingError::Failed(format!(
-                        "Cancelling the print of {} was started; cancel it again.",
+                        "Cancelling the {} of {} was started; cancel it again.",
+                        verb(&op),
                         op.photo_name
                     )));
                 }
@@ -125,6 +129,18 @@ impl RoutingService {
                         .map_err(|reason| {
                             RoutingError::Incomplete(format!(
                                 "Could not send the remaining copies of {}: {reason}. Cancel the print instead.",
+                                op.photo_name
+                            ))
+                        })?;
+                }
+                // A reprint's source must still be in Completed as it was.
+                if op.is_reprint()
+                    && let Some((src, hash)) = op.print_source()
+                {
+                    check_unchanged(self.fs.as_ref(), src, &hash, "the Completed folder")
+                        .map_err(|reason| {
+                            RoutingError::Incomplete(format!(
+                                "Could not send the remaining reprint copies of {}: {reason}. Cancel instead.",
                                 op.photo_name
                             ))
                         })?;
@@ -178,8 +194,10 @@ impl RoutingService {
             if let Some(temp) = &f.temp {
                 self.remove_ours(temp, &f.hash).map_err(|reason| {
                     RoutingError::Failed(format!(
-                        "Could not cancel printing {name}: {} cannot be removed from the Staging folder ({reason}). The print still waits; close the program using it, then choose Cancel print again.",
-                        file_name(temp)
+                        "Could not cancel {}ing {name}: {} cannot be removed from the Staging folder ({reason}). The {} still waits; close the program using it, then choose Cancel print again.",
+                        verb(op),
+                        file_name(temp),
+                        verb(op)
                     ))
                 })?;
             }
@@ -204,7 +222,8 @@ impl RoutingService {
         let moves: Vec<&FileStep> = moves(op).collect();
         if moves.iter().any(|f| !self.holds(&f.src, &f.hash)) {
             message.push_str(&format!(
-                " The original is not all in Review: {}.",
+                " The original is not all in {}: {}.",
+                held(op),
                 self.places(&moves)
             ));
         }

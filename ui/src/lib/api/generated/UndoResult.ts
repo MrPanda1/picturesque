@@ -13,6 +13,11 @@ operation: number,
  */
 kind: "reject" | "print", 
 /**
+ * A reprint was undone: its copies were removed and the photo stays
+ * in Completed (`restored` is its path there).
+ */
+reprint: boolean, 
+/**
  * Where the photo is again (its main file).
  */
 restored: string, 

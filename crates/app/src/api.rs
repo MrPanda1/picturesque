@@ -31,7 +31,9 @@ use crate::ports::pipeline::LogLevel;
 use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
-use crate::routing::{PrintArgs, RejectArgs, ResolveArgs, RoutingError, RoutingService};
+use crate::routing::{
+    PrintArgs, PrintedArgs, RejectArgs, ReprintArgs, ResolveArgs, RoutingError, RoutingService,
+};
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
 use crate::thumbnails::{ImageSize, ThumbnailError, ThumbnailService};
@@ -321,7 +323,9 @@ impl Api {
     /// Resolves an image request path `{size}/{photo_id}[/{view}]` (as used
     /// by the `picturesque://` protocol and `/api/images/`) to the cached
     /// file. `view` is `image` or `raw`, the file of a RAW+JPEG pair to show;
-    /// without it, the `pair_view` setting decides.
+    /// without it, the `pair_view` setting decides. `printed/{size}/{operation}`
+    /// is the JPEG a print copied, in Completed (the Printed tab). A query
+    /// (`?v=`) is ignored.
     pub fn image_request(&self, path: &str) -> Result<PathBuf, ApiError> {
         let invalid = || {
             ApiError::new(
@@ -329,6 +333,13 @@ impl Api {
                 format!("invalid image path `{path}`"),
             )
         };
+        let path = path.split('?').next().unwrap_or_default();
+        if let Some(rest) = path.trim_matches('/').strip_prefix("printed/") {
+            let (size, op) = rest.split_once('/').ok_or_else(invalid)?;
+            let size = ImageSize::from_name(size).ok_or_else(invalid)?;
+            let op: i64 = op.parse().map_err(|_| invalid())?;
+            return self.printed_image(op, size);
+        }
         let mut parts = path.trim_matches('/').split('/');
         let (Some(size), Some(id), view, None) =
             (parts.next(), parts.next(), parts.next(), parts.next())
@@ -361,15 +372,22 @@ impl Api {
             self.thumbnails
                 .image(PhotoId(photo_id), size, view, upright)
         })
-        .map_err(|e| match e {
-            ThumbnailError::NotFound(_) => ApiError::new(ApiErrorCode::NotFound, e.to_string()),
-            ThumbnailError::NoFolder => {
-                ApiError::new(ApiErrorCode::InvalidArguments, e.to_string())
-            }
-            ThumbnailError::Decode(_) | ThumbnailError::Storage(_) => {
-                ApiError::internal(e.to_string())
-            }
-        })
+        .map_err(thumbnail_error)
+    }
+
+    /// The cached image of the JPEG print `op` copied.
+    fn printed_image(&self, op: i64, size: ImageSize) -> Result<PathBuf, ApiError> {
+        let (file, hash) = self
+            .routing
+            .printed_file(op)
+            .map_err(routing_error)?
+            .ok_or_else(|| {
+                ApiError::new(ApiErrorCode::NotFound, format!("There is no print {op}."))
+            })?;
+        self.thumbnails
+            .upright()
+            .and_then(|upright| self.thumbnails.image_of_file(&file, &hash, size, upright))
+            .map_err(thumbnail_error)
     }
 
     fn require_photo(&self, photo_id: i64) -> Result<(), ApiError> {
@@ -597,6 +615,18 @@ impl Api {
                 self.series.notify();
                 respond(result.map_err(routing_error)?)
             }
+            "reprint_photo" => {
+                let ReprintArgs { operation, copies } = parse_args(command, args)?;
+                respond(
+                    self.routing
+                        .reprint(operation, copies)
+                        .map_err(routing_error)?,
+                )
+            }
+            "printed_photos" => {
+                let PrintedArgs { since } = parse_args(command, args)?;
+                respond(self.routing.printed(&since).map_err(routing_error)?)
+            }
             "open_operations" => {
                 no_args(command, &args)?;
                 respond(self.routing.open_operations().map_err(routing_error)?)
@@ -623,7 +653,8 @@ impl Api {
             "undo_last" => {
                 no_args(command, &args)?;
                 let mut result = self.routing.undo().map_err(routing_error)?;
-                if let Some(undone) = result.as_mut() {
+                // A reprint's photo stays in Completed: nothing to catalogue.
+                if let Some(undone) = result.as_mut().filter(|u| !u.reprint) {
                     undone.photo_id = self.catalogue_again(Path::new(&undone.restored));
                 }
                 respond(result)
@@ -633,6 +664,16 @@ impl Api {
                 format!("unknown command `{command}`"),
             )),
         }
+    }
+}
+
+fn thumbnail_error(e: ThumbnailError) -> ApiError {
+    match e {
+        ThumbnailError::NotFound(_) | ThumbnailError::FileGone(_) => {
+            ApiError::new(ApiErrorCode::NotFound, e.to_string())
+        }
+        ThumbnailError::NoFolder => ApiError::new(ApiErrorCode::InvalidArguments, e.to_string()),
+        ThumbnailError::Decode(_) | ThumbnailError::Storage(_) => ApiError::internal(e.to_string()),
     }
 }
 

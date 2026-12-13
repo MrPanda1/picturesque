@@ -10,10 +10,14 @@
 mod checks;
 mod moves;
 mod print;
+mod printed;
 mod recover;
 mod reject;
+mod reprint;
 mod resolve;
 mod undo;
+
+pub use printed::{PrintedArgs, PrintedPage, PrintedPhoto};
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -71,6 +75,18 @@ pub struct PrintArgs {
     pub copies: u32,
 }
 
+/// Arguments of `reprint_photo`.
+#[derive(Debug, Clone, Copy, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct ReprintArgs {
+    /// The committed print (or reprint) whose JPEG is printed again.
+    #[ts(type = "number")]
+    pub operation: i64,
+    /// From 1 to the maximum in Settings.
+    pub copies: u32,
+}
+
 /// What `print_photo` (or finishing a print) did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
@@ -81,7 +97,7 @@ pub struct PrintResult {
     /// The copies' names in the Print folder.
     pub file_names: Vec<String>,
     /// The photo's name in the Completed folder (another if the name was
-    /// taken).
+    /// taken); for a reprint, its name there, where it stays.
     pub completed_name: String,
 }
 
@@ -97,6 +113,8 @@ pub struct OpenOperation {
     #[ts(type = "\"running\" | \"attention\"")]
     pub state: String,
     pub photo_name: String,
+    /// A reprint: copies of a photo in Completed, which stays there.
+    pub reprint: bool,
     /// For a print, how many copies were asked for.
     pub copies: Option<u32>,
     /// For a print, how many copies reached the Print folder.
@@ -158,6 +176,9 @@ pub struct UndoResult {
     /// What was undone.
     #[ts(type = "\"reject\" | \"print\"")]
     pub kind: String,
+    /// A reprint was undone: its copies were removed and the photo stays
+    /// in Completed (`restored` is its path there).
+    pub reprint: bool,
     /// Where the photo is again (its main file).
     pub restored: String,
     /// The photo, catalogued again, when it is back in the open folder.
@@ -248,7 +269,8 @@ impl RoutingService {
         };
         Err(RoutingError::Failed(match op.kind {
             OperationKind::Print => format!(
-                "Finish or cancel the unfinished print of {} first.",
+                "Finish or cancel the unfinished {} of {} first.",
+                reprint::verb(&op),
                 op.photo_name
             ),
             kind => format!(

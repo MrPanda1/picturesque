@@ -209,6 +209,33 @@ impl OperationJournal for SqliteCatalog {
         .pop())
     }
 
+    fn committed_prints(
+        &self,
+        since: &str,
+        before_id: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<Operation>, CatalogError> {
+        let conn = self.conn();
+        // One row per operation, read newest first along the rowid: no
+        // index needed.
+        let ops: Vec<Operation> = conn
+            .prepare_cached(&format!(
+                "SELECT {OP_COLUMNS} FROM operation
+                 WHERE state = 'committed' AND kind = 'print' AND created_at >= ?1
+                   AND (?2 IS NULL OR id < ?2)
+                 ORDER BY id DESC LIMIT ?3"
+            ))
+            .map_err(storage)?
+            .query_map(
+                params![since, before_id, i64::try_from(limit).unwrap_or(i64::MAX)],
+                operation,
+            )
+            .map_err(storage)?
+            .collect::<Result<_, _>>()
+            .map_err(storage)?;
+        ops.into_iter().map(|op| load(&conn, op)).collect()
+    }
+
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {
         let path = text(path)?;
         // Windows paths do not differ by case (ASCII folding, as in the

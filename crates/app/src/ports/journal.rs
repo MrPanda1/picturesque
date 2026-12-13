@@ -190,6 +190,36 @@ pub struct Operation {
     pub files: Vec<FileStep>,
 }
 
+impl Operation {
+    /// Whether this is a reprint: a `print` that writes copies of a photo
+    /// already in Completed and moves nothing. It rests on the invariant
+    /// that a normal print always moves its JPEG (to Completed), so a
+    /// print without a `move` step can only be a reprint (ADR-0022).
+    pub fn is_reprint(&self) -> bool {
+        self.kind == OperationKind::Print
+            && !self.files.iter().any(|f| f.action == FileAction::Move)
+    }
+
+    /// The JPEG a print copied, where it is once the print is committed,
+    /// and its hash: for a reprint, the source of its copies (in
+    /// Completed); for a normal print, where its JPEG moved. `None` for
+    /// anything else.
+    pub fn print_source(&self) -> Option<(&Path, ContentHash)> {
+        if self.kind != OperationKind::Print {
+            return None;
+        }
+        let copy = self.files.iter().find(|f| f.action == FileAction::Copy)?;
+        if self.is_reprint() {
+            return Some((copy.src.as_path(), copy.hash));
+        }
+        let moved = self
+            .files
+            .iter()
+            .find(|f| f.action == FileAction::Move && f.src == copy.src)?;
+        Some((moved.dst.as_deref()?, copy.hash))
+    }
+}
+
 /// Stores the operation journal. Every write is durable when it returns:
 /// files are moved on the strength of it.
 pub trait OperationJournal: Send + Sync {
@@ -220,4 +250,15 @@ pub trait OperationJournal: Send + Sync {
     /// Whether any journaled step writes to `path` (as `dst` or `temp`),
     /// so a new step never picks a name another one may still use.
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError>;
+
+    /// Committed prints (reprints included) created at or after `since`
+    /// (UTC, ISO 8601, compared as text) and, with `before_id`, with a
+    /// smaller id; newest first, at most `limit`. Undone prints are not
+    /// committed, so they never appear.
+    fn committed_prints(
+        &self,
+        since: &str,
+        before_id: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<Operation>, CatalogError>;
 }

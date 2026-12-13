@@ -15,6 +15,7 @@
 
 use std::path::Path;
 
+use super::reprint::{held, verb};
 use super::{RoutingService, file_name, partial};
 use crate::ports::journal::OperationState::{Attention, Committed, Failed, Running};
 use crate::ports::journal::{FileAction, FileState, FileStep, Operation, OperationKind};
@@ -42,11 +43,19 @@ impl RoutingService {
             .filter_map(|op| {
                 let line = self.recover_op(&op).unwrap_or_else(|e| {
                     let moves: Vec<&FileStep> = moves(&op).collect();
+                    let places = if moves.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", self.places(&moves))
+                    };
+                    let kind = if op.kind == OperationKind::Print {
+                        verb(&op)
+                    } else {
+                        op.kind.as_str()
+                    };
                     let message = format!(
-                        "The interrupted {} of {} could not be finished ({e}): {}.",
-                        op.kind.as_str(),
-                        op.photo_name,
-                        self.places(&moves)
+                        "The interrupted {kind} of {} could not be finished ({e}){places}.",
+                        op.photo_name
                     );
                     // If this fails too it stays running: retried at the
                     // next start.
@@ -86,7 +95,11 @@ impl RoutingService {
             },
             OperationKind::Undo => {
                 let print = op.files.iter().any(|f| f.action == FileAction::Remove);
-                let (doing, held) = if print {
+                // An undo of a reprint only removes copies.
+                let reprint = print && moves(op).next().is_none();
+                let (doing, held) = if reprint {
+                    ("reprinting", "Completed")
+                } else if print {
                     ("printing", "Completed")
                 } else {
                     ("rejecting", "Reject")
@@ -94,8 +107,13 @@ impl RoutingService {
                 match self.settle(op, true)? {
                     Settled::Forward => {
                         let consumed = self.remove_left_copies(op)?;
+                        let outcome = if reprint {
+                            "its reprint copies were removed"
+                        } else {
+                            "it is back in Review"
+                        };
                         let message = format!(
-                            "Finished undoing {doing} {name} after an unexpected stop; it is back in Review.{}",
+                            "Finished undoing {doing} {name} after an unexpected stop; {outcome}.{}",
                             taken(&consumed)
                         );
                         self.committed(op, &message)?;
@@ -119,6 +137,12 @@ impl RoutingService {
     /// the rest.
     fn recover_print(&self, op: &Operation) -> Result<String, String> {
         let name = &op.photo_name;
+        let (doing, held) = (format!("{}ing", verb(op)), held(op));
+        let finished = if op.is_reprint() {
+            "it stays in Completed"
+        } else {
+            "it moved to Completed"
+        };
         let n = op.copies.unwrap_or(0);
         let copies: Vec<&FileStep> = op
             .files
@@ -145,7 +169,7 @@ impl RoutingService {
                 }
                 self.close(
                     op,
-                    format!("Printing {name} was interrupted before any copy reached the Print folder; it is still in Review."),
+                    format!("{} {name} was interrupted before any copy reached the Print folder; it is still in {held}.", capital(&doing)),
                 )
             }
             Settled::Back => {
@@ -160,7 +184,7 @@ impl RoutingService {
                 if cancelling {
                     return self.attention(
                         op,
-                        format!("Cancelling the print of {name} was interrupted; the original is in Review. Choose Cancel print again."),
+                        format!("Cancelling the {} of {name} was interrupted; the original is in {held}. Choose Cancel print again.", verb(op)),
                     );
                 }
                 let when = if op.state == Running {
@@ -170,7 +194,7 @@ impl RoutingService {
                 };
                 self.attention(
                     op,
-                    format!("{k} of {n} copies of {name} reached the Print folder{when}; the original is in Review. Choose Send the remaining or Cancel print."),
+                    format!("{k} of {n} copies of {name} reached the Print folder{when}; the original is in {held}. Choose Send the remaining or Cancel print."),
                 )
             }
             Settled::Forward => {
@@ -181,7 +205,7 @@ impl RoutingService {
                     }
                 }
                 let message = format!(
-                    "Finished printing {name} after an unexpected stop: {n} of {n} copies reached the Print folder and it moved to Completed.{}",
+                    "Finished {doing} {name} after an unexpected stop: {n} of {n} copies reached the Print folder and {finished}.{}",
                     taken(&consumed)
                 );
                 self.committed(op, &message)?;
@@ -351,6 +375,15 @@ impl RoutingService {
 
 pub(super) fn moves(op: &Operation) -> impl Iterator<Item = &FileStep> {
     op.files.iter().filter(|f| f.action == FileAction::Move)
+}
+
+/// `s` with its first letter in upper case.
+fn capital(s: &str) -> String {
+    let mut chars = s.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 /// The sentence for copies the printer had already taken, with a leading

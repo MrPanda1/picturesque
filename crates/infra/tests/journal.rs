@@ -168,3 +168,36 @@ fn the_schema_refuses_inconsistent_rows() {
         .is_err()
     );
 }
+
+#[test]
+fn committed_prints_are_newest_first_since_a_time() {
+    let j = SqliteCatalog::open_in_memory().unwrap();
+    let print = |name: &str| NewOperation {
+        kind: OperationKind::Print,
+        copies: Some(1),
+        ..reject(name, vec![])
+    };
+    let ids: Vec<i64> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|n| j.begin(&print(n)).unwrap())
+        .collect();
+    let rejected = j.begin(&reject("r", vec![])).unwrap();
+    for id in [ids[0], ids[1], ids[3], rejected] {
+        j.set_state(id, OperationState::Committed, None).unwrap();
+    }
+    j.set_state(ids[3], OperationState::Undone, None).unwrap();
+    let listed = |since: &str, before: Option<i64>, limit: usize| -> Vec<i64> {
+        j.committed_prints(since, before, limit)
+            .unwrap()
+            .iter()
+            .map(|o| o.id)
+            .collect()
+    };
+
+    // Not the running print, the undone one or the reject.
+    assert_eq!(listed("", None, 10), [ids[1], ids[0]]);
+    assert_eq!(listed("", None, 1), [ids[1]]);
+    assert_eq!(listed("", Some(ids[1]), 10), [ids[0]]);
+    assert_eq!(listed("9999-01-01T00:00:00Z", None, 10), Vec::<i64>::new());
+    assert_eq!(listed("2000-01-01T00:00:00Z", None, 10).len(), 2);
+}
