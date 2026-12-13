@@ -40,6 +40,8 @@ fn a_transfer_does_not_hold_back_the_photos_it_has_finished() {
             schedule.changed(1, now);
         }
         if schedule.due(now, None).changed == [1] {
+            // Scans take no time on the fake clock: looks stay LOOK apart.
+            schedule.scanned(1, now, Duration::ZERO);
             let mut wait: Option<Duration> = None;
             for i in (0..PHOTOS).filter(|&i| size(i, at) > 0) {
                 let path = PathBuf::from(format!("/review/IMG_{i}.JPG"));

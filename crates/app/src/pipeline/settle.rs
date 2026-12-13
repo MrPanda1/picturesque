@@ -103,6 +103,9 @@ impl Settling {
             }
             Probe::Incomplete => {
                 seen.incomplete += 1;
+                // Not probed again for the settle delay, so the looks stay
+                // that far apart however often the folder is scanned.
+                seen.since = now;
                 if seen.incomplete < INCOMPLETE_LOOKS {
                     return Some(again);
                 }
@@ -157,9 +160,10 @@ mod tests {
             (9, 20, 3, InUse, None),         // ready once: not probed again
             (10, 30, 4, Ready, Some(2 * S)), // rewritten
             (12, 30, 4, Incomplete, Some(2 * S)),
-            (13, 30, 4, Incomplete, Some(2 * S)),
-            (14, 30, 4, Incomplete, None), // offered, to fail as incomplete
-            (15, 30, 4, Incomplete, None),
+            (13, 30, 4, Incomplete, Some(S)), // too soon to look again
+            (14, 30, 4, Incomplete, Some(2 * S)),
+            (16, 30, 4, Incomplete, None), // offered, to fail as incomplete
+            (17, 30, 4, Incomplete, None),
         ];
         let mut settling = Settling::new(2 * S);
         for &(at, size, modified, probe, wait) in looks {
@@ -187,5 +191,30 @@ mod tests {
         let mut quick = Settling::new(Duration::ZERO);
         assert_eq!(quick.check(key, &files(1, 1), t0, || Ready), None);
         assert_eq!(quick.check(key, &files(2, 2), t0, || InUse), Some(RETRY));
+    }
+
+    /// Scans every 0.5 s during a long transfer do not use up the looks at
+    /// a JPEG without its end: they stay `SETTLE` apart (SRD §9.2).
+    #[test]
+    fn looks_at_an_incomplete_jpeg_stay_apart_however_often_it_is_scanned() {
+        use super::super::schedule::SETTLE;
+        let t0 = Instant::now();
+        let key = Path::new("/r/a.jpg");
+        let mut settling = Settling::new(SETTLE);
+        let mut probes = 0;
+        let mut offered = None;
+        for look in 0..20u32 {
+            let at = Duration::from_millis(500) * look;
+            let wait = settling.check(key, &files(30, 4), t0 + at, || {
+                probes += 1;
+                Probe::Incomplete
+            });
+            if wait.is_none() {
+                offered = Some(at);
+                break;
+            }
+        }
+        assert_eq!(offered, Some(3 * SETTLE), "offered too soon or never");
+        assert_eq!(probes, INCOMPLETE_LOOKS);
     }
 }

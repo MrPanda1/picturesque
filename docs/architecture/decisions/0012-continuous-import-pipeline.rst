@@ -193,6 +193,17 @@ quiet.
   0.5 s. Each photo is offered once its own files have kept their sizes
   and times for ``SETTLE`` and are ready, as before; a photo still
   settling schedules the next look itself.
+- A slow scan spaces the looks out: the next look at a folder starts at
+  least ``max(LOOK, 2 × the last scan's duration)`` after the last one
+  started (``Schedule::scanned``, measured in ``scan_source``). Each look
+  lists the whole folder and checks every photo against the catalog, so a
+  large folder over SMB is left alone, and the catalog free for the
+  review, at least half the time; small local scans still look every
+  0.5 s.
+- A JPEG without its end is probed again only once it has kept its size
+  and time for another ``SETTLE`` (as a file in use is), so its three
+  looks stay ``SETTLE`` apart however often the folder is scanned, and a
+  stalled transfer is not failed as incomplete after a second.
 - When the worker runs out of photos it sends progress at once, since
   progress is throttled to four a second while it imports and the last
   photo of a batch was otherwise announced only at the next event. The

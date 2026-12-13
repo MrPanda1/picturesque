@@ -225,6 +225,7 @@ impl ImportPipeline {
     }
 
     pub(super) fn scan_source(&self, source: &ImportSource, settle: bool) {
+        let started = Instant::now();
         let fs = self.deps.fs.as_ref();
         // Files a Print, Reject or Undo is moving are neither dropped nor
         // offered: halfway through, a pair may look like a lone JPEG.
@@ -321,16 +322,18 @@ impl ImportPipeline {
                 .map(|p| p.primary().path.clone())
                 .collect(),
         );
-        if let Some(wait) = wait {
-            // Look again once they may have settled, even if the folder
-            // reports no further change.
+        {
             let mut shared = self.shared.lock().expect("pipeline lock");
             let now = Instant::now();
-            shared
-                .schedule
-                .get_or_insert_with(|| Schedule::new(now))
-                .later(source.id, now + wait);
-            self.signal.notify_all();
+            let schedule = shared.schedule.get_or_insert_with(|| Schedule::new(now));
+            // A slow scan spaces the next looks out (rate cap).
+            schedule.scanned(source.id, started, now - started);
+            if let Some(wait) = wait {
+                // Look again once they may have settled, even if the
+                // folder reports no further change.
+                schedule.later(source.id, now + wait);
+                self.signal.notify_all();
+            }
         }
         if queued > 0 {
             self.log(

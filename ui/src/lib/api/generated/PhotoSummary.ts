@@ -42,8 +42,9 @@ series_size: number,
  */
 quality: number | null, 
 /**
- * Short version of the shown file's contents (the first 12 hex digits
- * of its hash). Image URLs carry it, so a web view never shows the
- * cached image of other contents under the same URL.
+ * Short version of the contents of the photo's image file, else its
+ * RAW (the first 12 hex digits of its hash). Image URLs carry it, so a
+ * web view never shows the cached image of other contents under the
+ * same URL.
  */
 version: string, };

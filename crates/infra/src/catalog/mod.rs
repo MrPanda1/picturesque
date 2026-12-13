@@ -50,6 +50,14 @@ impl SqliteCatalog {
         conn.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(storage)?;
         migrations::migrate(&mut conn).map_err(CatalogError::Storage)?;
+        // The photo id mark (migration 0022) is a single row; should it go
+        // missing, it is put back from the highest id.
+        conn.execute(
+            "INSERT OR IGNORE INTO photo_id_mark (one, last_id)
+             SELECT 1, coalesce(max(id), 0) FROM photo",
+            [],
+        )
+        .map_err(storage)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })

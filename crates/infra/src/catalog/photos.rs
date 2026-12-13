@@ -25,14 +25,19 @@ impl PhotoCatalog for SqliteCatalog {
         let tx = conn.transaction().map_err(storage)?;
         tx.execute(
             // The id after the highest ever given (migration 0022): never
-            // one of a removed photo.
+            // one of a removed photo. Without the mark row (`init` puts it
+            // back), never below the highest id either.
             "INSERT INTO photo (
                 id, captured_local, captured_offset_s, camera_make, camera_model, lens,
                 iso, f_number, exposure_num, exposure_den, focal_length_mm,
                 gps_lat, gps_lon, orientation, width, height
             ) VALUES (
-                (SELECT max(m.last_id, coalesce((SELECT max(id) FROM photo), 0)) + 1
-                 FROM photo_id_mark m),
+                coalesce(
+                    (SELECT max(m.last_id, coalesce((SELECT max(id) FROM photo), 0))
+                     FROM photo_id_mark m),
+                    (SELECT max(id) FROM photo),
+                    0
+                ) + 1,
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
             )",
             params![

@@ -424,4 +424,14 @@ fn photo_ids_are_never_reused() {
         "{fourth:?} reuses {third:?} after a restart"
     );
     assert!(first.0 < second.0);
+
+    // A lost mark row is put back when the catalog opens.
+    drop(catalog);
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("DELETE FROM photo_id_mark")
+        .unwrap();
+    let catalog = SqliteCatalog::open(&path).unwrap();
+    let fifth = insert(&catalog, 5);
+    assert!(fifth.0 > fourth.0, "{fifth:?} after {fourth:?}");
 }

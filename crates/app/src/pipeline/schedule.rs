@@ -18,6 +18,8 @@ pub const LOOK: Duration = Duration::from_millis(500);
 pub(super) struct Schedule {
     /// When each source with pending changes is due for a scan.
     changes: HashMap<i64, Instant>,
+    /// The earliest next look at each source, after its last scan.
+    earliest: HashMap<i64, Instant>,
     last_rescan: Instant,
 }
 
@@ -36,6 +38,7 @@ impl Schedule {
     pub fn new(now: Instant) -> Self {
         Self {
             changes: HashMap::new(),
+            earliest: HashMap::new(),
             last_rescan: now,
         }
     }
@@ -53,13 +56,24 @@ impl Schedule {
         *due = (*due).min(at);
     }
 
+    /// A scan of `source` started at `started` and took `took`: the next
+    /// look is at least [`LOOK`], and twice as long as the scan, later. A
+    /// slow scan (a large folder over SMB) thus leaves the folder, and the
+    /// catalog, alone at least half the time.
+    pub fn scanned(&mut self, source: i64, started: Instant, took: Duration) {
+        self.earliest
+            .insert(source, started + LOOK.max(took.saturating_mul(2)));
+    }
+
     /// Takes what is due at `now`; `rescan` is the periodic interval, if
     /// any.
     pub fn due(&mut self, now: Instant, rescan: Option<Duration>) -> Due {
         let mut due = Due::default();
         let mut wait: Option<Duration> = None;
         let mut soonest = |d: Duration| wait = Some(wait.map_or(d, |w| w.min(d)));
+        let earliest = &self.earliest;
         self.changes.retain(|&id, &mut ready| {
+            let ready = earliest.get(&id).map_or(ready, |&e| ready.max(e));
             if ready <= now {
                 due.changed.push(id);
                 false
@@ -106,6 +120,23 @@ mod tests {
         schedule.later(7, t0 + 11 * S);
         assert_eq!(schedule.due(t0 + 10 * S, None).wait, Some(S));
         assert_eq!(schedule.due(t0 + 11 * S, None).changed, vec![7]);
+    }
+
+    #[test]
+    fn a_slow_scan_spaces_the_looks_at_twice_its_length() {
+        let t0 = Instant::now();
+        let mut schedule = Schedule::new(t0);
+        // A 3 s scan: the next look starts 6 s after it did, at the soonest.
+        schedule.scanned(1, t0, 3 * S);
+        schedule.changed(1, t0 + 3 * S);
+        schedule.later(1, t0 + 4 * S);
+        assert_eq!(schedule.due(t0 + 5 * S, None).wait, Some(S));
+        assert_eq!(schedule.due(t0 + 6 * S, None).changed, vec![1]);
+        // A quick scan: looks stay LOOK apart.
+        schedule.scanned(2, t0, Duration::from_millis(10));
+        schedule.later(2, t0);
+        assert_eq!(schedule.due(t0, None).wait, Some(LOOK));
+        assert_eq!(schedule.due(t0 + LOOK, None).changed, vec![2]);
     }
 
     #[test]
