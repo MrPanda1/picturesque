@@ -152,7 +152,7 @@
 
 <div class="app">
   <header>
-    <h1>Picturesque</h1>
+    <h1>LionsLens</h1>
     {#if info && settings}
       <FolderSwitcher
         {settings}

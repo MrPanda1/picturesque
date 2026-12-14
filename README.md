@@ -1,10 +1,12 @@
-# Photo Review & Print Station
+# LionsLens
+
+LionsLens is a Photo Review & Print Station.
 
 A Windows 10/11 app for reviewing JPEGs as a camera drops them into a
 folder and acting on each one right away. It runs offline: no account, no
 uploads.
 
-This is a fork of [Picturesque](https://github.com/denyszorinets/picturesque)
+LionsLens is based on [Picturesque](https://github.com/denyszorinets/picturesque)
 by Denys Zorinets (GPL-3.0-or-later). It keeps Picturesque's review
 capabilities and replaces its photo-management workflow; the product spec is
 `SRD - Fork Picturesque.md`.

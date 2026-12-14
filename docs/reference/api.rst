@@ -20,7 +20,7 @@ Commands
 --------
 
 ``app_info``
-   No arguments. ``{ "name": "Picturesque", "version": "0.1.0" }``.
+   No arguments. ``{ "name": "LionsLens", "version": "0.1.0" }``.
 
 ``get_settings``, ``update_settings``
    See :doc:`settings`.

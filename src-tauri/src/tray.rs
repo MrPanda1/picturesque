@@ -11,7 +11,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
 const MAIN: &str = "main";
-const IDLE: &str = "Picturesque";
+const IDLE: &str = "LionsLens";
 
 /// The tray icon and the work it reports. Absent when the system has no
 /// tray, in which case closing the window always quits.
@@ -24,7 +24,7 @@ pub struct Tray {
 impl Tray {
     pub fn create(app: &AppHandle, work: Arc<WorkTracker>) -> tauri::Result<Self> {
         let status = MenuItem::with_id(app, "status", IDLE, false, None::<&str>)?;
-        let show = MenuItem::with_id(app, "show", "Show Picturesque", true, None::<&str>)?;
+        let show = MenuItem::with_id(app, "show", "Show LionsLens", true, None::<&str>)?;
         let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
         let menu = Menu::with_items(
             app,

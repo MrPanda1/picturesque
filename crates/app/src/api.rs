@@ -754,7 +754,7 @@ mod tests {
 
         assert_eq!(
             result,
-            json!({ "name": "Picturesque", "version": env!("CARGO_PKG_VERSION") })
+            json!({ "name": "LionsLens", "version": env!("CARGO_PKG_VERSION") })
         );
     }
 

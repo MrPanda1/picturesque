@@ -78,7 +78,7 @@ describe("App", () => {
   });
 
   it("shows the backend name and version", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    appInfo.mockResolvedValue({ name: "LionsLens", version: "0.1.0" });
 
     render(App);
 
@@ -91,7 +91,7 @@ describe("App", () => {
   });
 
   it("says on the review screen why new photos stopped coming", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    appInfo.mockResolvedValue({ name: "LionsLens", version: "0.1.0" });
     const reason =
       "the Review folder /media/card cannot be read (it does not exist); reconnect its drive or check its permissions. Photos already shown stay";
     pipelineStatus.mockResolvedValue({ ...idle, paused: reason });
@@ -104,7 +104,7 @@ describe("App", () => {
   });
 
   it("asks for a folder when none is open", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    appInfo.mockResolvedValue({ name: "LionsLens", version: "0.1.0" });
 
     render(App);
 
@@ -125,7 +125,7 @@ describe("App", () => {
   });
 
   it("shows import progress in the header and opens the activity", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    appInfo.mockResolvedValue({ name: "LionsLens", version: "0.1.0" });
     pipelineStatus.mockResolvedValue({
       ...idle,
       queued: 12,
@@ -155,7 +155,7 @@ describe("App", () => {
   });
 
   it("opens Help with ? or the header button", async () => {
-    appInfo.mockResolvedValue({ name: "Picturesque", version: "0.1.0" });
+    appInfo.mockResolvedValue({ name: "LionsLens", version: "0.1.0" });
 
     render(App);
 

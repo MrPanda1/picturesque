@@ -32,7 +32,7 @@ Steps
    merge commit and push the tag::
 
       git switch main && git pull
-      git tag -a v0.2.0 -m "Picturesque 0.2.0"
+      git tag -a v0.2.0 -m "LionsLens 0.2.0"
       git push origin v0.2.0
 
    The workflow checks that the tag matches the version in the sources,

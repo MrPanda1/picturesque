@@ -1,7 +1,7 @@
 Photos and Files
 ================
 
-A **photo** in Picturesque is one captured image. It can consist of
+A **photo** in LionsLens is one captured image. It can consist of
 several **files** (assets) that share a base name in the same folder:
 
 .. list-table::
@@ -28,7 +28,7 @@ RAW+JPEG pairs
 --------------
 
 Cameras set to record RAW+JPEG write two files with the same base name,
-for example ``IMG_0042.CR3`` and ``IMG_0042.JPG``. Picturesque treats them
+for example ``IMG_0042.CR3`` and ``IMG_0042.JPG``. LionsLens treats them
 as **one photo**: capture metadata is read from the RAW, which usually
 records the most detail, and the JPEG is shown, with a **RAW** mark. The
 :ref:`pair_view <reference-settings-pair-view>` setting shows the RAW
@@ -51,7 +51,7 @@ recognized:
   ``IMG_0042``.
 - ``IMG_0042.CR3.xmp`` (darktable style) belongs to that exact file.
 
-Picturesque lists them among the photo's files but never reads, writes or
+LionsLens lists them among the photo's files but never reads, writes or
 rewrites one. A sidecar that stays next to its photo moves with it.
 
 Identity

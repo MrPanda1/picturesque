@@ -1,9 +1,9 @@
-Photo Review & Print Station
-============================
+LionsLens
+=========
 
-The Photo Review & Print Station is a Windows desktop app, a fork of
-`Picturesque <https://github.com/denyszorinets/picturesque>`_. Photos
-arrive from a camera in a Review folder. The operator looks at each one
+LionsLens is a Photo Review & Print Station: a Windows desktop app based on
+`Picturesque <https://github.com/denyszorinets/picturesque>`_ by Denys
+Zorinets. Photos arrive from a camera in a Review folder. The operator looks at each one
 and presses :kbd:`P` to print it or :kbd:`X` to reject it. Everything
 works offline.
 

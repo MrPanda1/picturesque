@@ -100,7 +100,7 @@ pub fn migrate(conn: &mut Connection) -> Result<(), String> {
         .map_err(|e| format!("read schema version: {e}"))?;
     if current > LATEST_VERSION {
         return Err(format!(
-            "catalog schema version {current} is newer than this version of Picturesque supports ({LATEST_VERSION})"
+            "catalog schema version {current} is newer than this version of LionsLens supports ({LATEST_VERSION})"
         ));
     }
     for (index, (name, sql)) in MIGRATIONS.iter().enumerate().skip(current as usize) {

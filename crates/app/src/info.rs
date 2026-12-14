@@ -14,7 +14,7 @@ pub struct AppInfo {
 /// Returns the application's name and version.
 pub fn app_info() -> AppInfo {
     AppInfo {
-        name: "Picturesque".to_owned(),
+        name: "LionsLens".to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
     }
 }
@@ -27,7 +27,7 @@ mod tests {
     fn app_info_reports_name_and_crate_version() {
         let info = app_info();
 
-        assert_eq!(info.name, "Picturesque");
+        assert_eq!(info.name, "LionsLens");
         assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
     }
 }

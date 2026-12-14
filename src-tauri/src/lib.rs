@@ -1,4 +1,4 @@
-//! Picturesque desktop shell: wires the application layer into Tauri.
+//! LionsLens desktop shell: wires the application layer into Tauri.
 //!
 //! The UI calls every command through the single `api` Tauri command,
 //! which forwards to `picturesque_app::api::Api`, and receives backend
@@ -76,7 +76,7 @@ pub fn run() {
                     }
                     app.dialog()
                         .message(message)
-                        .title("Picturesque")
+                        .title("LionsLens")
                         .kind(MessageDialogKind::Error)
                         .show(|_| std::process::exit(1));
                     return Ok(());
@@ -117,7 +117,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![commands::api])
         .build(tauri::generate_context!())
-        .expect("failed to start Picturesque")
+        .expect("failed to start LionsLens")
         .run(|app, event| {
             // Background work stops cleanly before the catalog closes.
             if let RunEvent::Exit = event

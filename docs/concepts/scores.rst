@@ -1,7 +1,7 @@
 Scores
 ======
 
-Picturesque judges photos with several independent signals, and combines
+LionsLens judges photos with several independent signals, and combines
 them for ranking and sorting. Each comes with a detailed page.
 
 .. list-table::
