@@ -33,6 +33,7 @@ const SETTINGS: Settings = {
   confirm_reject: false,
   confirm_copies: true,
   reject_rest: true,
+  paper: { per_pack: 150, left: 150, used_then: 0 },
   apply_orientation: true,
   reopen_last_folder: true,
   start_maximized: true,

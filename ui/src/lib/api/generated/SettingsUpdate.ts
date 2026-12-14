@@ -9,4 +9,9 @@ import type { SeriesSettings } from "./SeriesSettings";
  * A change to some settings; absent fields are left as they are. A
  * folder given as `null` is cleared.
  */
-export type SettingsUpdate = { series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, onboarding?: OnboardingSettings, pair_view?: "image" | "raw", print_folder?: string | null, reject_folder?: string | null, completed_folder?: string | null, staging_folder?: string | null, copies?: CopySettings, auto_advance?: boolean, confirm_reject?: boolean, confirm_copies?: boolean, reject_rest?: boolean, apply_orientation?: boolean, reopen_last_folder?: boolean, start_maximized?: boolean, };
+export type SettingsUpdate = { series?: SeriesSettings, ranking?: RankingSettings, import?: ImportSettings, onboarding?: OnboardingSettings, 
+/**
+ * Prints per pack of paper, 1–9999. The count left is set with
+ * `set_paper_left`.
+ */
+paper_per_pack?: number, pair_view?: "image" | "raw", print_folder?: string | null, reject_folder?: string | null, completed_folder?: string | null, staging_folder?: string | null, copies?: CopySettings, auto_advance?: boolean, confirm_reject?: boolean, confirm_copies?: boolean, reject_rest?: boolean, apply_orientation?: boolean, reopen_last_folder?: boolean, start_maximized?: boolean, };

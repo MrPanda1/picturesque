@@ -208,8 +208,12 @@ impl RoutingService {
             // Missing, replaced, or held open by the printer software: it
             // is the printer's now (hard rule 3). Gone after an earlier
             // skip: we may have removed it ourselves.
-            if !matches!(self.remove_ours(dst, &f.hash), Ok(true)) && !skipped {
-                consumed.push(file_name(dst));
+            if !matches!(self.remove_ours(dst, &f.hash), Ok(true)) {
+                // The printer's: its paper is used (ADR-0024).
+                self.journal.set_file(op.id, f.seq, FileState::Done)?;
+                if !skipped {
+                    consumed.push(file_name(dst));
+                }
             }
         }
         let mut message = if consumed.is_empty() {

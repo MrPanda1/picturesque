@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Copies } from "./copies.svelte";
+  import type { Paper } from "./paper.svelte";
+  import PaperButton from "./PaperButton.svelte";
 
   interface Props {
     copies: Copies;
@@ -14,6 +16,8 @@
     onprint: () => void;
     onreject: () => void;
     onundo: () => void;
+    /** Prints left in the paper pack; not shown without it. */
+    paper?: Paper;
   }
 
   let {
@@ -25,6 +29,7 @@
     onprint,
     onreject,
     onundo,
+    paper,
   }: Props = $props();
 
   const copyWord = (n: number) => (n === 1 ? "copy" : "copies");
@@ -77,6 +82,7 @@
       data-testid="copies-more">+</button
     >
   </div>
+  {#if paper}<PaperButton {paper} />{/if}
   <span class="spacer"></span>
   <span title={busy ? "Working…" : (printWhy ?? "Print (P)")}>
     <button

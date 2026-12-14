@@ -181,6 +181,22 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    is none. ``since`` must be in exactly that form
    (``2026-12-12T23:00:00Z``); anything else is ``invalid_arguments``.
 
+``paper_status``
+   No arguments. ``{ "left": 120, "per_pack": 150 }``: prints left in the
+   pack, counted from the journal (can be negative), and the pack size
+   (:doc:`/architecture/decisions/0024-paper-count-and-prints-per-day`).
+
+``set_paper_left``
+   ``{ "left": 150 }`` (0 to 9999). Sets the prints left and counts from
+   the newest journal operation. Returns the new ``paper_status``.
+
+``print_history``
+   ``{ "since": "2026-11-15T00:00:00Z", "utc_offset_minutes": 60 }``
+   (``since`` in the form ``printed_photos`` takes). Prints per local day,
+   newest first, days without prints left out; committed prints and
+   reprints, not undone ones:
+   ``[{ "day": "2026-12-14", "photos": 12, "copies": 30 }]``.
+
 ``open_operations``
    No arguments. Unfinished operations, oldest first:
    ``[{ "operation": 14, "kind": "print", "state": "attention",

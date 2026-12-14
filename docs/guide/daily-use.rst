@@ -105,6 +105,16 @@ already took cannot be taken back. The message then says that some copies
 were *already taken by the printer*, and names them. Nothing is wrong:
 those copies are already printing or printed.
 
+Changing the paper
+------------------
+
+**N prints left** (bottom bar and Printed tab) counts down as you print.
+It turns amber at 10 and red, *Out of paper*, at 0. The print dialog warns
+when there are fewer prints left than you asked for, but still prints.
+After you put in a new pack, press the count and then **New paper (150)**.
+To correct the number, press the count, type the prints left and press
+:kbd:`Enter`.
+
 Print again
 -----------
 

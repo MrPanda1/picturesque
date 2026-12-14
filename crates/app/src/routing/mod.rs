@@ -9,6 +9,7 @@
 
 mod checks;
 mod moves;
+mod paper;
 mod print;
 mod printed;
 mod recover;
@@ -17,6 +18,7 @@ mod reprint;
 mod resolve;
 mod undo;
 
+pub use paper::{PaperStatus, PrintDay, PrintHistoryArgs, SetPaperArgs};
 pub use printed::{PrintedArgs, PrintedPage, PrintedPhoto};
 
 use std::fmt;

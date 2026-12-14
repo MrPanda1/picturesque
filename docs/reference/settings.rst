@@ -60,6 +60,21 @@ its series* (:ref:`features-print-reject-rest`).
 :Type: boolean
 :Default: ``true``
 
+``paper``
+---------
+
+The paper and ink in the printer (ADR-0024). ``per_pack`` is the prints in
+a full pack, shown as *Prints per pack of paper and ink* in the Settings
+tab, **Printing**. ``left`` and ``used_then`` are the prints left when the
+operator last set it and the paper the journal had counted as used then; prints
+left now is counted from the journal (:doc:`/features/print`). Set
+``per_pack`` with ``update_settings`` as ``paper_per_pack``; ``left`` and
+``used_then`` change only through ``set_paper_left`` (:doc:`api`).
+
+:Type: object ``{ "per_pack", "left", "used_then" }``
+:Range: ``per_pack`` 1–9999
+:Default: ``per_pack``: ``150``
+
 .. _reference-settings-display:
 
 ``apply_orientation``, ``reopen_last_folder``, ``start_maximized``
@@ -186,6 +201,7 @@ API
         "pair_view": "image",
         "print_folder": null, "reject_folder": null, "completed_folder": null,
         "copies": { "default": 1, "max": 99 },
+        "paper": { "per_pack": 150, "left": 150, "used_then": 0 },
         "auto_advance": true, "confirm_reject": false, "confirm_copies": true,
         "reject_rest": true, "apply_orientation": true, "reopen_last_folder": true,
         "start_maximized": true }

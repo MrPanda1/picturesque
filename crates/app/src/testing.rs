@@ -685,6 +685,27 @@ impl OperationJournal for MemoryCatalog {
             .collect())
     }
 
+    fn step_counts(&self) -> Result<Vec<crate::ports::journal::StepCount>, CatalogError> {
+        let mut counts: Vec<crate::ports::journal::StepCount> = Vec::new();
+        for o in self.operations.lock().unwrap().iter() {
+            for f in &o.files {
+                match counts
+                    .iter_mut()
+                    .find(|c| (c.kind, c.action, c.state) == (o.kind, f.action, f.state))
+                {
+                    Some(c) => c.count += 1,
+                    None => counts.push(crate::ports::journal::StepCount {
+                        kind: o.kind,
+                        action: f.action,
+                        state: f.state,
+                        count: 1,
+                    }),
+                }
+            }
+        }
+        Ok(counts)
+    }
+
     fn dst_used(&self, path: &Path) -> Result<bool, CatalogError> {
         // Windows paths do not differ by case.
         let same = |p: &Option<PathBuf>| {

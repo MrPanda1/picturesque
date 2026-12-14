@@ -145,6 +145,7 @@ From `TestingNotes.md`, v0.3.0 on the station.
 - [x] Renamed to LionsLens (name, identifier, icon); crates keep their names.
 - [x] Loupe shows the best of the series (★ Best next to the name, accent frame in the ribbon).
 - [x] Print can reject the rest of the series (checkbox in the print dialog, setting `reject_rest`, one Undo; migration 0024, ADR-0023).
+- [x] Prints left in the paper pack (action bar and Printed tab, editable, warns in the print dialog) and prints per day (Statistics, Printed day headings); counted from the journal, no schema change. ADR-0024.
 
 ## Acceptance (§13)
 

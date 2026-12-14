@@ -10,6 +10,7 @@
   import { neighbour, type Direction, type Layout } from "./layout";
   import Loupe from "./Loupe.svelte";
   import ActionBar from "./ActionBar.svelte";
+  import type { Paper } from "./paper.svelte";
   import { Copies } from "./copies.svelte";
   import PrintDialog from "./PrintDialog.svelte";
   import { PrintPrompt } from "./print-prompt.svelte";
@@ -62,6 +63,8 @@
     copySettings?: { default: number; max: number };
     routing?: Routing;
     copies?: Copies;
+    /** Prints left in the paper pack, shown in the action bar. */
+    paper?: Paper;
   }
 
   let {
@@ -86,6 +89,7 @@
     copySettings = { default: 1, max: 99 },
     routing = new Routing(api),
     copies = new Copies(),
+    paper,
   }: Props = $props();
 
   $effect(() => copies.configure(copySettings.default, copySettings.max));
@@ -686,10 +690,11 @@
       onprint={() => void print()}
       onreject={() => void reject()}
       onundo={() => void undo()}
+      {paper}
     />
   {/if}
   {#if prompt.open}
-    <PrintDialog {prompt} onprint={() => void printAsked()} />
+    <PrintDialog {prompt} {paper} onprint={() => void printAsked()} />
   {/if}
 </section>
 

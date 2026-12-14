@@ -265,6 +265,19 @@ A large **Reprint** button on each row sends more copies of that photo to the Pr
 
 *Added 2026-12-12 after station testing: operators need to print a photo again (another copy for a customer, a jammed printer) after it left Review (ADR-0022).*
 
+**6.7 Paper count**
+
+The printer does 150 prints per pack of paper and ink. The application shows how many prints are left in the current pack: an "N prints left" button in the action bar and on the Printed tab. It turns amber at 10 or fewer and red, "Out of paper", at 0 or fewer.
+
+- The count is derived from the journal, not stored as a counter: the prints left that the operator set, minus the copies that reached Print since, plus the copies an Undo removed from Print. A copy the printer already took is not given back by Undo. It may go below zero.
+- Pressing the button opens a "Paper and ink" editor: type the prints left, or press "New paper (150)".
+- The print dialog warns when fewer prints are left than requested, but never blocks a print.
+- The pack size (default 150, 1–9999) is a setting, "Prints per pack of paper and ink".
+- The Statistics tab starts with "Prints by day" (last 30 days: photos and copies per day). The Printed tab's day headings show the same two numbers.
+- Operator-facing text says "paper" or "paper and ink", never "ribbon".
+
+*Added 2026-12-14 after station testing (ADR-0024).*
+
 **7\. Reject Workflow**
 
 **7.1 Reject Action**
@@ -389,6 +402,7 @@ The settings interface should support:
 | Confirm before rejecting    | Disabled            |
 | Confirm copies before print | Enabled             |
 | Reject rest of series on Print | On               |
+| Prints per pack of paper    | 150                 |
 | EXIF orientation correction | Enabled             |
 | Remember previous session   | Enabled             |
 | Start maximized             | Enabled             |

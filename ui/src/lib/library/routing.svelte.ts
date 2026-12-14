@@ -63,6 +63,10 @@ export class Routing {
    * are not all in one place (fixed by hand, then dismissed). */
   unfinished = $state<OpenOperation | null>(null);
 
+  /** Called after every action, done or not: copies may have reached
+   * Print either way (the paper count follows). */
+  onchange: () => void = () => {};
+
   constructor(private readonly api: RoutingApi) {}
 
   /** What the confirmation asks. */
@@ -180,6 +184,7 @@ export class Routing {
       if (err.code === "print_incomplete") await this.check();
     } finally {
       this.busy = false;
+      this.onchange();
     }
     return done;
   }
@@ -228,6 +233,7 @@ export class Routing {
       return false;
     } finally {
       this.busy = false;
+      this.onchange();
     }
   }
 
@@ -266,6 +272,7 @@ export class Routing {
       return null;
     } finally {
       this.busy = false;
+      this.onchange();
     }
   }
 }

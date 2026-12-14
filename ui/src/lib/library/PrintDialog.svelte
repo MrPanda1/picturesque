@@ -1,13 +1,21 @@
 <script lang="ts">
+  import type { Paper } from "./paper.svelte";
   import type { PrintPrompt } from "./print-prompt.svelte";
 
   interface Props {
     prompt: PrintPrompt;
     /** Prints the photos with the count chosen. */
     onprint: () => void;
+    /** Warns when the copies would run past the paper left. */
+    paper?: Paper;
   }
 
-  let { prompt, onprint }: Props = $props();
+  let { prompt, onprint, paper }: Props = $props();
+
+  const needed = $derived(
+    (prompt.count ?? 0) * Math.max(1, prompt.targets?.length ?? 1),
+  );
+  const left = $derived(paper?.status?.left ?? null);
 
   let dialog: HTMLDivElement | undefined = $state();
   let field: HTMLInputElement | undefined = $state();
@@ -107,6 +115,14 @@
       {prompt.error ??
         `↑ ↓ change it, or type a number. Enter ${prompt.verb === "Print" ? "prints" : "reprints"}.`}
     </p>
+    {#if left !== null && paper?.runsOut(needed)}
+      <p class="warn-text" role="status" data-testid="print-prompt-paper">
+        {left <= 0
+          ? "The printer may be out of paper or ink."
+          : `Only ${left} ${left === 1 ? "print" : "prints"} left before the printer needs new paper and ink.`}
+        It still prints; change the paper if it stops.
+      </p>
+    {/if}
     {#if prompt.rejectOffered}
       <label class="inline reject-rest">
         <input
@@ -190,6 +206,11 @@
     min-height: 3.5rem;
     font-size: 1.8rem;
     line-height: 1;
+  }
+
+  .warn-text {
+    color: var(--warn);
+    font-weight: 600;
   }
 
   .buttons {

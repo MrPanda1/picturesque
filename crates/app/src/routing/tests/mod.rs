@@ -15,6 +15,7 @@ use crate::testing::{FakeMetadata, MemFs, TestWorld};
 mod crash;
 mod errors;
 mod failures;
+mod paper;
 mod print;
 mod print_burst;
 mod print_crash;

@@ -232,6 +232,15 @@ impl Operation {
     }
 }
 
+/// How many file steps of one kind of operation have one action and state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepCount {
+    pub kind: OperationKind,
+    pub action: FileAction,
+    pub state: FileState,
+    pub count: u64,
+}
+
 /// Stores the operation journal. Every write is durable when it returns:
 /// files are moved on the strength of it.
 pub trait OperationJournal: Send + Sync {
@@ -258,6 +267,10 @@ pub trait OperationJournal: Send + Sync {
 
     /// The latest committed print or reject, the one Undo reverses next.
     fn last_undoable(&self) -> Result<Option<Operation>, CatalogError>;
+
+    /// File steps counted by operation kind, action and state, over the
+    /// whole journal (for the paper count, ADR-0024).
+    fn step_counts(&self) -> Result<Vec<StepCount>, CatalogError>;
 
     /// Whether any journaled step writes to `path` (as `dst` or `temp`),
     /// so a new step never picks a name another one may still use.

@@ -5,7 +5,7 @@ use std::path::Path;
 use picturesque_app::ports::catalog::CatalogError;
 use picturesque_app::ports::journal::{
     FileAction, FileState, FileStep, NewOperation, Operation, OperationJournal, OperationKind,
-    OperationState,
+    OperationState, StepCount,
 };
 use picturesque_core::hash::ContentHash;
 use picturesque_core::photo::PhotoId;
@@ -209,6 +209,30 @@ impl OperationJournal for SqliteCatalog {
             "WHERE state = 'committed' AND kind IN ('reject', 'print') ORDER BY id DESC LIMIT 1",
         )?
         .pop())
+    }
+
+    fn step_counts(&self) -> Result<Vec<StepCount>, CatalogError> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare_cached(
+                "SELECT o.kind, f.action, f.state, COUNT(*) FROM operation o
+                 JOIN operation_file f ON f.operation_id = o.id
+                 GROUP BY o.kind, f.action, f.state",
+            )
+            .map_err(storage)?;
+        let rows = stmt
+            .query_map([], |r| {
+                let (kind, action, state): (String, String, String) =
+                    (r.get(0)?, r.get(1)?, r.get(2)?);
+                Ok(StepCount {
+                    kind: OperationKind::from_name(&kind).ok_or_else(|| bad(0, "kind"))?,
+                    action: FileAction::from_name(&action).ok_or_else(|| bad(1, "action"))?,
+                    state: FileState::from_name(&state).ok_or_else(|| bad(2, "file state"))?,
+                    count: r.get::<_, i64>(3)? as u64,
+                })
+            })
+            .map_err(storage)?;
+        rows.collect::<Result<_, _>>().map_err(storage)
     }
 
     fn committed_prints(

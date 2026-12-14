@@ -32,7 +32,8 @@ use crate::ports::pipeline::PipelineStore;
 use crate::ports::pixels::PixelLoader;
 use crate::ports::settings::SettingsStore;
 use crate::routing::{
-    PrintArgs, PrintedArgs, RejectArgs, ReprintArgs, ResolveArgs, RoutingError, RoutingService,
+    PrintArgs, PrintHistoryArgs, PrintedArgs, RejectArgs, ReprintArgs, ResolveArgs, RoutingError,
+    RoutingService, SetPaperArgs,
 };
 use crate::series::{ChooseBestArgs, EditSeriesArgs, SeriesService};
 use crate::settings::{SettingsError, SettingsService, SettingsUpdate};
@@ -634,6 +635,25 @@ impl Api {
                 let PrintedArgs { since } = parse_args(command, args)?;
                 respond(self.routing.printed(&since).map_err(routing_error)?)
             }
+            "paper_status" => {
+                no_args(command, &args)?;
+                respond(self.routing.paper_status().map_err(routing_error)?)
+            }
+            "set_paper_left" => {
+                let SetPaperArgs { left } = parse_args(command, args)?;
+                respond(self.routing.set_paper_left(left).map_err(routing_error)?)
+            }
+            "print_history" => {
+                let PrintHistoryArgs {
+                    since,
+                    utc_offset_minutes,
+                } = parse_args(command, args)?;
+                respond(
+                    self.routing
+                        .print_history(&since, utc_offset_minutes)
+                        .map_err(routing_error)?,
+                )
+            }
             "open_operations" => {
                 no_args(command, &args)?;
                 respond(self.routing.open_operations().map_err(routing_error)?)
@@ -830,6 +850,7 @@ mod tests {
                 "confirm_reject": false,
                 "confirm_copies": true,
                 "reject_rest": true,
+                "paper": { "per_pack": 150, "left": 150, "used_then": 0 },
                 "apply_orientation": true,
                 "reopen_last_folder": true,
                 "start_maximized": true

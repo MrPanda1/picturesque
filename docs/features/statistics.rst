@@ -11,6 +11,12 @@ page is updated each time you open the tab.
 What the page shows
 -------------------
 
+**Prints by day**
+   At the top: for each of the last 30 days with prints (local time),
+   the photos, the prints (copies) and a bar, and the total. Prints and
+   reprints count; undone ones do not. This is the one section about the
+   printed photos rather than the photos in Review.
+
 **Highlights**
    The number of photos in Review and the most used camera and lens.
 

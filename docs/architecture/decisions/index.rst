@@ -30,3 +30,4 @@ reused; superseded decisions stay in place and link to their replacement.
    0021-action-bar-and-copies-confirmation
    0022-reprint-from-completed
    0023-print-rejects-rest-of-series
+   0024-paper-count-and-prints-per-day

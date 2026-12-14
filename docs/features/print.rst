@@ -168,6 +168,28 @@ Review, then removes its copies that are still in Print. Copies the
 printer already took (or is reading at that moment) are left alone, and
 the message says how many could not be removed.
 
+Paper count
+-----------
+
+The printer does 150 prints per pack of paper and ink. The button **N
+prints left** in the action bar and on the **Printed** tab shows how many
+are left. It turns amber at 10 or fewer and red (**Out of paper**) at 0 or
+fewer. Press it to open **Paper and ink**: type the prints left and press
+**Enter**, or press **New paper (150)** after changing the pack.
+
+The count is worked out from what was sent to Print, so it stays right
+after a crash. Copies sent after you set it are taken off; copies an Undo
+removes from Print are given back, but not copies the printer already
+took. A print that stopped halfway counts the copies that reached Print.
+It can go below zero.
+
+The print dialog warns *Only N prints left before the printer needs new
+paper and ink. It still prints; change the paper if it stops.* It never
+blocks a print. The pack size is set in Settings, **Printing**, *Prints
+per pack of paper and ink* (:doc:`/reference/settings`). The prints per
+day are on the :doc:`statistics` tab and in the Printed tab's day
+headings (*N photos · M copies*). ADR-0024.
+
 .. _features-reprint:
 
 Reprint

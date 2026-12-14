@@ -2,6 +2,7 @@
 import type { CopySettings } from "./CopySettings";
 import type { ImportSettings } from "./ImportSettings";
 import type { OnboardingSettings } from "./OnboardingSettings";
+import type { PaperSettings } from "./PaperSettings";
 import type { RankingSettings } from "./RankingSettings";
 import type { RecentFolder } from "./RecentFolder";
 import type { SeriesSettings } from "./SeriesSettings";
@@ -28,6 +29,11 @@ import: ImportSettings,
  * First-run help already shown.
  */
 onboarding: OnboardingSettings, 
+/**
+ * The printer's paper (and ink) pack: prints per pack and how many
+ * were left when last set (ADR-0024).
+ */
+paper: PaperSettings, 
 /**
  * The folder being reviewed in place, reopened at startup; `None`
  * while no folder is open (ADR-0013).

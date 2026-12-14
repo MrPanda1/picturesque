@@ -33,6 +33,7 @@ vi.mock("./lib/api", async (importOriginal) => {
         confirm_reject: false,
         confirm_copies: true,
         reject_rest: true,
+        paper: { per_pack: 150, left: 150, used_then: 0 },
         apply_orientation: true,
         reopen_last_folder: true,
         start_maximized: true,
@@ -54,6 +55,7 @@ vi.mock("./lib/api", async (importOriginal) => {
     listImportSources: () => Promise.resolve([]),
     pipelineJobs: () => Promise.resolve([]),
     pipelineLog: () => Promise.resolve([]),
+    paperStatus: () => Promise.resolve({ left: 150, per_pack: 150 }),
   };
 });
 

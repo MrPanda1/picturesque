@@ -55,6 +55,7 @@
   let confirmReject = $state(false);
   let confirmCopies = $state(true);
   let rejectRest = $state(true);
+  let perPack = $state(150);
   /** The display switches, each saved under the same name. */
   const SWITCHES = [
     {
@@ -128,6 +129,7 @@
         confirmReject !== saved.confirm_reject ||
         confirmCopies !== saved.confirm_copies ||
         rejectRest !== saved.reject_rest ||
+        perPack !== saved.paper.per_pack ||
         SWITCHES.some((s) => switchChanged(s.key)) ||
         seriesChanged ||
         rankingChanged ||
@@ -153,6 +155,7 @@
     confirmReject = settings.confirm_reject;
     confirmCopies = settings.confirm_copies;
     rejectRest = settings.reject_rest;
+    perPack = settings.paper.per_pack;
     for (const s of SWITCHES) switches[s.key] = settings[s.key];
     onchange?.(settings);
   }
@@ -179,6 +182,7 @@
       if (confirmCopies !== saved.confirm_copies)
         update.confirm_copies = confirmCopies;
       if (rejectRest !== saved.reject_rest) update.reject_rest = rejectRest;
+      if (perPack !== saved.paper.per_pack) update.paper_per_pack = perPack;
       for (const s of SWITCHES)
         if (switchChanged(s.key)) update[s.key] = switches[s.key];
       apply(await updateSettings(update));
@@ -268,6 +272,21 @@
         data-testid="copies-max"
       />
     </label>
+    <label class="inline">
+      Prints per pack of paper and ink
+      <input
+        type="number"
+        min="1"
+        max="9999"
+        bind:value={perPack}
+        data-testid="paper-per-pack"
+      />
+    </label>
+    <p class="hint muted">
+      The Print button bar counts down from this. Correct the count from its
+      "prints left" button when you put in new paper, or when the printer shows
+      a different number.
+    </p>
     <label class="inline">
       <input
         type="checkbox"

@@ -15,6 +15,8 @@ import type { PhotoQuery } from "./generated/PhotoQuery";
 import type { OpenOperation } from "./generated/OpenOperation";
 import type { PrintResult } from "./generated/PrintResult";
 import type { PrintedPage } from "./generated/PrintedPage";
+import type { PaperStatus } from "./generated/PaperStatus";
+import type { PrintDay } from "./generated/PrintDay";
 import type { RejectResult } from "./generated/RejectResult";
 import type { ResolveAction } from "./generated/ResolveAction";
 import type { ResolveResult } from "./generated/ResolveResult";
@@ -55,6 +57,9 @@ export type { RejectResult } from "./generated/RejectResult";
 export type { UndoResult } from "./generated/UndoResult";
 export type { PrintResult } from "./generated/PrintResult";
 export type { PrintedPage } from "./generated/PrintedPage";
+export type { PaperStatus } from "./generated/PaperStatus";
+export type { PrintDay } from "./generated/PrintDay";
+export type { PaperSettings } from "./generated/PaperSettings";
 export type { PrintedPhoto } from "./generated/PrintedPhoto";
 export type { OpenOperation } from "./generated/OpenOperation";
 export type { ResolveAction } from "./generated/ResolveAction";
@@ -296,6 +301,26 @@ export function reprintPhoto(
  * when the newest earlier one still in Completed was made. */
 export function printedPhotos(since: string): Promise<PrintedPage> {
   return transport.call<PrintedPage>("printed_photos", { since });
+}
+
+/** Prints left in the printer's paper pack (below zero when more were
+ * sent than it holds), and prints per pack. */
+export function paperStatus(): Promise<PaperStatus> {
+  return transport.call<PaperStatus>("paper_status");
+}
+
+/** Sets the prints left now: a new pack, or the printer's own count. */
+export function setPaperLeft(left: number): Promise<PaperStatus> {
+  return transport.call<PaperStatus>("set_paper_left", { left });
+}
+
+/** Prints and reprints since `since` (UTC, ISO 8601) per local day,
+ * newest day first; days without prints are left out. */
+export function printHistory(since: string): Promise<PrintDay[]> {
+  return transport.call<PrintDay[]>("print_history", {
+    since,
+    utc_offset_minutes: -new Date().getTimezoneOffset(),
+  });
 }
 
 /** Operations that stopped halfway, oldest first. */

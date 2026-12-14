@@ -11,10 +11,12 @@
   import LibraryView from "./lib/library/LibraryView.svelte";
   import { Copies } from "./lib/library/copies.svelte";
   import { Routing } from "./lib/library/routing.svelte";
+  import { Paper } from "./lib/library/paper.svelte";
   import PrintedView from "./lib/printed/PrintedView.svelte";
   import { pairSetting } from "./lib/library/pair-view.svelte";
   import SettingsPanel from "./lib/settings/SettingsPanel.svelte";
   import StatsView from "./lib/stats/StatsView.svelte";
+  import PrintsByDay from "./lib/stats/PrintsByDay.svelte";
   import HelpDialog from "./lib/help/HelpDialog.svelte";
   import Icon, { type IconName } from "./lib/components/Icon.svelte";
   import { tourWanted } from "./lib/tour/policy";
@@ -73,6 +75,10 @@
   // Shared by Review and Printed: one action at a time, one copy count.
   const routing = new Routing(api);
   const copies = new Copies();
+  // Prints left in the paper pack, reloaded after every action.
+  const paper = new Paper(api);
+  routing.onchange = () => void paper.load();
+  void paper.load();
 
   const pipeline = new Pipeline(api);
   const analysis = new AnalysisProgress(api);
@@ -219,6 +225,7 @@
             copySettings={settings?.copies}
             {routing}
             {copies}
+            {paper}
             {tour}
             ontourend={() => void endTour()}
           />
@@ -227,6 +234,7 @@
           <PrintedView
             {routing}
             {copies}
+            {paper}
             visible={tab === "printed"}
             confirmCopies={settings?.confirm_copies ?? true}
             reprintBlocked={settings && actionBlocked(settings, "reprint")}
@@ -236,7 +244,13 @@
           <ActivityView {pipeline} visible={tab === "activity"} {inFolder} />
         </div>
         <div class="view page" hidden={tab !== "statistics"}>
-          <StatsView load={api.libraryStats} visible={tab === "statistics"} />
+          <div class="stats-page">
+            <PrintsByDay
+              load={api.printHistory}
+              visible={tab === "statistics"}
+            />
+            <StatsView load={api.libraryStats} visible={tab === "statistics"} />
+          </div>
         </div>
         <div class="view page settings" hidden={tab !== "settings"}>
           <SettingsPanel
@@ -348,6 +362,12 @@
 
   .view.page {
     height: auto;
+  }
+
+  .stats-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
   }
 
   .view.settings {

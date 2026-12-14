@@ -62,7 +62,7 @@ test("Reprint sends more copies from Completed, and U removes them", async ({
   await page.getByRole("button", { name: "Printed" }).click();
   const row = page.getByTestId("printed-row").filter({ hasText: "again.JPG" });
   await expect(row).toHaveCount(1);
-  await expect(page.getByTestId("printed-day").first()).toHaveText("Today");
+  await expect(page.getByTestId("printed-day").first()).toContainText("Today");
   await expect(row.getByRole("img")).toHaveJSProperty("complete", true);
   await row.getByTestId("reprint").click();
 

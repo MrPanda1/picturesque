@@ -2,6 +2,8 @@
   import * as api from "../api";
   import type { PrintedPhoto } from "../api";
   import type { Copies } from "../library/copies.svelte";
+  import type { Paper } from "../library/paper.svelte";
+  import PaperButton from "../library/PaperButton.svelte";
   import PrintDialog from "../library/PrintDialog.svelte";
   import { PrintPrompt } from "../library/print-prompt.svelte";
   import type { Routing } from "../library/routing.svelte";
@@ -20,6 +22,8 @@
     /** Why Reprint cannot be used (a folder is not set); `null` when it can. */
     reprintBlocked?: string | null;
     printed?: Printed;
+    /** Prints left in the paper pack. */
+    paper?: Paper;
   }
 
   let {
@@ -29,7 +33,14 @@
     visible,
     reprintBlocked = null,
     printed = new Printed(api),
+    paper,
   }: Props = $props();
+
+  /** A day's totals, as listed. */
+  function totals(photos: PrintedPhoto[]): string {
+    const n = photos.reduce((sum, p) => sum + p.copies, 0);
+    return `${photos.length} ${photos.length === 1 ? "photo" : "photos"} · ${n} ${copyWord(n)}`;
+  }
 
   // While shown, a cheap check each minute reloads once the date changes.
   $effect(() => {
@@ -97,7 +108,10 @@
 
 <section class="printed" aria-label="Printed" data-testid="printed-view">
   <div class="head">
-    <h2>Printed</h2>
+    <div class="title">
+      <h2>Printed</h2>
+      {#if paper}<PaperButton {paper} />{/if}
+    </div>
     <p class="muted">
       Photos sent to Print, newest first. Reprint sends more copies from the
       Completed folder; the photo stays there. U undoes the last action.
@@ -109,7 +123,12 @@
     <p class="muted" data-testid="printed-empty">Nothing printed today.</p>
   {/if}
   {#each printed.days() as day (day.label)}
-    <h3 class="day" data-testid="printed-day">{day.label}</h3>
+    <h3 class="day" data-testid="printed-day">
+      {day.label}
+      <span class="muted total" data-testid="printed-day-total"
+        >{totals(day.photos)}</span
+      >
+    </h3>
     <ul class="rows">
       {#each day.photos as p (p.operation)}
         <li class="row" data-testid="printed-row">
@@ -158,7 +177,7 @@
   <RoutingNotices {routing} onresolve={(a) => void resolve(a)} />
 {/if}
 {#if prompt.open}
-  <PrintDialog {prompt} onprint={() => void asked()} />
+  <PrintDialog {prompt} {paper} onprint={() => void asked()} />
 {/if}
 
 <style>
@@ -177,6 +196,19 @@
   .day {
     margin: 0.8rem 0 0;
     font-size: 1rem;
+  }
+
+  .total {
+    margin-left: 0.5rem;
+    font-weight: 400;
+    font-size: 0.9rem;
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
   .rows {

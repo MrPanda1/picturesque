@@ -34,6 +34,9 @@ pub struct Settings {
     pub import: ImportSettings,
     /// First-run help already shown.
     pub onboarding: OnboardingSettings,
+    /// The printer's paper (and ink) pack: prints per pack and how many
+    /// were left when last set (ADR-0024).
+    pub paper: PaperSettings,
     /// The folder being reviewed in place, reopened at startup; `None`
     /// while no folder is open (ADR-0013).
     #[ts(type = "string | null")]
@@ -87,6 +90,7 @@ impl Default for Settings {
             ranking: RankingSettings::default(),
             import: ImportSettings::default(),
             onboarding: OnboardingSettings::default(),
+            paper: PaperSettings::default(),
             open_folder: None,
             recent_folders: Vec::new(),
             pair_view: PairView::default(),
@@ -124,6 +128,31 @@ pub struct RecentFolder {
 pub struct OnboardingSettings {
     /// The culling tour was finished or skipped.
     pub tour_done: bool,
+}
+
+/// The printer's paper pack (ADR-0024). Prints left are `left` minus the
+/// paper used since it was set: the journal's total now less `used_then`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export)]
+pub struct PaperSettings {
+    /// Prints one pack of paper and ink makes, 1–9999.
+    pub per_pack: u32,
+    /// Prints left when the count was last set.
+    pub left: u32,
+    /// Paper the journal had counted as used when the count was set.
+    #[ts(type = "number")]
+    pub used_then: i64,
+}
+
+impl Default for PaperSettings {
+    fn default() -> Self {
+        Self {
+            per_pack: 150,
+            left: 150,
+            used_then: 0,
+        }
+    }
 }
 
 /// Import settings for the open folder (ADR-0018).
@@ -219,6 +248,10 @@ pub struct SettingsUpdate {
     pub import: Option<ImportSettings>,
     #[ts(optional)]
     pub onboarding: Option<OnboardingSettings>,
+    /// Prints per pack of paper, 1–9999. The count left is set with
+    /// `set_paper_left`.
+    #[ts(optional)]
+    pub paper_per_pack: Option<u32>,
     #[ts(type = "\"image\" | \"raw\"", optional)]
     pub pair_view: Option<PairView>,
     #[serde(with = "folders::present")]
@@ -336,6 +369,14 @@ impl SettingsService {
         }
         if let Some(onboarding) = update.onboarding {
             settings.onboarding = onboarding;
+        }
+        if let Some(n) = update.paper_per_pack {
+            if !(1..=9999).contains(&n) {
+                return Err(SettingsError::Invalid(format!(
+                    "Prints per pack of paper must be 1–9999, got {n}."
+                )));
+            }
+            settings.paper.per_pack = n;
         }
         if let Some(view) = update.pair_view {
             settings.pair_view = view;

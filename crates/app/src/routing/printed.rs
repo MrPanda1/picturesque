@@ -15,7 +15,7 @@ use crate::ports::journal::{Operation, OperationState};
 const BATCH: usize = 200;
 
 /// The journal's time form.
-const FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
+pub(super) const FORMAT: &str = "%Y-%m-%dT%H:%M:%SZ";
 
 /// Arguments of `printed_photos`.
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -64,6 +64,19 @@ impl RoutingService {
     /// Committed prints and reprints since `since`, and when the newest
     /// earlier one was made.
     pub fn printed(&self, since: &str) -> Result<PrintedPage, RoutingError> {
+        let ops = self.printed_since(since)?;
+        // Earlier prints have smaller ids (ids grow with time); with none
+        // since `since`, every print is earlier.
+        let older = self
+            .journal
+            .committed_prints("", ops.last().map(|o| o.id), 1)?
+            .pop()
+            .map(|op| op.created_at);
+        self.page(ops, older)
+    }
+
+    /// Every committed print and reprint since `since`, newest first.
+    pub(super) fn printed_since(&self, since: &str) -> Result<Vec<Operation>, RoutingError> {
         // The journal's times compare as text, so only its own form works.
         let valid = NaiveDateTime::parse_from_str(since, FORMAT)
             .is_ok_and(|t| t.format(FORMAT).to_string() == since);
@@ -83,13 +96,14 @@ impl RoutingService {
                 break;
             }
         }
-        // Earlier prints have smaller ids (ids grow with time); with none
-        // since `since`, every print is earlier.
-        let older = self
-            .journal
-            .committed_prints("", ops.last().map(|o| o.id), 1)?
-            .pop()
-            .map(|op| op.created_at);
+        Ok(ops)
+    }
+
+    fn page(
+        &self,
+        ops: Vec<Operation>,
+        older: Option<String>,
+    ) -> Result<PrintedPage, RoutingError> {
         let photos = ops
             .iter()
             .filter_map(|op| {
