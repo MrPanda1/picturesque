@@ -5,7 +5,7 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
 
 /// Told to the operator when another instance holds the data folder.
-pub const ALREADY_RUNNING: &str = "Picturesque is already running.";
+pub const ALREADY_RUNNING: &str = "LionsLens is already running.";
 
 /// Held for the life of the process; the operating system releases the
 /// lock when the process ends, however it ends.

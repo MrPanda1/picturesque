@@ -127,7 +127,7 @@ Progress tracker for the fork. The spec is `SRD - Fork Picturesque.md` (section 
 - [ ] Verify with the actual printer software
 - [x] Docs: setup and routine use; remove upstream pages that no longer apply
   - `docs/guide/` (station setup, daily use) leads the index; no page described a removed feature, so none were deleted. Error-handling matrix: `docs/development/error-handling.rst`. Still upstream-worded until the rebrand: page titles, `conf.py`, install and troubleshooting pages. Sphinx has not been run here (not installed).
-- [ ] Rebrand app name, icon and README (keep GPL notices and upstream credit)
+- [x] Rebrand app name, icon and README (keep GPL notices and upstream credit): LionsLens, see Station testing (2026-12-13)
 
 ## Station testing (2026-12-12)
 
@@ -142,6 +142,7 @@ From `TestingNotes.md`, v0.3.0 on the station.
 
 ## Station testing (2026-12-13)
 
+- [x] Renamed to LionsLens (name, identifier, icon); crates keep their names.
 - [x] Loupe shows the best of the series (★ Best next to the name, accent frame in the ribbon).
 - [x] Print can reject the rest of the series (checkbox in the print dialog, setting `reject_rest`, one Undo; migration 0024, ADR-0023).
 

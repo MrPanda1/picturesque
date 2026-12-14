@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Picturesque",
+  "productName": "LionsLens",
   "version": "0.3.1",
-  "identifier": "io.github.denyszorinets.picturesque",
+  "identifier": "org.lionslens.station",
   "build": {
     "devUrl": "http://127.0.0.1:5173",
     "frontendDist": "../ui/dist",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Picturesque",
+        "title": "LionsLens",
         "width": 1280,
         "height": 800,
         "minWidth": 800,

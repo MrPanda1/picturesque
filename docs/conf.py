@@ -1,8 +1,8 @@
-"""Sphinx configuration for the Picturesque documentation site."""
+"""Sphinx configuration for the LionsLens documentation site."""
 
-project = "Picturesque"
-author = "Picturesque contributors"
-copyright = "2026, Picturesque contributors"
+project = "LionsLens"
+author = "LionsLens contributors"
+copyright = "2026, LionsLens contributors"
 
 REPO_URL = "https://github.com/denyszorinets/picturesque"
 
@@ -29,7 +29,7 @@ exclude_patterns = [
 nitpicky = True
 
 html_theme = "furo"
-html_title = "Picturesque"
+html_title = "LionsLens"
 html_theme_options = {
     "source_repository": REPO_URL,
     "source_branch": "develop",

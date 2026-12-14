@@ -73,7 +73,7 @@ For example:
 .. code-block:: console
 
    $ curl -s -X POST http://127.0.0.1:5174/api/commands/app_info
-   {"name":"Picturesque","version":"0.1.0"}
+   {"name":"LionsLens","version":"0.1.0"}
 
 End-to-end tests
 ----------------

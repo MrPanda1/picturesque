@@ -6,7 +6,8 @@
 **Target platform:** Windows 10 and Windows 11  
 **Starting project:** [Picturesque](https://github.com/denyszorinets/picturesque)  
 **Architecture:** Tauri 2, Rust, Svelte 5, TypeScript, SQLite  
-**Document status:** Initial requirements for implementation
+**Document status:** Initial requirements for implementation  
+**Product name:** the product ships as **LionsLens** (renamed 2026-12-13). This document keeps its original title; "the application" below means LionsLens.
 
 **1\. Project Overview**
 

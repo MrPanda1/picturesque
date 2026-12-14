@@ -79,7 +79,7 @@ One copy of the app
 -------------------
 
 Run only one copy of the app on the station. If you start a second one, it
-says *Picturesque is already running* and closes.
+says *LionsLens is already running* and closes.
 
 Closing the window while the app is working hides it in the tray. Click
 the tray icon to bring it back.

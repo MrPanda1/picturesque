@@ -79,7 +79,7 @@ async fn command_without_body_returns_result() {
     let (status, body) = send(post("/api/commands/app_info", "")).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(json(&body)["name"], "Picturesque");
+    assert_eq!(json(&body)["name"], "LionsLens");
 }
 
 #[tokio::test]

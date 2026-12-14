@@ -4,7 +4,7 @@ Series
 ======
 
 A **series** is a run of photos taken close together that show the same
-scene: a burst, or several attempts at the same shot. Picturesque finds
+scene: a burst, or several attempts at the same shot. LionsLens finds
 series automatically, so you can compare their photos and keep the best.
 
 How series are found

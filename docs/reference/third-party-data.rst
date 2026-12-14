@@ -1,7 +1,7 @@
 Third-Party Data
 ================
 
-Data bundled with Picturesque, the images in the repository, and their licences.
+Data bundled with LionsLens, the images in the repository, and their licences.
 
 Heroicons
 ---------

@@ -6,7 +6,7 @@ Starting the app
 
 Closed the window and cannot find the app
    While a job runs, closing the window hides it to the tray. Click the
-   tray icon, or choose **Show Picturesque**; **Quit** ends the app.
+   tray icon, or choose **Show LionsLens**; **Quit** ends the app.
    Jobs resume from where they stopped.
 
 Reading photos

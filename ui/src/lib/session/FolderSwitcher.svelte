@@ -145,7 +145,7 @@
           <span>
             Open folder…
             <span class="muted small"
-              >Review photos where they are; decisions stay in Picturesque</span
+              >Review photos where they are; decisions stay in LionsLens</span
             >
           </span>
         </button>

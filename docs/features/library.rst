@@ -188,7 +188,7 @@ filter and with **Stack series**, and is kept while the app is open.
 Background analysis
 -------------------
 
-Picturesque analyzes every photo in the background to
+LionsLens analyzes every photo in the background to
 score its sharpness, exposure and noise
 (:doc:`/reference/quality-scores`) and to hash its visual layout for
 finding similar photos (:doc:`/reference/similarity`), which groups photos

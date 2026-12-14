@@ -3,9 +3,9 @@
 Reviewing a Folder in Place
 ===========================
 
-Picturesque reviews **one folder, where it is**: the folder your camera
+LionsLens reviews **one folder, where it is**: the folder your camera
 or card reader fills, a dump of last weekend, a memory card. Nothing is
-copied, and Picturesque does not write XMP sidecars
+copied, and LionsLens does not write XMP sidecars
 (:doc:`ADR-0013 </architecture/decisions/0013-folder-sessions>`,
 :doc:`ADR-0018 </architecture/decisions/0018-review-folder-only>`).
 
@@ -16,7 +16,7 @@ Click the **folder menu** at the top left of the window (it shows the open
 folder's name) and choose **Open folder…**. With no folder open, the empty
 view offers **Open folder…** too, and the app stays idle.
 
-Picturesque then finds every photo in the folder and its subfolders,
+LionsLens then finds every photo in the folder and its subfolders,
 reads its date and camera, and analyzes it. The progress
 ring at the top right shows how far it got
 (:ref:`features-library-progress`); you can start reviewing right away.
@@ -45,7 +45,7 @@ starts, it reopens the folder that was open when it was closed.
 What changes in the folder
 --------------------------
 
-- **Nothing is copied, renamed, moved or written.** Picturesque reads the
+- **Nothing is copied, renamed, moved or written.** LionsLens reads the
   photos where they are; series and the best photo of each live in the
   catalog.
 - **Sidecars are not read.** An XMP sidecar next to a photo is listed

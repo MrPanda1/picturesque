@@ -1,7 +1,7 @@
 Data Locations
 ==============
 
-Picturesque keeps three kinds of data
+LionsLens keeps three kinds of data
 (:doc:`/architecture/data`):
 
 .. list-table::
@@ -34,8 +34,8 @@ Picturesque keeps three kinds of data
      - Data folder
      - Cache folder
    * - Windows
-     - ``%APPDATA%\io.github.denyszorinets.picturesque\``
-     - ``%LOCALAPPDATA%\io.github.denyszorinets.picturesque\``
+     - ``%APPDATA%\org.lionslens.station\``
+     - ``%LOCALAPPDATA%\org.lionslens.station\``
 
 The development server keeps both under ``target/devserver-data/``
 (``cache/`` inside it), or under ``PICTURESQUE_DATA_DIR``.

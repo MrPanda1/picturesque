@@ -5,8 +5,6 @@ test("shows the backend version through the development server", async ({
 }) => {
   await page.goto("/");
 
-  await expect(
-    page.getByRole("heading", { name: "Picturesque" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "LionsLens" })).toBeVisible();
   await expect(page.getByTestId("app-version")).toHaveText(/^v\d+\.\d+\.\d+$/);
 });
