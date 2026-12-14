@@ -226,6 +226,7 @@ fn recovers_an_interrupted_reject_at_startup() {
             photo_id: None,
             photo_name: "IMG_0003.JPG".into(),
             copies: None,
+            batch: None,
             files: vec![FileStep {
                 seq: 0,
                 action: FileAction::Move,

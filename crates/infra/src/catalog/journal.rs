@@ -15,7 +15,7 @@ use super::{SqliteCatalog, storage};
 
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
 const OP_COLUMNS: &str =
-    "id, kind, state, undoes, photo_id, photo_name, copies, error, created_at, updated_at";
+    "id, kind, state, undoes, photo_id, photo_name, copies, error, created_at, updated_at, batch";
 
 fn text(path: &Path) -> Result<&str, CatalogError> {
     path.to_str()
@@ -44,6 +44,7 @@ fn operation(row: &Row<'_>) -> rusqlite::Result<Operation> {
         error: row.get(7)?,
         created_at: row.get(8)?,
         updated_at: row.get(9)?,
+        batch: row.get(10)?,
         files: Vec::new(),
     })
 }
@@ -96,14 +97,15 @@ impl OperationJournal for SqliteCatalog {
         let mut conn = self.conn();
         let tx = conn.transaction().map_err(storage)?;
         tx.execute(
-            "INSERT INTO operation (kind, state, undoes, photo_id, photo_name, copies)
-             VALUES (?1, 'running', ?2, ?3, ?4, ?5)",
+            "INSERT INTO operation (kind, state, undoes, photo_id, photo_name, copies, batch)
+             VALUES (?1, 'running', ?2, ?3, ?4, ?5, ?6)",
             params![
                 op.kind.as_str(),
                 op.undoes,
                 op.photo_id.map(|p| p.0),
                 op.photo_name,
-                op.copies
+                op.copies,
+                op.batch
             ],
         )
         .map_err(storage)?;

@@ -87,6 +87,9 @@ nothing while it is open.
      - One copy more or fewer (1 to the maximum)
    * - 0–9
      - Type the number of copies; it replaces the number shown
+   * - R
+     - Toggle *Reject the other photos of the series* (shown when the
+       photo is in a series)
    * - Enter
      - Print that many copies (this print only)
    * - Esc

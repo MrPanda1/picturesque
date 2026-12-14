@@ -23,8 +23,10 @@ Series
 ------
 
 Shots taken close together and alike are framed together as a series. This
-is only a display. Printing or rejecting one photo never changes the
-others (:doc:`/features/series`).
+is only a display. Printing or rejecting one photo does not change the
+others, with one exception: when you print one photo of a series, you can
+also reject the rest of it (see Print below). The loupe shows **★ Best**
+next to the name of the series' best photo (:doc:`/features/series`).
 
 Compare
 -------
@@ -67,6 +69,11 @@ copies?**, already filled in with the number from the bottom bar:
   or the **−** **+** buttons. It is used for this print only; the bottom
   bar keeps its number.
 - :kbd:`Esc` or **Cancel** prints nothing.
+- If the photo is in a series, the window also has **Reject the other
+  photos of the series**. Tick it (or press :kbd:`R`) to move the rest of
+  the burst to the Reject folder after printing. It starts ticked unless
+  you turned off **Printing a photo rejects the other photos of its
+  series** in Settings (:ref:`features-print-reject-rest`).
 
 The copies go to the Print folder and the original moves to Completed
 (:doc:`/features/print`). Only JPEG photos can be printed. To print at
@@ -88,6 +95,10 @@ Undo
 
 Click **Undo** (or press :kbd:`U`) to undo the last print or reject. Click
 it again to go further back. The photo comes back to Review.
+
+If the print also rejected the rest of its series, one Undo brings back
+the whole burst: the rejected photos and the printed one. If it stops
+partway, click Undo again.
 
 For a print, the copies still in Print are removed. Copies the printer
 already took cannot be taken back. The message then says that some copies

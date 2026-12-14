@@ -147,6 +147,8 @@ The operator must be able to:
 
 Series grouping must remain a display and navigation feature. Every photograph must receive its own independent Print or Reject decision.
 
+*Changed 2026-12-13 after station testing: the one exception is Print, which can also reject the other photographs of the printed photograph's series (§6.1, ADR-0023).*
+
 **4.3 New Photographs**
 
 The application should retain Picturesque's existing mechanism for detecting photographs added to the active Review folder.
@@ -173,8 +175,8 @@ Where possible, retain the existing ability to manually split or join series.
 
 **5.2 Grouping Behavior**
 
-- Grouping must not automatically apply Print or Reject decisions to other photographs in the series.
-- Processing one photograph must not remove or modify other photographs in the same series.
+- Grouping must not automatically apply Print or Reject decisions to other photographs in the series, except as the operator asks when printing (§6.1).
+- Processing one photograph must not remove or modify other photographs in the same series, except for that opt-in reject.
 - When a photograph is moved out of the Review folder, the UI and series membership must update accordingly.
 - The operator must still be able to review individual photographs independently.
 
@@ -197,6 +199,10 @@ When the operator presses P:
 Print offers an optional copies confirmation, on by default: a small dialog names the photo, starts at the selected copy count, lets the operator change it (arrows, typed digits, − and + buttons) and prints with Enter, or cancels with Esc. The count chosen applies to that print only. It can be turned off in Settings, and then P prints at once with no confirmation.
 
 *Changed 2026-12-12 after station testing: operators who are not comfortable with computers wanted to see and confirm the number of copies before printing (ADR-0021). Print, Reject, Undo and the copy count are also on large labelled buttons at the bottom of the review screen, the keys staying as shortcuts.*
+
+When one photograph that belongs to a series is printed, Print can also reject the series' other photographs: the print dialog shows "Reject the other photos of the series" (R toggles it), ticked by default from the setting "Reject rest of series on Print" (on by default); with the copies dialog off the setting applies directly. Printing several selected photographs never rejects anything. After the print is committed, each other member of the series (as catalogued at that moment) is rejected one by one as an ordinary journaled Reject; a Reject that fails stops the rest and the print stands, with a message saying why. A photograph that is already gone is skipped, and photographs arriving later are untouched.
+
+*Changed 2026-12-13 after station testing: the operator printed the best frame of a burst from the loupe and wanted the rest of the burst cleared (ADR-0023). The loupe also shows a "Best" badge next to the file name when the shown photograph is its series' best.*
 
 **6.2 Copy Selection**
 
@@ -324,6 +330,8 @@ The application should support undoing the most recent Print or Reject action.
 
 **Reprint undo:** remove the reprint's files still in the Print folder, under the same rules as Print undo; the original stays in Completed. *Added 2026-12-12 after station testing (§6.6, ADR-0022).*
 
+**Undo of a Print that rejected the rest of its series:** one Undo reverts the whole batch: the Rejects newest first, then the Print, each as its own undo operation. If one fails partway, Undo stops and a further Undo continues with the rest. Undo never reaches an operation outside the batch. *Changed 2026-12-13 after station testing (§6.1, ADR-0023).*
+
 **9.2 Error Handling**
 
 The application must handle:
@@ -379,6 +387,7 @@ The settings interface should support:
 | Auto-advance after action   | Enabled             |
 | Confirm before rejecting    | Disabled            |
 | Confirm copies before print | Enabled             |
+| Reject rest of series on Print | On               |
 | EXIF orientation correction | Enabled             |
 | Remember previous session   | Enabled             |
 | Start maximized             | Enabled             |

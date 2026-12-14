@@ -16,6 +16,7 @@ mod crash;
 mod errors;
 mod failures;
 mod print;
+mod print_burst;
 mod print_crash;
 mod print_resolve;
 mod print_undo;

@@ -67,6 +67,9 @@ pub struct Settings {
     /// Ask how many copies before printing, starting from the copy count
     /// shown on the Review screen.
     pub confirm_copies: bool,
+    /// Printing a photo also rejects the other photos of its series; the
+    /// print dialog's checkbox starts from this (ADR-0023).
+    pub reject_rest: bool,
     /// Show photos upright from their EXIF orientation; off shows the
     /// stored pixels as they are. Originals are never changed.
     pub apply_orientation: bool,
@@ -95,6 +98,7 @@ impl Default for Settings {
             auto_advance: true,
             confirm_reject: false,
             confirm_copies: true,
+            reject_rest: true,
             apply_orientation: true,
             reopen_last_folder: true,
             start_maximized: true,
@@ -238,6 +242,8 @@ pub struct SettingsUpdate {
     #[ts(optional)]
     pub confirm_copies: Option<bool>,
     #[ts(optional)]
+    pub reject_rest: Option<bool>,
+    #[ts(optional)]
     pub apply_orientation: Option<bool>,
     #[ts(optional)]
     pub reopen_last_folder: Option<bool>,
@@ -345,6 +351,9 @@ impl SettingsService {
         }
         if let Some(on) = update.confirm_copies {
             settings.confirm_copies = on;
+        }
+        if let Some(on) = update.reject_rest {
+            settings.reject_rest = on;
         }
         if let Some(on) = update.apply_orientation {
             settings.apply_orientation = on;

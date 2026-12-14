@@ -326,6 +326,11 @@
         ><span class="name" data-testid="loupe-file-name"
           >{photo?.file_name ?? ""}</span
         >
+        {#if inSeries && photo?.id === strip.bestId}<span
+            class="best"
+            title="The best photo of its series"
+            data-testid="loupe-best"><Icon name="star" /> Best</span
+          >{/if}
         <span data-testid="loupe-position">{index + 1} / {store.total}</span
         >{#if store.reviewTotal !== store.total}<span class="muted"
             >· {store.reviewTotal} in Review</span
@@ -607,6 +612,18 @@
     max-width: 22rem;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .where .best {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    --icon-size: 0.85rem;
+    padding: 0 0.4rem;
+    border-radius: 4px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-weight: 700;
   }
 
   .pair {

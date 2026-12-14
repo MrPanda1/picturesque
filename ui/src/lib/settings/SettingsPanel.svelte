@@ -54,6 +54,7 @@
   let autoAdvance = $state(true);
   let confirmReject = $state(false);
   let confirmCopies = $state(true);
+  let rejectRest = $state(true);
   /** The display switches, each saved under the same name. */
   const SWITCHES = [
     {
@@ -126,6 +127,7 @@
         autoAdvance !== saved.auto_advance ||
         confirmReject !== saved.confirm_reject ||
         confirmCopies !== saved.confirm_copies ||
+        rejectRest !== saved.reject_rest ||
         SWITCHES.some((s) => switchChanged(s.key)) ||
         seriesChanged ||
         rankingChanged ||
@@ -150,6 +152,7 @@
     autoAdvance = settings.auto_advance;
     confirmReject = settings.confirm_reject;
     confirmCopies = settings.confirm_copies;
+    rejectRest = settings.reject_rest;
     for (const s of SWITCHES) switches[s.key] = settings[s.key];
     onchange?.(settings);
   }
@@ -175,6 +178,7 @@
         update.confirm_reject = confirmReject;
       if (confirmCopies !== saved.confirm_copies)
         update.confirm_copies = confirmCopies;
+      if (rejectRest !== saved.reject_rest) update.reject_rest = rejectRest;
       for (const s of SWITCHES)
         if (switchChanged(s.key)) update[s.key] = switches[s.key];
       apply(await updateSettings(update));
@@ -291,6 +295,18 @@
     <p class="hint muted">
       Print then asks for the number of copies, starting from the count on the
       Review screen. Off prints at once.
+    </p>
+    <label class="inline">
+      <input
+        type="checkbox"
+        bind:checked={rejectRest}
+        data-testid="reject-rest"
+      />
+      Printing a photo rejects the other photos of its series
+    </label>
+    <p class="hint muted">
+      The print dialog starts with this ticked or not; without the dialog it
+      applies to every print of a single photo. One Undo brings them all back.
     </p>
   </fieldset>
 

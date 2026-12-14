@@ -169,6 +169,9 @@ pub struct NewOperation {
     pub photo_name: String,
     /// For a print, how many copies.
     pub copies: Option<u32>,
+    /// For a reject a print made of the rest of its series: the print.
+    /// Undo reverts the print and its batch together.
+    pub batch: Option<i64>,
     pub files: Vec<FileStep>,
 }
 
@@ -186,11 +189,18 @@ pub struct Operation {
     /// UTC, ISO 8601.
     pub created_at: String,
     pub updated_at: String,
+    /// See [`NewOperation::batch`].
+    pub batch: Option<i64>,
     /// In `seq` order.
     pub files: Vec<FileStep>,
 }
 
 impl Operation {
+    /// The operation's group for Undo: its batch's print, or itself.
+    pub fn batch_key(&self) -> i64 {
+        self.batch.unwrap_or(self.id)
+    }
+
     /// Whether this is a reprint: a `print` that writes copies of a photo
     /// already in Completed and moves nothing. It rests on the invariant
     /// that a normal print always moves its JPEG (to Completed), so a

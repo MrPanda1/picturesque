@@ -136,6 +136,7 @@ fn reject_halfway(world: &TestWorld) -> i64 {
             photo_id: None,
             photo_name: "IMG_1.CR3".into(),
             copies: None,
+            batch: None,
             files: vec![
                 step(0, "IMG_1.CR3", FileState::Planned),
                 step(1, "IMG_1.JPG", FileState::Planned),

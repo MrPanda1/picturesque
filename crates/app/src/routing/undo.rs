@@ -21,15 +21,46 @@ impl RoutingService {
     pub fn undo(&self) -> Result<Option<UndoResult>, RoutingError> {
         let _one = Self::lock();
         self.refuse_while_open()?;
-        let Some(target) = self.journal.last_undoable()? else {
+        let Some(mut target) = self.journal.last_undoable()? else {
             return Ok(None);
         };
-        match target.kind {
-            OperationKind::Reject | OperationKind::Print => self.undo_op(&target).map(Some),
-            OperationKind::Undo => Err(RoutingError::Failed(format!(
-                "Undoing {} cannot be undone.",
-                target.photo_name
-            ))),
+        // A print and the rejects it made of its series are undone
+        // together, newest first, the print last (ADR-0023). One that
+        // fails stops there; Undo again goes on with the rest.
+        let key = target.batch_key();
+        let mut batch_restored = Vec::new();
+        loop {
+            let done = match target.kind {
+                OperationKind::Reject | OperationKind::Print => self.undo_op(&target),
+                OperationKind::Undo => {
+                    return Err(RoutingError::Failed(format!(
+                        "Undoing {} cannot be undone.",
+                        target.photo_name
+                    )));
+                }
+            };
+            let mut undone = match done {
+                Ok(u) => u,
+                Err(e) if !batch_restored.is_empty() => {
+                    let n = batch_restored.len();
+                    return Err(RoutingError::Failed(format!(
+                        "{e} {n} other photo{} of its series {} back in Review; Undo again goes on with the rest.",
+                        if n == 1 { "" } else { "s" },
+                        if n == 1 { "is" } else { "are" },
+                    )));
+                }
+                Err(e) => return Err(e),
+            };
+            match self.journal.last_undoable()? {
+                Some(next) if target.batch.is_some() && next.batch_key() == key => {
+                    batch_restored.push(undone.restored);
+                    target = next;
+                }
+                _ => {
+                    undone.batch_restored = batch_restored;
+                    return Ok(Some(undone));
+                }
+            }
         }
     }
 
@@ -136,6 +167,7 @@ impl RoutingService {
             photo_id: None,
             photo_name: name.clone(),
             copies: None,
+            batch: None,
             files: files.clone(),
         })?;
         match self.move_all(op, &files, OperationState::Failed) {
@@ -174,6 +206,7 @@ impl RoutingService {
             restored: restored.display().to_string(),
             photo_id: None,
             consumed,
+            batch_restored: Vec::new(),
         })
     }
 

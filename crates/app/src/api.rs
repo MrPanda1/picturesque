@@ -224,11 +224,14 @@ impl Api {
     /// Catalogues a photo moved back into the open folder now, rather than
     /// when the watcher notices: its jobs were forgotten when it left, so
     /// the scan finds it as new. Returns its id once catalogued.
-    fn catalogue_again(&self, restored: &Path) -> Option<i64> {
+    fn catalogue_again(&self, restored: &Path, others: &[&Path]) -> Option<i64> {
         let root = self.pipeline.open_folder()?;
         let relative = restored.strip_prefix(&root).ok()?;
-        // Undo put its files back complete: no need to wait for them.
-        self.pipeline.trust_complete(restored);
+        // Undo put its files back complete: no need to wait for them. All
+        // trusted before the one scan, which clears the trust.
+        for path in others.iter().copied().chain([restored]) {
+            self.pipeline.trust_complete(path);
+        }
         self.pipeline
             .scan_now(&std::collections::HashSet::from([None]));
         // ponytail: imports everything queued, the restored photo last; fine
@@ -608,8 +611,12 @@ impl Api {
                 respond(result)
             }
             "print_photo" => {
-                let PrintArgs { photo_id, copies } = parse_args(command, args)?;
-                let result = self.routing.print(PhotoId(photo_id), copies);
+                let PrintArgs {
+                    photo_id,
+                    copies,
+                    reject_rest,
+                } = parse_args(command, args)?;
+                let result = self.routing.print(PhotoId(photo_id), copies, reject_rest);
                 // A print stopped halfway may still have moved nothing, but
                 // the catalog follows the files either way.
                 self.series.notify();
@@ -652,10 +659,18 @@ impl Api {
             }
             "undo_last" => {
                 no_args(command, &args)?;
-                let mut result = self.routing.undo().map_err(routing_error)?;
+                let mut result = match self.routing.undo() {
+                    Ok(r) => r,
+                    Err(e) => {
+                        // Part of a batch may be back: catalogued soon.
+                        self.pipeline.request_scan(None);
+                        return Err(routing_error(e));
+                    }
+                };
                 // A reprint's photo stays in Completed: nothing to catalogue.
                 if let Some(undone) = result.as_mut().filter(|u| !u.reprint) {
-                    undone.photo_id = self.catalogue_again(Path::new(&undone.restored));
+                    let others: Vec<&Path> = undone.batch_restored.iter().map(Path::new).collect();
+                    undone.photo_id = self.catalogue_again(Path::new(&undone.restored), &others);
                 }
                 respond(result)
             }
@@ -814,6 +829,7 @@ mod tests {
                 "auto_advance": true,
                 "confirm_reject": false,
                 "confirm_copies": true,
+                "reject_rest": true,
                 "apply_orientation": true,
                 "reopen_last_folder": true,
                 "start_maximized": true

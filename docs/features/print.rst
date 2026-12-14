@@ -59,6 +59,31 @@ does not change. While the dialog is open, the review keys (P, X, U, +,
 −, digits, arrows, Space) do nothing else. With the setting off, Print
 prints the count shown at once.
 
+.. _features-print-reject-rest:
+
+Rejecting the rest of the series
+--------------------------------
+
+When you print **one** photo that is in a series (a burst), the dialog
+also shows a tick box, **Reject the other photos of the series**.
+**R** switches it on or off. If it is ticked, once the print is done every
+other photo of the series that is still in Review is moved to the Reject
+folder, one by one, like **Reject**. The best-photo badge helps you pick
+the frame to print (:doc:`series`).
+
+- The box starts as set in Settings, **Printing**, **Printing a photo
+  rejects the other photos of its series** (``reject_rest``, on by
+  default). With **Ask how many copies before printing** off, there is no
+  dialog and that setting applies directly to any print of a single photo
+  in a series.
+- Printing several selected photos never rejects anything.
+- If a reject fails, the remaining photos stay in Review and the message
+  says why. The print is not affected. Photos that arrive after the print
+  are left alone.
+- **One Undo** takes it all back: the rejected photos return to Review,
+  then the print is undone. If something stops it partway, press Undo
+  again to continue. Undo never goes past this print.
+
 Which photo
 -----------
 

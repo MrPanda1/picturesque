@@ -73,6 +73,9 @@ pub struct PrintArgs {
     pub photo_id: i64,
     /// From 1 to the maximum in Settings.
     pub copies: u32,
+    /// Once printed, reject the other photos of its series (ADR-0023).
+    #[serde(default)]
+    pub reject_rest: bool,
 }
 
 /// Arguments of `reprint_photo`.
@@ -99,6 +102,12 @@ pub struct PrintResult {
     /// The photo's name in the Completed folder (another if the name was
     /// taken); for a reprint, its name there, where it stays.
     pub completed_name: String,
+    /// With `reject_rest`: the other photos of the series rejected, by
+    /// their names in the Reject folder.
+    pub rejected: Vec<String>,
+    /// With `reject_rest`: why the rejects stopped, when one failed. The
+    /// print stands; the photos not rejected are still in Review.
+    pub not_rejected: Option<String>,
 }
 
 /// An operation that is not finished: interrupted (`running`) or waiting
@@ -186,6 +195,9 @@ pub struct UndoResult {
     pub photo_id: Option<i64>,
     /// Print copies the printer software had already taken.
     pub consumed: Vec<String>,
+    /// For a print that rejected the rest of its series: where those
+    /// photos are again (their main files), undone with it.
+    pub batch_restored: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

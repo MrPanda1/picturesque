@@ -40,7 +40,7 @@ Key upstream pieces this fork builds on:
 2. **Never expose partial files to the printer.** Print copies are staged outside the Print folder, on the **same volume** as Print, then renamed in. Moves across volumes are copy, verify, delete.
 3. **Hands off the printer.** Never delete, modify or move files in the Print folder once submitted. The two exceptions are Undo Print and Cancel print (of a print that stopped partway), which remove only our own copies that are still there, unchanged (checked by hash). Never touch the printer's archive folder.
 4. **No duplicate prints after a crash.** Print and Reject are journaled operations in SQLite. On startup, reconcile the journal with the filesystem; when it's ambiguous, ask the operator rather than regenerate.
-5. **Grouping is display only.** An action on one photo never affects other photos in its series.
+5. **Grouping is display only**, with one exception: Print may also reject the rest of the photo's series when the operator leaves "Reject the other photos of the series" ticked (ADR-0023). Otherwise an action on one photo never affects other photos in its series.
 6. **Originals are not modified.** Don't rewrite JPEG data or metadata. XMP sidecars are off for this workflow; if any remain, they move with their photo.
 7. **Offline, no telemetry.** No network access at all. AI (critic, ONNX, CLIP, faces, taste, insights) was removed per SRD §2.3; don't bring any of it back.
 8. **Layers (ADR-0003).** `core` has no I/O. `app` uses port traits only; types from `rusqlite`, libvips, LibRaw, `notify` and Tauri never appear in `app` or `core` signatures. `src-tauri` and `devserver` hold no business logic.

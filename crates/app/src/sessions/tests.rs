@@ -359,6 +359,7 @@ fn recovers_an_interrupted_reject(reopen: bool) {
             photo_id: None,
             photo_name: "IMG_1.JPG".into(),
             copies: None,
+            batch: None,
             files: vec![FileStep {
                 seq: 0,
                 action: FileAction::Move,

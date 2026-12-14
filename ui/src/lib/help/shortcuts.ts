@@ -92,6 +92,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
     items: [
       { keys: ["↑", "↓"], action: "One copy more or fewer" },
       { keys: ["0–9"], action: "Type the number of copies" },
+      { keys: ["R"], action: "Toggle rejecting the rest of the series" },
       { keys: ["Enter"], action: "Print" },
       { keys: ["Esc"], action: "Cancel; nothing is printed" },
     ],

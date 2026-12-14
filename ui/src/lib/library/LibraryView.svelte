@@ -51,6 +51,9 @@
     confirmReject?: boolean;
     /** Ask how many copies before printing. */
     confirmCopies?: boolean;
+    /** Printing one photo also rejects the rest of its series; the print
+     * dialog's checkbox starts from it (ADR-0023). */
+    rejectRest?: boolean;
     /** Why the Print button is off (a folder is not set); `null` when on. */
     printBlocked?: string | null;
     /** Why the Reject button is off; `null` when on. */
@@ -77,6 +80,7 @@
     autoAdvance = true,
     confirmReject = false,
     confirmCopies = false,
+    rejectRest = false,
     printBlocked = null,
     rejectBlocked = null,
     copySettings = { default: 1, max: 99 },
@@ -288,15 +292,32 @@
    * asking how many when `confirmCopies` is on. */
   async function print(photos = chosen()) {
     if (routing.busy || photos.length === 0) return;
-    if (confirmCopies) prompt.start(photos, copies.count, copies.max);
-    else afterRouting(await routing.print(photos, copies.count));
+    // Only a single photo in a series has a rest to reject.
+    const one = photos.length === 1 ? photos[0] : undefined;
+    const inSeries =
+      one !== undefined &&
+      (store.photos.find((p) => p.id === one.id)?.series_size ?? 0) > 1;
+    if (confirmCopies)
+      prompt.start(
+        photos,
+        copies.count,
+        copies.max,
+        "Print",
+        inSeries ? rejectRest : null,
+      );
+    else
+      afterRouting(
+        await routing.print(photos, copies.count, inSeries && rejectRest),
+      );
   }
 
   /** The copies question was answered; the count is for this print only. */
   async function printAsked() {
     const answer = prompt.finish();
     if (answer)
-      afterRouting(await routing.print(answer.targets, answer.copies));
+      afterRouting(
+        await routing.print(answer.targets, answer.copies, answer.rejectRest),
+      );
   }
 
   /** The operator chose for the print that stopped halfway. */

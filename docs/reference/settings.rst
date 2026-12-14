@@ -47,6 +47,19 @@ only, :ref:`features-print`). In the Settings tab: **Printing**.
 :Default: ``auto_advance``: ``true``; ``confirm_reject``: ``false``;
    ``confirm_copies``: ``true``
 
+``reject_rest``
+---------------
+
+Whether printing a single photo of a series also rejects the series' other
+photos (ADR-0023). It sets the starting state of the print dialog's
+**Reject the other photos of the series** box; with ``confirm_copies``
+off it applies directly. Printing several photos never rejects. In the
+Settings tab: **Printing**, *Printing a photo rejects the other photos of
+its series* (:ref:`features-print-reject-rest`).
+
+:Type: boolean
+:Default: ``true``
+
 .. _reference-settings-display:
 
 ``apply_orientation``, ``reopen_last_folder``, ``start_maximized``
@@ -174,7 +187,7 @@ API
         "print_folder": null, "reject_folder": null, "completed_folder": null,
         "copies": { "default": 1, "max": 99 },
         "auto_advance": true, "confirm_reject": false, "confirm_copies": true,
-        "apply_orientation": true, "reopen_last_folder": true,
+        "reject_rest": true, "apply_orientation": true, "reopen_last_folder": true,
         "start_maximized": true }
 
 ``update_settings``

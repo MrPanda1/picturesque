@@ -16,7 +16,11 @@ function split(path: string): [string, string] {
 
 /** Backend calls Print, Reject and Undo need (injectable for tests). */
 export interface RoutingApi {
-  printPhoto(photoId: number, copies: number): Promise<PrintResult>;
+  printPhoto(
+    photoId: number,
+    copies: number,
+    rejectRest?: boolean,
+  ): Promise<PrintResult>;
   reprintPhoto(operation: number, copies: number): Promise<PrintResult>;
   rejectPhoto(photoId: number): Promise<RejectResult>;
   undoLast(): Promise<UndoResult | null>;
@@ -97,17 +101,34 @@ export class Routing {
   }
 
   /** Prints `copies` of each photo in turn; the first failure stops the
-   * rest. Returns the ids printed. */
-  async print(targets: Target[], copies: number): Promise<number[]> {
+   * rest. With `rejectRest` (one photo only), the other photos of its
+   * series are rejected too. Returns the ids printed. */
+  async print(
+    targets: Target[],
+    copies: number,
+    rejectRest = false,
+  ): Promise<number[]> {
     if (this.busy || targets.length === 0) return [];
-    return this.each(
+    const rest = rejectRest && targets.length === 1;
+    let stopped = false;
+    const done = await this.each(
       targets,
       async (t) => {
-        const r = await this.api.printPhoto(t.id, copies);
-        return `Sent ${plural(r.file_names.length, "copy", "copies")} of ${t.name} to Print.`;
+        const r = await this.api.printPhoto(t.id, copies, rest);
+        const sent = `Sent ${plural(r.file_names.length, "copy", "copies")} of ${t.name} to Print.`;
+        const rejected =
+          r.rejected.length > 0
+            ? ` Rejected ${plural(r.rejected.length, "other photo")} of its series.`
+            : "";
+        stopped = r.not_rejected !== null;
+        return sent + rejected + (r.not_rejected ? ` ${r.not_rejected}` : "");
       },
       "printed",
     );
+    // Part of the series is still in Review: worth the operator's eye.
+    if (stopped && this.message)
+      this.message = { ...this.message, error: true };
+    return done;
   }
 
   /** Sends `copies` more copies of a printed photo (its print
@@ -228,7 +249,10 @@ export class Routing {
             undone.kind === "print"
               ? (undone.reprint
                   ? `Undid reprinting ${name}; its copies were removed from Print.`
-                  : `Undid printing ${name}; it is back in ${where}.`) +
+                  : `Undid printing ${name}; it is back in ${where}` +
+                    (undone.batch_restored.length > 0
+                      ? `, with ${plural(undone.batch_restored.length, "other photo")} of its series.`
+                      : ".")) +
                 (taken > 0
                   ? ` ${plural(taken, "copy was", "copies were")} already taken by the printer and could not be removed: ${undone.consumed.join(", ")}.`
                   : "")

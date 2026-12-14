@@ -132,6 +132,7 @@ describe("PrintDialog", () => {
     expect(onprint).toHaveReturnedWith({
       targets: [{ id: 1, name: "IMG_1234.JPG" }],
       copies: 3,
+      rejectRest: false,
     });
   });
 
@@ -162,5 +163,31 @@ describe("PrintDialog", () => {
     } finally {
       window.removeEventListener("keydown", behind);
     }
+  });
+
+  it("offers rejecting the rest of the series, ticked from the setting", async () => {
+    const prompt = new PrintPrompt();
+    prompt.start([{ id: 1, name: "IMG_1234.JPG" }], 1, 99, "Print", true);
+    const onprint = vi.fn(() => prompt.finish());
+    render(PrintDialog, { prompt, onprint });
+    const box = screen.getByTestId("print-prompt-reject-rest");
+    expect(box).toBeChecked();
+    await fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    await fireEvent.keyDown(screen.getByTestId("print-prompt-count"), {
+      key: "r",
+    });
+    expect(box).toBeChecked();
+    await fireEvent.keyDown(screen.getByTestId("print-prompt-count"), {
+      key: "Enter",
+    });
+    expect(onprint).toHaveReturnedWith(
+      expect.objectContaining({ rejectRest: true }),
+    );
+  });
+
+  it("does not offer it outside a series", () => {
+    open();
+    expect(screen.queryByTestId("print-prompt-reject-rest")).toBeNull();
   });
 });

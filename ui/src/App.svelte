@@ -213,6 +213,7 @@
             autoAdvance={settings?.auto_advance ?? true}
             confirmReject={settings?.confirm_reject ?? false}
             confirmCopies={settings?.confirm_copies ?? true}
+            rejectRest={settings?.reject_rest ?? true}
             printBlocked={settings && actionBlocked(settings, "print")}
             rejectBlocked={settings && actionBlocked(settings, "reject")}
             copySettings={settings?.copies}

@@ -104,6 +104,7 @@ fn a_scan_keeps_a_photo_an_operation_started_moving_meanwhile() {
                 photo_id: None,
                 photo_name: "IMG_2.JPG".into(),
                 copies: None,
+                batch: None,
                 files: vec![FileStep {
                     seq: 0,
                     action: FileAction::Move,

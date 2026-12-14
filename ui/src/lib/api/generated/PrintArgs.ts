@@ -7,4 +7,8 @@ export type PrintArgs = { photo_id: number,
 /**
  * From 1 to the maximum in Settings.
  */
-copies: number, };
+copies: number, 
+/**
+ * Once printed, reject the other photos of its series (ADR-0023).
+ */
+reject_rest: boolean, };

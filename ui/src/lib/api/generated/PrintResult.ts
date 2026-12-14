@@ -16,4 +16,14 @@ file_names: Array<string>,
  * The photo's name in the Completed folder (another if the name was
  * taken); for a reprint, its name there, where it stays.
  */
-completed_name: string, };
+completed_name: string, 
+/**
+ * With `reject_rest`: the other photos of the series rejected, by
+ * their names in the Reject folder.
+ */
+rejected: Array<string>, 
+/**
+ * With `reject_rest`: why the rejects stopped, when one failed. The
+ * print stands; the photos not rejected are still in Review.
+ */
+not_rejected: string | null, };

@@ -87,6 +87,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0023_operation_file_names",
         include_str!("migrations/0023_operation_file_names.sql"),
     ),
+    (
+        "0024_operation_batch",
+        include_str!("migrations/0024_operation_batch.sql"),
+    ),
 ];
 
 /// Schema version after all migrations have run.

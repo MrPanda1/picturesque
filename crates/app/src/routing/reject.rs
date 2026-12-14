@@ -28,6 +28,16 @@ impl RoutingService {
     /// the catalog. Nothing changes unless every file can move.
     pub fn reject(&self, id: PhotoId) -> Result<RejectResult, RoutingError> {
         let _one = Self::lock();
+        self.reject_locked(id, None)
+    }
+
+    /// [`Self::reject`] with the lock held; `batch` is the print this
+    /// reject belongs to, if any.
+    pub(super) fn reject_locked(
+        &self,
+        id: PhotoId,
+        batch: Option<i64>,
+    ) -> Result<RejectResult, RoutingError> {
         self.refuse_while_open()?;
         let settings = self.settings.load_settings()?;
         let Some(reject) = settings.reject_folder else {
@@ -88,6 +98,7 @@ impl RoutingService {
             photo_id: Some(id),
             photo_name: name.clone(),
             copies: None,
+            batch,
             files: files.clone(),
         })?;
         match self.move_all(op, &files, OperationState::Failed) {

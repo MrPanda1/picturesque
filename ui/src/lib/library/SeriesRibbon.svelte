@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PhotoSummary } from "../api";
+  import Icon from "../components/Icon.svelte";
   import { photoUrl } from "./pair-view.svelte";
 
   interface Props {
@@ -40,6 +41,7 @@
       <button
         class="frame"
         class:current={p.id === currentId}
+        class:best={p.id === bestId}
         aria-current={p.id === currentId}
         disabled={!open}
         title={open
@@ -54,7 +56,7 @@
         <img src={photoUrl(p, "grid")} alt={p.file_name} draggable="false" />
         {#if p.id === bestId}<span
             class="badge"
-            data-testid="series-ribbon-best">Best</span
+            data-testid="series-ribbon-best"><Icon name="star" /> Best</span
           >{/if}
       </button>
     {/each}
@@ -109,6 +111,10 @@
     opacity: 0.45;
   }
 
+  .frame.best {
+    border-color: var(--accent);
+  }
+
   .frame.current {
     border-color: #fff;
   }
@@ -128,7 +134,11 @@
     border-radius: 3px;
     background: var(--accent);
     color: var(--accent-fg);
-    font-size: 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    --icon-size: 0.7rem;
+    font-size: 0.7rem;
     font-weight: 700;
   }
 </style>

@@ -78,6 +78,11 @@ confirm_reject: boolean,
  */
 confirm_copies: boolean, 
 /**
+ * Printing a photo also rejects the other photos of its series; the
+ * print dialog's checkbox starts from this (ADR-0023).
+ */
+reject_rest: boolean, 
+/**
  * Show photos upright from their EXIF orientation; off shows the
  * stored pixels as they are. Originals are never changed.
  */

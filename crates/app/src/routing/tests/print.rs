@@ -140,6 +140,7 @@ fn print_names_skip_names_in_the_journal() {
                 photo_id: None,
                 photo_name: "IMG_1.JPG".into(),
                 copies: Some(1),
+                batch: None,
                 files: vec![crate::ports::journal::FileStep {
                     seq: 0,
                     action: FileAction::Copy,

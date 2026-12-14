@@ -107,6 +107,17 @@
       {prompt.error ??
         `↑ ↓ change it, or type a number. Enter ${prompt.verb === "Print" ? "prints" : "reprints"}.`}
     </p>
+    {#if prompt.rejectOffered}
+      <label class="inline reject-rest">
+        <input
+          type="checkbox"
+          bind:checked={prompt.rejectRest}
+          onchange={() => field?.focus()}
+          data-testid="print-prompt-reject-rest"
+        />
+        Reject the other photos of the series <kbd>R</kbd>
+      </label>
+    {/if}
     <div class="buttons">
       <button class="big" onclick={() => prompt.cancel()}
         >Cancel <kbd>Esc</kbd></button

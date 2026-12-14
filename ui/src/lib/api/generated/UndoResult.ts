@@ -28,4 +28,9 @@ photo_id: number | null,
 /**
  * Print copies the printer software had already taken.
  */
-consumed: Array<string>, };
+consumed: Array<string>, 
+/**
+ * For a print that rejected the rest of its series: where those
+ * photos are again (their main files), undone with it.
+ */
+batch_restored: Array<string>, };

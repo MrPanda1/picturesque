@@ -29,6 +29,8 @@ function api(failOn?: number) {
         operation: id,
         file_names: Array.from({ length: copies }, (_, i) => `${id}_${i}`),
         completed_name: `${id}`,
+        rejected: [],
+        not_rejected: null,
       };
     }),
     reprintPhoto: vi.fn<RoutingApi["reprintPhoto"]>(async (op, copies) => {
@@ -41,6 +43,8 @@ function api(failOn?: number) {
         operation: 50,
         file_names: Array.from({ length: copies }, (_, i) => `r_${i}`),
         completed_name: "IMG_1.JPG",
+        rejected: [],
+        not_rejected: null,
       };
     }),
     openOperations: vi.fn<RoutingApi["openOperations"]>(async () => [
@@ -120,6 +124,7 @@ describe("Routing", () => {
       restored: "C:\\Review\\IMG_1.JPG",
       photo_id: 9,
       consumed: [],
+      batch_restored: [],
     };
     backend.undoLast.mockResolvedValueOnce(undone);
     expect(await routing.undo()).toEqual(undone);
@@ -139,7 +144,7 @@ describe("Routing", () => {
     const routing = new Routing(backend);
 
     expect(await routing.print(targets.slice(0, 1), 3)).toEqual([1]);
-    expect(backend.printPhoto).toHaveBeenCalledWith(1, 3);
+    expect(backend.printPhoto).toHaveBeenCalledWith(1, 3, false);
     expect(routing.message?.text).toBe("Sent 3 copies of IMG_1.JPG to Print.");
 
     await routing.print(targets.slice(0, 1), 1);
@@ -201,6 +206,7 @@ describe("Routing", () => {
       restored: "C:\\Review\\IMG_1.JPG",
       photo_id: 3,
       consumed: ["IMG_1_001.JPG", "IMG_1_002.JPG"],
+      batch_restored: [],
     });
 
     await routing.undo();
@@ -236,6 +242,7 @@ describe("Routing", () => {
       restored: "C:\\Completed\\IMG_1.JPG",
       photo_id: null,
       consumed: ["IMG_1_003.JPG"],
+      batch_restored: [],
     });
     await routing.undo();
     expect(routing.message?.text).toBe(
@@ -255,6 +262,45 @@ describe("Routing", () => {
     await routing.resolve("cancel");
     expect(routing.message?.text).toBe(
       "Cancelled reprinting IMG_2.JPG; it is still in Completed.",
+    );
+  });
+
+  it("rejects the rest of the series only when printing one photo", async () => {
+    const backend = api();
+    backend.printPhoto.mockImplementation(async (id, copies, rest) => ({
+      operation: id,
+      file_names: Array.from({ length: copies }, (_, i) => `${id}_${i}`),
+      completed_name: `${id}`,
+      rejected: rest ? ["IMG_2.JPG", "IMG_3.JPG"] : [],
+      not_rejected: null,
+    }));
+    const routing = new Routing(backend);
+
+    await routing.print(targets.slice(0, 1), 1, true);
+    expect(backend.printPhoto).toHaveBeenLastCalledWith(1, 1, true);
+    expect(routing.message?.text).toBe(
+      "Sent 1 copy of IMG_1.JPG to Print. Rejected 2 other photos of its series.",
+    );
+
+    await routing.print(targets.slice(0, 2), 1, true);
+    expect(backend.printPhoto).toHaveBeenLastCalledWith(2, 1, false);
+  });
+
+  it("says when one Undo brought back the rest of the series", async () => {
+    const backend = api();
+    backend.undoLast.mockResolvedValueOnce({
+      operation: 9,
+      kind: "print",
+      reprint: false,
+      restored: "C:\\Review\\IMG_1.JPG",
+      photo_id: 9,
+      consumed: [],
+      batch_restored: ["C:\\Review\\IMG_2.JPG"],
+    });
+    const routing = new Routing(backend);
+    await routing.undo();
+    expect(routing.message?.text).toBe(
+      "Undid printing IMG_1.JPG; it is back in Review, with 1 other photo of its series.",
     );
   });
 });

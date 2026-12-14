@@ -122,6 +122,7 @@ impl RoutingService {
             photo_id: None,
             photo_name: name.clone(),
             copies: Some(copies),
+            batch: None,
             files,
         })?;
         let op = self.journal.operation(id)?.ok_or_else(|| {

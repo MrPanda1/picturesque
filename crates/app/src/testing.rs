@@ -575,6 +575,7 @@ impl OperationJournal for MemoryCatalog {
             photo_id: op.photo_id,
             photo_name: op.photo_name.clone(),
             copies: op.copies,
+            batch: op.batch,
             error: None,
             created_at: at.clone(),
             updated_at: at,

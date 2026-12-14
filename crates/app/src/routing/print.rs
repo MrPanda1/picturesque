@@ -32,8 +32,52 @@ impl RoutingService {
     /// moves the photo's files to Completed. Nothing reaches Print unless
     /// every copy is staged and checked; the original leaves Review only
     /// once every copy is in Print.
-    pub fn print(&self, id: PhotoId, copies: u32) -> Result<PrintResult, RoutingError> {
+    ///
+    /// With `reject_rest`, once the print is committed the other photos of
+    /// its series (as catalogued now) are rejected one by one, each in the
+    /// print's batch so one Undo reverts them all (ADR-0023). A reject
+    /// that fails stops the rest; the print stands and the result says so.
+    pub fn print(
+        &self,
+        id: PhotoId,
+        copies: u32,
+        reject_rest: bool,
+    ) -> Result<PrintResult, RoutingError> {
         let _one = Self::lock();
+        let rest: Vec<PhotoId> = if reject_rest {
+            self.catalog
+                .series_of(id)?
+                .map(|(_, s)| s.members.into_iter().filter(|m| *m != id).collect())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let root = self.settings.load_settings()?.open_folder;
+        let mut result = self.print_locked(id, copies)?;
+        for other in rest {
+            // Moved out of Review by hand (still catalogued until the next
+            // scan): already gone, so skipped (SRD §6.1).
+            let gone = match (&root, self.catalog.photo(other)?) {
+                (Some(root), Some(p)) => !self.fs.exists(&root.join(&p.assets.primary().path)),
+                _ => true,
+            };
+            if gone {
+                continue;
+            }
+            match self.reject_locked(other, Some(result.operation)) {
+                Ok(r) => result.rejected.push(r.file_name),
+                // Gone from Review since (moved by hand): nothing to do.
+                Err(RoutingError::NotFound(_)) => {}
+                Err(e) => {
+                    result.not_rejected = Some(e.to_string());
+                    break;
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn print_locked(&self, id: PhotoId, copies: u32) -> Result<PrintResult, RoutingError> {
         self.refuse_while_open()?;
         let settings = self.settings.load_settings()?;
         if copies == 0 || copies > settings.copies.max {
@@ -172,6 +216,7 @@ impl RoutingService {
             photo_id: Some(id),
             photo_name: name.clone(),
             copies: Some(copies),
+            batch: None,
             files,
         };
         let op = self.journal.begin(&new)?;
@@ -318,6 +363,8 @@ impl RoutingService {
             operation: op.id,
             file_names,
             completed_name,
+            rejected: Vec::new(),
+            not_rejected: None,
         })
     }
 

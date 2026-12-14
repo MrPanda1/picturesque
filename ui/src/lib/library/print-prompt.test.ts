@@ -87,7 +87,11 @@ describe("PrintPrompt", () => {
     expect(prompt.open).toBe(true);
 
     prompt.input("3");
-    expect(prompt.finish()).toEqual({ targets: one, copies: 3 });
+    expect(prompt.finish()).toEqual({
+      targets: one,
+      copies: 3,
+      rejectRest: false,
+    });
     expect(prompt.open).toBe(false);
   });
 
@@ -98,5 +102,23 @@ describe("PrintPrompt", () => {
     prompt.cancel();
     expect(prompt.open).toBe(false);
     expect(prompt.finish()).toBeNull();
+  });
+
+  it("offers rejecting the rest only when asked, R toggles it", () => {
+    const prompt = new PrintPrompt();
+    prompt.start(one, 1, 99);
+    expect(prompt.rejectOffered).toBe(false);
+    expect(prompt.key("r")).toBe("type");
+    expect(prompt.finish()?.rejectRest).toBe(false);
+
+    prompt.start(one, 1, 99, "Print", true);
+    expect(prompt.rejectOffered).toBe(true);
+    expect(prompt.rejectRest).toBe(true);
+    expect(prompt.key("r")).toBe("handled");
+    expect(prompt.finish()?.rejectRest).toBe(false);
+
+    prompt.start(one, 1, 99, "Print", false);
+    expect(prompt.key("R")).toBe("handled");
+    expect(prompt.finish()?.rejectRest).toBe(true);
   });
 });

@@ -140,6 +140,14 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    While any operation is unfinished, ``print_photo``, ``reject_photo``
    and ``undo_last`` are ``routing_failed``.
 
+   Optional ``"reject_rest": true`` (default false): after the print
+   commits, the other photos of the series are rejected one by one, each a
+   journaled reject whose ``batch`` is the print's operation
+   (:doc:`/architecture/decisions/0023-print-rejects-rest-of-series`).
+   The result then also has ``rejected`` (names now in Reject) and
+   ``not_rejected`` (why the rejects stopped, else ``null``); the print
+   stands either way.
+
 ``reprint_photo``
    ``{ "operation": 14, "copies": 2 }``. Sends ``copies`` more copies of
    the JPEG a committed print (or reprint) ``operation`` copied, from where
@@ -219,7 +227,11 @@ The upstream culling commands ``set_decisions``, ``plan_reject_move``,
    the open folder) and the print copies the printer had already taken or
    was reading (always empty for a reject). Undoing a reprint only removes
    its copies: ``reprint`` is ``true``, ``restored`` is the JPEG's path in
-   Completed, where it stays, and ``photo_id`` is ``null``. ``null`` when there is nothing
+   Completed, where it stays, and ``photo_id`` is ``null``. For a print
+   that rejected the rest of its series, one call undoes the latest
+   operation of the batch (rejects newest first, then the print) and
+   ``batch_restored`` lists the series photos brought back; repeat to
+   continue after a failure. ``null`` when there is nothing
    to undo; ``routing_failed`` when it cannot be done.
 
 ``analysis_status``

@@ -29,6 +29,7 @@ fn reject(name: &str, files: Vec<FileStep>) -> NewOperation {
         photo_id: Some(PhotoId(7)),
         photo_name: name.into(),
         copies: None,
+        batch: None,
         files,
     }
 }
@@ -175,6 +176,7 @@ fn committed_prints_are_newest_first_since_a_time() {
     let print = |name: &str| NewOperation {
         kind: OperationKind::Print,
         copies: Some(1),
+        batch: None,
         ..reject(name, vec![])
     };
     let ids: Vec<i64> = ["a", "b", "c", "d"]
@@ -222,6 +224,7 @@ fn committed_prints_load_each_operations_own_files() {
                 .begin(&NewOperation {
                     kind: OperationKind::Print,
                     copies: Some(1),
+                    batch: None,
                     files,
                     ..reject("x", vec![])
                 })
@@ -252,4 +255,19 @@ fn committed_prints_load_each_operations_own_files() {
             (ids[0], vec![(0, "a".into()), (1, "a".into())]),
         ]
     );
+}
+
+#[test]
+fn a_reject_keeps_the_print_it_belongs_to() {
+    let j = SqliteCatalog::open_in_memory().unwrap();
+    let print = j.begin(&reject("p.JPG", vec![])).unwrap();
+    let rest = j
+        .begin(&NewOperation {
+            batch: Some(print),
+            ..reject("r.JPG", vec![])
+        })
+        .unwrap();
+
+    assert_eq!(j.operation(print).unwrap().unwrap().batch, None);
+    assert_eq!(j.operation(rest).unwrap().unwrap().batch, Some(print));
 }

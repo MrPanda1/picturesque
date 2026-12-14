@@ -16,6 +16,10 @@ export class PrintPrompt {
   max = $state(99);
   /** What the dialog does: a print from Review, or a reprint. */
   verb = $state<"Print" | "Reprint">("Print");
+  /** Also reject the rest of each photo's series; offered only when one
+   * of the photos is in a series (`rejectOffered`). */
+  rejectRest = $state(false);
+  rejectOffered = $state(false);
 
   get open(): boolean {
     return this.targets !== null;
@@ -47,8 +51,11 @@ export class PrintPrompt {
     count: number,
     max: number,
     verb: "Print" | "Reprint" = "Print",
+    rejectRest: boolean | null = null,
   ) {
     this.verb = verb;
+    this.rejectOffered = rejectRest !== null;
+    this.rejectRest = rejectRest ?? false;
     this.max = Math.max(1, max);
     this.text = String(Math.min(Math.max(1, count), this.max));
     this.targets = targets;
@@ -68,9 +75,14 @@ export class PrintPrompt {
   }
 
   /** What a key pressed in the field does: Enter prints, Esc cancels,
-   * the arrows step; anything else is typed into the field. */
+   * the arrows step, R toggles rejecting the rest of the series;
+   * anything else is typed into the field. */
   key(key: string): PromptKey {
     if (key === "Enter") return "print";
+    if (this.rejectOffered && (key === "r" || key === "R")) {
+      this.rejectRest = !this.rejectRest;
+      return "handled";
+    }
     if (key === "Escape") return "cancel";
     if (key === "ArrowUp" || key === "ArrowDown") {
       this.step(key === "ArrowUp" ? 1 : -1);
@@ -81,12 +93,16 @@ export class PrintPrompt {
 
   /** Closes with the photos and the count to print; `null` (still open)
    * while the count is not valid. */
-  finish(): { targets: Target[]; copies: number } | null {
+  finish(): { targets: Target[]; copies: number; rejectRest: boolean } | null {
     const copies = this.count;
     if (!this.targets || copies === null) return null;
     const targets = this.targets;
     this.targets = null;
-    return { targets, copies };
+    return {
+      targets,
+      copies,
+      rejectRest: this.rejectOffered && this.rejectRest,
+    };
   }
 
   cancel() {

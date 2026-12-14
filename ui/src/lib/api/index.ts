@@ -263,15 +263,19 @@ export function undoLast(): Promise<UndoResult | null> {
  * the photo to Completed. Rejects with `routing_failed` when nothing was
  * sent (the photo is still in Review), or `print_incomplete` when some
  * copies reached Print and the operator must finish or cancel the print
- * (`openOperations`, `resolveOperation`).
+ * (`openOperations`, `resolveOperation`). With `rejectRest`, the other
+ * photos of its series are rejected once it is printed, in one Undo with
+ * it; `not_rejected` says why that stopped, if it did.
  */
 export function printPhoto(
   photoId: number,
   copies: number,
+  rejectRest = false,
 ): Promise<PrintResult> {
   return transport.call<PrintResult>("print_photo", {
     photo_id: photoId,
     copies,
+    reject_rest: rejectRest,
   });
 }
 

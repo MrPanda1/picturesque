@@ -32,6 +32,7 @@ vi.mock("./lib/api", async (importOriginal) => {
         auto_advance: true,
         confirm_reject: false,
         confirm_copies: true,
+        reject_rest: true,
         apply_orientation: true,
         reopen_last_folder: true,
         start_maximized: true,
